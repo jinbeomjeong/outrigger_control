@@ -10,7 +10,14 @@ Two parts:
   the runner stores them in every result line (``run_metrics``), so the lines stay small.
 * ``report`` reads the result lines of a study folder and writes
   ``imuatt_metrics_runs.json`` (every run), ``imuatt_pairs.csv`` (pair rows against R0 with the
-  category), ``imuatt_summary.json`` (arm x level x case group) and PNG figures.
+  category), ``imuatt_summary.json`` (arm x level x case group) and PNG figures; with
+  ``--compare ARM,REFERENCE`` also ``imuatt_pairs_<ARM>_vs_<REFERENCE>.csv``.
+
+The plan is the planned keys of every ``imuatt_run*.run.json`` start in the study folder
+(``planned_keys``; a start recorded before that key is re-listed with the study script's
+``list`` command from its recorded options, and the count must equal its ``n_jobs``). A planned
+run without a result line is missing; a summary cell with no planned run is "계획 밖" (out of
+plan, not a gap); a planned cell without a pair is "판정 불가".
 
 Truth is the harness plant state (``plant.attitude()``, true leg forces), never a sensor value.
 A row of the log holds the plant state at a controller measurement and the controller state
@@ -30,15 +37,19 @@ Readings of design 5 this module fixes (where the design leaves a choice):
   0.03 deg band from first DONE - 10 s to first READY + 30 s;
 * pair categories: worse if any of M1 > +0.02 deg, M2 > +3 s and > +10 %, M3 < -2 kN, a risky
   misjudgement where R0 had none, or more M5 + M6 events (FAULT events, FAULT_REGROUND and IDLE
-  entries, no READY, head faults, rod fallbacks); better on the mirrored conditions; worse wins.
+  entries, no READY, head faults, rod fallbacks); better on the mirrored conditions; worse wins;
+* M6 exposure ``M6_head_steps_over_100bar``: leg-periods whose delivered head reading changed by
+  more than 100 bar from the previous 10 Hz row (None for lines run before it was logged).
 
-Usage (repo root, any env with numpy and matplotlib):
+Usage (repo root, the study's interpreter: the plan check may call the study script):
   python -I -B 04_scripts/03_control/s8/imu_attitude_metrics.py report <study folder>
-      [--out-dir <folder>]  (default: the study folder; existing outputs are refused)
+      [--out-dir <folder>] [--compare ARM,REFERENCE ...]
+      (default out: the study folder; existing outputs are refused)
 
-Exit codes: 0 written; 1 a cell or the key sets cannot be judged (written anyway, listed in
-``imuatt_summary.json``); 2 input error (no result line, an output already there); 3 tool
-error (unexpected exception).
+Exit codes: 0 written, every planned run present and every planned cell paired; 1 written with
+a gap (a missing planned run, an error line or a planned cell without a pair, listed in
+``imuatt_summary.json``); 2 input error (no result line or run record, an output already
+there); 3 tool error (unexpected exception, e.g. the re-listing failed).
 """
 
 from __future__ import annotations
@@ -47,6 +58,7 @@ import argparse
 import csv
 import json
 import math
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -74,6 +86,9 @@ M7_RELEVEL_WINDOW_S = 30.0
 COMPLETION_BAND_DEG = 0.03
 """M7: completion dead band (CLAUDE.md, 0.03 deg)."""
 TIME_SLACK_S = 1e-9
+HEAD_STEP_EXPOSURE_PA = 100e5
+"""M6 exposure: a head reading that changes more than 100 bar in one control period (the
+D1'' step class of spec 218.2 / 218.4; results 3.4)."""
 
 # --- comparison categories (design 5, ASSUMPTION, exploratory) ------------------------------
 WORSE_M1_DEG = 0.02
@@ -104,6 +119,28 @@ PROBE_RECORD_KEYS = (
 )
 """M4 per probed leg (design revision 1 item 8): the Q1 / Q1b ratios and the abstain cause."""
 
+OUT_OF_PLAN = "계획 밖"
+"""A summary cell whose arm has no planned run at that level and case group."""
+GROUP_OF_HARNESS = {"g6": "g6core", "g8": "g8", "ref": "ref", "lvl": "lvl"}
+RUN_RECORD_GLOB = "imuatt_run*.run.json"
+PLAN_OPTIONS = ("--arms", "--levels", "--seeds", "--set", "--filter", "--keys-file")
+"""Selection options of a recorded ``run`` command (rebuilding the plan of an older start)."""
+PLAN_LIST_TIMEOUT_S = 300
+PAIR_COLUMNS = [
+    "arm",
+    "reference",
+    "level",
+    "seed_index",
+    "case_id",
+    "group",
+    "d_M1_deg",
+    "d_M2_s",
+    "d_M3_kN",
+    "risky_misjudged",
+    "d_events",
+    "category",
+    "reasons",
+]
 RUNS_FILE = "imuatt_metrics_runs.json"
 PAIRS_FILE = "imuatt_pairs.csv"
 SUMMARY_FILE = "imuatt_summary.json"
@@ -137,6 +174,8 @@ class RunLog:
         gyro_bias_outcome: B1' outcome (``GyroBiasOutcome`` value) or None.
         diff_sink_meta: Controller meta ``diff_sink``.
         loc_revoke_meta: Controller meta ``loc_revoke``.
+        head_pressure_Pa: Delivered head pressure per leg (n, 4), the reading the D1 rule sees;
+            ``None`` for runs logged before it was recorded (M6 exposure then None).
     """
 
     t_s: np.ndarray
@@ -160,6 +199,7 @@ class RunLog:
     gyro_bias_outcome: str | None = None
     diff_sink_meta: dict[str, Any] = field(default_factory=dict)
     loc_revoke_meta: dict[str, Any] = field(default_factory=dict)
+    head_pressure_Pa: np.ndarray | None = None
 
 
 # --- helpers ------------------------------------------------------------------------------
@@ -326,7 +366,21 @@ def _m5_m6(log: RunLog, transitions: Sequence[tuple[float, str, str]]) -> dict[s
         "M6_fallback_starts": _event_prefix_count(log.events, "WARN_ROD_PRESSURE_FALLBACK"),
         "M6_d1_step_reasons": dict(sorted(step_reasons.items())),
         "M6_imu_input_missing": _event_prefix_count(log.events, "WARN_D1_IMU_INPUT_MISSING"),
+        "M6_head_steps_over_100bar": _head_step_exposure(log.head_pressure_Pa),
     }
+
+
+def _head_step_exposure(head_pressure_Pa: np.ndarray | None) -> int | None:
+    """Leg-periods whose delivered head reading changed by more than 100 bar from the previous
+    row (either sign; NaN readings are not counted); None without the record."""
+    if head_pressure_Pa is None:
+        return None
+    readings = np.asarray(head_pressure_Pa, dtype=float)
+    if len(readings) < 2:
+        return 0
+    with np.errstate(invalid="ignore"):
+        steps = np.abs(np.diff(readings, axis=0))
+    return int(np.sum(np.nan_to_num(steps, nan=0.0) > HEAD_STEP_EXPOSURE_PA))
 
 
 def _m7(log: RunLog, transitions: Sequence[tuple[float, str, str]]) -> dict[str, Any]:
@@ -403,6 +457,8 @@ def compute_run_metrics(log: RunLog) -> dict[str, Any]:
     ):
         if len(getattr(log, name)) != row_count:
             raise ValueError(f"run log: {name} has {len(getattr(log, name))} rows, t_s {row_count}")
+    if log.head_pressure_Pa is not None and len(log.head_pressure_Pa) != row_count:
+        raise ValueError(f"run log: head_pressure_Pa has {len(log.head_pressure_Pa)} rows")
     transitions = _transitions(log)
     return {
         "rows": row_count,
@@ -487,21 +543,116 @@ def _pair_id(line: dict[str, Any]) -> tuple[str, int, str]:
     return line["level"], int(line["seed_index"]), line["case_id"]
 
 
-def build_pairs(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Pair rows against R0 and the key-set check (missing keys per arm and level)."""
+PlannedRun = tuple[str, str, int, str]
+"""(arm, level, seed index, case id) of one planned run."""
+
+
+def planned_run_of_key(key: str) -> PlannedRun:
+    """``<arm>#<level>|s<k>|<harness>|<index>|<inner>`` -> (arm, level, seed, case id).
+
+    Raises:
+        ValueError: Not a study key.
+    """
+    arm, separator, plain = key.partition("#")
+    parts = plain.split("|", 4)
+    if not separator or len(parts) != 5 or not parts[1].startswith("s"):
+        raise ValueError(f"not a study key: {key!r}")
+    level, seed_tag, harness, _, inner = parts
+    return arm, level, int(seed_tag[1:]), f"{harness}|{inner}"
+
+
+def _relisted_keys(record: dict[str, Any], record_name: str) -> list[str]:
+    """Keys of a run start recorded before ``planned_keys``: its selection options given to the
+    study script's ``list`` command again (the count must equal the recorded ``n_jobs``)."""
+    argv = list(record["argv"])
+    script, root = argv[0], argv[1]
+    options = argv[argv.index("run") + 1 :]
+    selection = []
+    for index, token in enumerate(options):
+        if token in PLAN_OPTIONS and index + 1 < len(options):
+            selection += [token, options[index + 1]]
+    done = subprocess.run(
+        [sys.executable, "-I", "-B", script, root, "list", *selection],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=PLAN_LIST_TIMEOUT_S,
+    )
+    if done.returncode != 0:
+        raise RuntimeError(f"{record_name}: list failed: {done.stderr[-500:]}")
+    keys = [line for line in done.stdout.splitlines()[:-1] if line.strip()]
+    if len(keys) != int(record["n_jobs"]):
+        raise ValueError(
+            f"{record_name}: relisted {len(keys)} keys, recorded n_jobs {record['n_jobs']}"
+        )
+    return keys
+
+
+def read_plan(study_dir: Path) -> tuple[set[PlannedRun], list[dict[str, Any]]]:
+    """Planned runs of every run start in the folder and where each start's plan came from.
+
+    Raises:
+        ValueError: No run record, or a plan that cannot be rebuilt.
+    """
+    planned: set[PlannedRun] = set()
+    sources = []
+    for path in sorted(study_dir.glob(RUN_RECORD_GLOB)):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if "planned_keys" in record:
+            keys, source = record["planned_keys"], "planned_keys"
+        else:
+            keys, source = _relisted_keys(record, path.name), "relisted from argv"
+        planned |= {planned_run_of_key(key) for key in keys}
+        sources.append(
+            {
+                "record": path.name,
+                "source": source,
+                "keys": len(keys),
+                "keys_file": record.get("keys_file"),
+            }
+        )
+    if not sources:
+        raise ValueError(f"no {RUN_RECORD_GLOB} in {study_dir}: no plan to check against")
+    return planned, sources
+
+
+def plan_check(lines: list[dict[str, Any]], planned: set[PlannedRun]) -> dict[str, Any]:
+    """Missing planned runs per arm, runs outside the plan, and error lines."""
+    present = {
+        (line["arm"], *_pair_id(line))
+        for line in lines
+        if "error" not in line and line.get("run_metrics")
+    }
+    missing: dict[str, list[str]] = {}
+    for arm, level, seed, case_id in sorted(planned - present):
+        missing.setdefault(arm, []).append(f"{level}|{seed}|{case_id}")
+    unplanned = sorted("|".join(map(str, run)) for run in present - planned)
+    return {
+        "missing_keys": missing,
+        "unplanned_runs": unplanned,
+        "error_keys": [line["key"] for line in lines if "error" in line],
+    }
+
+
+def group_of_case(case_id: str) -> str:
+    harness = case_id.split("|", 1)[0]
+    return GROUP_OF_HARNESS.get(harness, harness)
+
+
+def build_pairs(
+    lines: list[dict[str, Any]],
+    reference_arm: str = REFERENCE_ARM,
+    arms: Sequence[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Pair rows of every arm (or of ``arms``) against ``reference_arm``."""
     usable = [line for line in lines if "error" not in line and line.get("run_metrics")]
     by_arm: dict[str, dict[tuple, dict]] = {}
     for line in usable:
         by_arm.setdefault(line["arm"], {})[_pair_id(line)] = line
-    all_ids = {pair_id for runs in by_arm.values() for pair_id in runs}
-    missing = {
-        arm: sorted("|".join(map(str, pid)) for pid in all_ids - set(runs))
-        for arm, runs in by_arm.items()
-    }
-    reference = by_arm.get(REFERENCE_ARM, {})
+    reference = by_arm.get(reference_arm, {})
     rows = []
     for arm, runs in sorted(by_arm.items()):
-        if arm == REFERENCE_ARM:
+        if arm == reference_arm or (arms is not None and arm not in arms):
             continue
         for pair_id, line in sorted(runs.items()):
             ref_line = reference.get(pair_id)
@@ -512,6 +663,7 @@ def build_pairs(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict
             rows.append(
                 {
                     "arm": arm,
+                    "reference": reference_arm,
                     "level": pair_id[0],
                     "seed_index": pair_id[1],
                     "case_id": pair_id[2],
@@ -525,8 +677,7 @@ def build_pairs(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict
                     "reasons": "+".join(reasons),
                 }
             )
-    errors = [line["key"] for line in lines if "error" in line]
-    return rows, {"missing_keys": {a: m for a, m in missing.items() if m}, "error_keys": errors}
+    return rows
 
 
 def _distribution(values: list[float]) -> dict[str, Any]:
@@ -536,14 +687,37 @@ def _distribution(values: list[float]) -> dict[str, Any]:
     return {"n": len(finite), "median": float(np.median(finite)), "max": float(np.max(finite))}
 
 
-def summarise(rows: list[dict[str, Any]], arms: Sequence[str], levels: Sequence[str]) -> dict:
-    """Arm x level x case group: category counts and difference distributions."""
+def summarise(
+    rows: list[dict[str, Any]],
+    arms: Sequence[str],
+    levels: Sequence[str],
+    planned: set[PlannedRun] | None = None,
+    reference_arm: str = REFERENCE_ARM,
+) -> dict:
+    """Arm x level x case group: category counts and difference distributions.
+
+    A cell with no planned run of the arm is :data:`OUT_OF_PLAN`; a planned cell without a
+    pair is :data:`NOT_JUDGEABLE` (``planned`` None: every cell counts as planned).
+    """
     summary: dict[str, Any] = {}
     for arm in arms:
-        if arm == REFERENCE_ARM:
+        if arm == reference_arm:
             continue
         for level in levels:
             for group in (*CASE_GROUPS, "all"):
+                key = f"{arm}|{level}|{group}"
+                planned_runs = None
+                if planned is not None:
+                    planned_runs = sum(
+                        1
+                        for p_arm, p_level, _, case_id in planned
+                        if p_arm == arm
+                        and p_level == level
+                        and (group == "all" or group_of_case(case_id) == group)
+                    )
+                    if planned_runs == 0:
+                        summary[key] = OUT_OF_PLAN
+                        continue
                 cell = [
                     r
                     for r in rows
@@ -551,12 +725,12 @@ def summarise(rows: list[dict[str, Any]], arms: Sequence[str], levels: Sequence[
                     and r["level"] == level
                     and (group == "all" or r["group"] == group)
                 ]
-                key = f"{arm}|{level}|{group}"
                 if not cell:
                     summary[key] = NOT_JUDGEABLE
                     continue
                 counts = Counter(r["category"] for r in cell)
                 summary[key] = {
+                    "planned_runs": planned_runs,
                     "pairs": len(cell),
                     **{
                         c: counts.get(c, 0)
@@ -589,45 +763,46 @@ def _figures(lines: list[dict[str, Any]], out_dir: Path) -> list[str]:
         ),
         strict=True,
     ):
-        data = [
-            [
+        values_by_arm = {
+            arm: [
                 line["run_metrics"][key]
                 for line in usable
                 if line["arm"] == arm and line["run_metrics"].get(key) is not None
             ]
-            or [math.nan]
             for arm in arms
-        ]
-        figure, axis = plt.subplots(figsize=(8, 4))
-        axis.boxplot(data, tick_labels=arms)
+        }
+        shown = [arm for arm in arms if values_by_arm[arm]]  # no empty box (no NaN warning)
+        figure, axis = plt.subplots(figsize=(10, 4))
+        if shown:
+            axis.boxplot([values_by_arm[arm] for arm in shown], tick_labels=shown)
         axis.set_ylabel(unit)
         axis.set_xlabel("arm")
+        axis.tick_params(axis="x", labelrotation=45)
         figure.tight_layout()
         figure.savefig(out_dir / name, dpi=120)
         plt.close(figure)
         written.append(name)
-    figure, (left, right) = plt.subplots(1, 2, figsize=(10, 4))
-    abstain = [
-        np.nanmean(
-            [
-                line["run_metrics"]["M4_attitude_abstain_rate"] or math.nan
-                for line in usable
-                if line["arm"] == arm
-            ]
-            or [math.nan]
-        )
-        for arm in arms
-    ]
+    figure, (left, right) = plt.subplots(1, 2, figsize=(12, 4))
+    abstain = {}
+    for arm in arms:
+        rates = [
+            line["run_metrics"]["M4_attitude_abstain_rate"]
+            for line in usable
+            if line["arm"] == arm and line["run_metrics"]["M4_attitude_abstain_rate"] is not None
+        ]
+        if rates:  # an arm with the cue off has no rate: no bar
+            abstain[arm] = float(np.mean(rates))
     risky = [
         sum(line["run_metrics"]["M4_risky_misjudged"] for line in usable if line["arm"] == arm)
         for arm in arms
     ]
-    left.bar(arms, abstain)
-    left.set_ylabel("M4 attitude-cue abstain rate [-]")
+    left.bar(list(abstain), list(abstain.values()))
+    left.set_ylabel("M4 attitude-cue abstain rate [-] (cue-off arms left out)")
     right.bar(arms, risky)
     right.set_ylabel("M4 risky misjudgements [count]")
     for axis in (left, right):
         axis.set_xlabel("arm")
+        axis.tick_params(axis="x", labelrotation=45)
     figure.tight_layout()
     figure.savefig(out_dir / FIGURE_FILES[3], dpi=120)
     plt.close(figure)
@@ -635,13 +810,50 @@ def _figures(lines: list[dict[str, Any]], out_dir: Path) -> list[str]:
     return written
 
 
-def report(study_dir: Path, out_dir: Path) -> int:
-    """Write the four outputs; returns the exit code (module docstring)."""
+def comparison_file(arm: str, reference_arm: str) -> str:
+    return f"imuatt_pairs_{arm}_vs_{reference_arm}.csv"
+
+
+def _write_pairs(path: Path, rows: list[dict[str, Any]]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=PAIR_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _comparison_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Per level and in all: pair count and the d_M2 / d_M3 distributions (arm - reference)."""
+    summary = {}
+    for level in (*sorted({r["level"] for r in rows}), "all"):
+        cell = [r for r in rows if level == "all" or r["level"] == level]
+        summary[level] = {
+            "pairs": len(cell),
+            "d_M2_s": _distribution([r["d_M2_s"] for r in cell]),
+            "d_M3_kN": _distribution([r["d_M3_kN"] for r in cell]),
+            "abs_d_M3_over_2kN": sum(
+                1 for r in cell if r["d_M3_kN"] is not None and abs(r["d_M3_kN"]) > WORSE_M3_KN
+            ),
+            "categories": dict(Counter(r["category"] for r in cell)),
+        }
+    return summary
+
+
+def report(study_dir: Path, out_dir: Path, comparisons: Sequence[tuple[str, str]] = ()) -> int:
+    """Write the outputs; returns the exit code (module docstring).
+
+    Args:
+        study_dir: Folder of the result lines and the run records (the plan).
+        out_dir: Output folder (existing outputs are refused).
+        comparisons: Extra ``(arm, reference arm)`` pairings, e.g. ``("B-k", "R0-nochk")``;
+            written to ``imuatt_pairs_<arm>_vs_<reference>.csv`` and the summary.
+    """
     lines = read_lines(study_dir)
     if not lines:
         print(f"no result line in {study_dir}", file=sys.stderr)
         return 2
-    outputs = [RUNS_FILE, PAIRS_FILE, SUMMARY_FILE, *FIGURE_FILES]
+    planned, plan_sources = read_plan(study_dir)
+    extra_files = [comparison_file(arm, reference) for arm, reference in comparisons]
+    outputs = [RUNS_FILE, PAIRS_FILE, SUMMARY_FILE, *FIGURE_FILES, *extra_files]
     existing = [name for name in outputs if (out_dir / name).exists()]
     if existing:
         print(f"outputs already there (not overwritten): {existing}", file=sys.stderr)
@@ -664,37 +876,34 @@ def report(study_dir: Path, out_dir: Path) -> int:
         for line in lines
     ]
     (out_dir / RUNS_FILE).write_text(json.dumps(runs, indent=1), encoding="utf-8")
-    rows, checks = build_pairs(lines)
-    with (out_dir / PAIRS_FILE).open("w", encoding="utf-8", newline="") as handle:
-        columns = [
-            "arm",
-            "level",
-            "seed_index",
-            "case_id",
-            "group",
-            "d_M1_deg",
-            "d_M2_s",
-            "d_M3_kN",
-            "risky_misjudged",
-            "d_events",
-            "category",
-            "reasons",
-        ]
-        writer = csv.DictWriter(handle, fieldnames=columns)
-        writer.writeheader()
-        writer.writerows(rows)
-    arms = sorted({line["arm"] for line in lines})
-    levels = sorted({line["level"] for line in lines})
-    summary = summarise(rows, arms, levels)
+    rows = build_pairs(lines)
+    _write_pairs(out_dir / PAIRS_FILE, rows)
+    checks = plan_check(lines, planned)
+    arms = sorted({line["arm"] for line in lines} | {run[0] for run in planned})
+    levels = sorted({line["level"] for line in lines} | {run[1] for run in planned})
+    summary = summarise(rows, arms, levels, planned)
     not_judgeable = sorted(key for key, value in summary.items() if value == NOT_JUDGEABLE)
+    out_of_plan = sorted(key for key, value in summary.items() if value == OUT_OF_PLAN)
+    comparison_summaries = {}
+    for (arm, reference), name in zip(comparisons, extra_files, strict=True):
+        compared = build_pairs(lines, reference_arm=reference, arms=[arm])
+        _write_pairs(out_dir / name, compared)
+        comparison_summaries[f"{arm} - {reference}"] = {
+            "file": name,
+            **_comparison_summary(compared),
+        }
     figures = _figures(lines, out_dir)
     (out_dir / SUMMARY_FILE).write_text(
         json.dumps(
             {
                 "cells": summary,
                 "not_judgeable_cells": not_judgeable,
+                "out_of_plan_cells": out_of_plan,
+                "plan": plan_sources,
+                "planned_runs": len(planned),
                 **checks,
                 "pair_rows": len(rows),
+                "comparisons": comparison_summaries,
                 "figures": figures,
             },
             indent=1,
@@ -715,15 +924,30 @@ def report(study_dir: Path, out_dir: Path) -> int:
     return 1 if has_gap else 0
 
 
+def _comparison_arg(text: str) -> tuple[str, str]:
+    parts = [part.strip() for part in text.split(",")]
+    if len(parts) != 2 or not all(parts) or parts[0] == parts[1]:
+        raise ValueError(f"--compare needs ARM,REFERENCE (two different arms), got {text!r}")
+    return parts[0], parts[1]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="IMU attitude-only study metrics (design 6.4)")
     sub = parser.add_subparsers(dest="command", required=True)
     report_parser = sub.add_parser("report", help="runs, pairs, summary and figures")
     report_parser.add_argument("study_dir", type=Path)
     report_parser.add_argument("--out-dir", type=Path, default=None)
+    report_parser.add_argument(
+        "--compare",
+        action="append",
+        default=[],
+        metavar="ARM,REFERENCE",
+        help="extra pairing arm - reference (repeatable), e.g. B-k,R0-nochk",
+    )
     args = parser.parse_args(argv)
     try:
-        return report(args.study_dir, args.out_dir or args.study_dir)
+        comparisons = [_comparison_arg(text) for text in args.compare]
+        return report(args.study_dir, args.out_dir or args.study_dir, comparisons)
     except (KeyError, ValueError, json.JSONDecodeError) as exc:
         print(f"input error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2

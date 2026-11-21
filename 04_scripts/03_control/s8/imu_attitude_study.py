@@ -15,7 +15,8 @@ job and put back afterwards:
   state, turned into M1 .. M8 (``imu_attitude_metrics.compute_run_metrics``);
 * ``_place_worker``: nothing (the worker is pinned to one E core here; EcoQoS is not touched).
 
-Arms (design revision 1): R0 (current IMU, v5 preset), R0-d1p (current IMU, D1'), A-k / A-g
+Arms (design revision 1): R0 (current IMU, v5 preset), R0-d1p (current IMU, D1'), R0-nochk
+(R0 with ``target.check_max_s = check_time_s``: no CHECK extension; H5 of the results), A-k / A-g
 (inclinometer, 2nd-order Bessel 1 Hz, 20 ms, 0.01 deg; gains kept / Kp 0.10, Ki 0.005,
 Kg 0.08), B-k / B-r (AHRS 0.032 Hz, 10 ms, 1e-4 rad, warm; tau 0.8 / 0.4), C-k (AHRS + gyro,
 tau 0.8) and the H3 sensitivity arms A-g-bw5 (Butterworth 5 Hz), A-g-2x1 (two first-order
@@ -27,7 +28,8 @@ group 3) and every r79 set.
 Records: ``<out>/imuatt_<arm>_<level>.jsonl`` (one line per run: the r79 result plus ``arm``,
 ``case_id``, ``group``, ``controller_tag`` = ``<base tag>_IMUATT-<arm>`` (the replay tools
 refuse it), ``controller``, ``run_metrics``, ``peak_wset_MB``), ``imuatt_run.run.json`` (commit,
-is_clean, c2.py / r79 / this script sha256, start / end) and ``imuatt_run.sha256`` (the jsonl
+is_clean, c2.py / r79 / this script sha256, start / end, the planned keys of the start
+``planned_keys``, the key file if any) and ``imuatt_run.sha256`` (the jsonl
 files); a ``--resume`` start writes ``imuatt_run.resume<k>.run.json`` / ``.sha256`` beside them.
 Progress: ``<out>/progress.json`` (``stage``, ``done``, ``total``, ``unit`` = run,
 ``started_at``, ``updated_at``; no result values).
@@ -36,6 +38,8 @@ Usage (repo root as the first argument, Chrono-dev or dynamics-dev ``python.exe 
   imu_attitude_study.py <root> list [--arms ...] [--levels ...] [--seeds ...] [--set ...]
   imu_attitude_study.py <root> run --arms R0,A-k --levels L1,L2 --seeds 0,1,2 --set imuatt
       --workers 12 --affinity 0x0FFF0000 --pool E --out-dir <folder> [--resume] [--filter ...]
+  imu_attitude_study.py <root> run --keys-file <study keys, one per line> --out-dir <folder> ...
+      (a fixed key list, e.g. H5; its path, sha256 and count go into the run record)
       [--v5-setting V0]
   imu_attitude_study.py <root> compare-h0 --r79 <r79 json> --study-dir <folder> --out <json>
 
@@ -139,7 +143,8 @@ class Arm:
     """One sensor and controller setting of the study (design 6.3 table, all ASSUMPTION).
 
     ``outputs`` None = the controller keeps ``imu_outputs = full``; ``d1_prime`` switches the
-    D1' settings on that controller (R0-d1p).
+    D1' settings on that controller (R0-d1p); ``no_check_extension`` sets
+    ``target.check_max_s = check_time_s``, so B1' never extends CHECK (R0-nochk, H5).
     """
 
     name: str
@@ -151,13 +156,22 @@ class Arm:
     attitude_ki: float | None = None
     guard_kg: float | None = None
     d1_prime: bool = False
+    no_check_extension: bool = False
 
     @property
     def is_reference(self) -> bool:
-        return self.sensor is None and self.outputs is None and not self.d1_prime
+        return (
+            self.sensor is None
+            and self.outputs is None
+            and not self.d1_prime
+            and not self.no_check_extension
+        )
 
     def controller_config(self, config, rate_noise_std: float):
         """The arm's C2 config from the r79 level config."""
+        if self.no_check_extension:
+            target = replace(config.target, check_max_s=config.target.check_time_s)
+            config = replace(config, target=target)
         if self.outputs is None:
             if self.d1_prime:
                 return replace(config, two_pressure=d1_prime_two_pressure(config.two_pressure))
@@ -179,6 +193,7 @@ _B_FAST_FILTER_S = 0.4
 _ARM_LIST = (
     Arm("R0", None),
     Arm("R0-d1p", None, d1_prime=True),
+    Arm("R0-nochk", None, no_check_extension=True),  # H5: CHECK timing check (results 3.1)
     Arm("A-k", INCLINOMETER, ImuOutputs.ATTITUDE, ProbeCue.OFF),
     Arm("A-g", INCLINOMETER, ImuOutputs.ATTITUDE, ProbeCue.OFF, **_A_GAINS),
     Arm("B-k", AHRS, ImuOutputs.ATTITUDE, ProbeCue.SENSOR_ATTITUDE),
@@ -353,13 +368,17 @@ class StudyRun(screen.ActiveRun):
     completion_deviation_rad: list[float] = field(default_factory=list)
     attitude_command_m_s: list[np.ndarray] = field(default_factory=list)
     regrounding: list[bool] = field(default_factory=list)
+    head_pressure_Pa: list[np.ndarray] = field(default_factory=list)
+    """Delivered head pressure per leg at every row (the reading the D1 rule sees; M6 exposure)."""
 
     def __post_init__(self) -> None:
         _LAST_RUN[0] = self
 
     def after_period(self, plant, ideal, head_area):
         self._log_row(plant)
-        return super().after_period(plant, ideal, head_area)
+        delivered = super().after_period(plant, ideal, head_area)
+        self.head_pressure_Pa.append(np.array(delivered.head_pressure_Pa, dtype=float))
+        return delivered
 
     def _log_row(self, plant) -> None:
         roll, pitch = plant.attitude()
@@ -395,6 +414,7 @@ class StudyRun(screen.ActiveRun):
             completion_deviation_rad=np.asarray(self.completion_deviation_rad),
             attitude_command_m_s=np.asarray(self.attitude_command_m_s).reshape(-1, 4),
             regrounding=np.asarray(self.regrounding, dtype=bool),
+            head_pressure_Pa=np.asarray(self.head_pressure_Pa, dtype=float).reshape(-1, 4),
             target_rad=ctrl._target_rad(),
             F_min_N=float(ctrl.geometry.F_min_N),
             max_speed_m_s=float(ctrl.geometry.max_speed_m_s),
@@ -727,11 +747,41 @@ def _check_selection(arms: list[str], levels: list[str]) -> None:
         )
 
 
+def read_keys_file(path: Path) -> list[str]:
+    """Study keys of a key file (one per line, blank lines skipped), checked and unrepeated.
+
+    Raises:
+        ValueError: A line that is no study key, a repeated key or an empty file.
+    """
+    keys = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not keys:
+        raise ValueError(f"{path}: no key")
+    repeated = sorted(key for key, count in Counter(keys).items() if count > 1)
+    if repeated:
+        raise ValueError(f"{path}: repeated keys {repeated[:5]}")
+    for key in keys:
+        parse_study_key(key)
+    return keys
+
+
 def _selected_keys(args) -> list[str]:
+    """``--keys-file`` as it is, or the arms x levels x seeds x set selection (and filter)."""
+    keys_file = getattr(args, "keys_file", None)
+    if keys_file:
+        if args.filter:
+            raise ValueError("--filter and --keys-file exclude each other")
+        return read_keys_file(Path(keys_file))
     arms, levels = _parse_list(args.arms), _parse_list(args.levels)
     _check_selection(arms, levels)
     seeds = [int(s) for s in _parse_list(args.seeds)]
     return job_keys(arms, levels, seeds, args.set, _parse_list(args.filter or ""))
+
+
+def _keys_file_record(keys_file: str | None) -> dict | None:
+    if not keys_file:
+        return None
+    path = Path(keys_file)
+    return {"path": str(path), "sha256": sha256_of(path), "n_keys": len(read_keys_file(path))}
 
 
 def cmd_list(args) -> int:
@@ -792,6 +842,8 @@ def cmd_run(args) -> int:
         "n_jobs": len(keys),
         "n_done_before": len(done),
         "n_to_run": len(todo),
+        "planned_keys": keys,
+        "keys_file": _keys_file_record(getattr(args, "keys_file", None)),
     }
     _write_atomic(run_path, json.dumps(record, indent=1))
     errors = _run_pool(todo, out_dir, args, mask)
@@ -897,6 +949,11 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--arms", default="R0")
         command.add_argument("--levels", default="L1")
         command.add_argument("--seeds", default="0")
+        command.add_argument(
+            "--keys-file",
+            default=None,
+            help="fixed study key list (one per line); replaces --arms/--levels/--seeds/--set",
+        )
         command.add_argument("--set", default=STUDY_SET)
         command.add_argument("--filter", default=None, help="comma list; any substring keeps")
         if name == "run":

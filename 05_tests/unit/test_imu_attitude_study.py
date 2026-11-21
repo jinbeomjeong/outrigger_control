@@ -19,6 +19,8 @@ import math
 import os
 import subprocess
 import sys
+import warnings
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -79,6 +81,7 @@ def test_arm_table_is_the_design(study) -> None:
     assert list(arms) == [
         "R0",
         "R0-d1p",
+        "R0-nochk",
         "A-k",
         "A-g",
         "B-k",
@@ -149,6 +152,11 @@ def test_arm_controller_configs(study) -> None:
     assert arms["R0"].controller_config(base, 0.0) is base
     d1p = arms["R0-d1p"].controller_config(base, 0.0)
     assert d1p.imu_outputs == "full" and d1p.two_pressure.step_rule is StepRule.EXPLAINED
+    nochk_arm = arms["R0-nochk"]
+    assert not nochk_arm.is_reference and nochk_arm.sensor is None
+    nochk = nochk_arm.controller_config(base, 0.0)
+    assert nochk.target.check_max_s == nochk.target.check_time_s == base.target.check_time_s
+    assert nochk == replace(base, target=replace(base.target, check_max_s=base.target.check_time_s))
     a_g = arms["A-g"].controller_config(base, 2e-4)
     assert a_g.imu_outputs == "attitude" and a_g.gains.attitude_kp_1_s == 0.10
     assert (a_g.gains.attitude_ki_1_s2, a_g.gains.guard_kg_1_s) == (0.005, 0.08)
@@ -169,6 +177,29 @@ def test_abstain_cause_follows_the_q1_gates(study) -> None:
     assert study.abstain_cause(0.2, 0.3, settings) == "Q1+Q1b"
     assert study.abstain_cause(0.15, 0.25, settings) == "none"  # at the gate: no abstain
     assert study.abstain_cause(math.nan, math.nan, settings) == "none"
+
+
+def test_keys_file_fixes_the_job_list(study, tmp_path) -> None:
+    keys = ["R0-nochk#L2|s1|lvl|6|rigid|B|3,0|bottom", "R0-nochk#L1|s0|lvl|0|rigid|B|0,0|middle"]
+    good = tmp_path / "keys.txt"
+    good.write_text("\n".join(keys) + "\n\n", encoding="utf-8")
+    assert study.read_keys_file(good) == keys
+    listed = _run([str(STUDY_SCRIPT), str(ROOT), "list", "--keys-file", str(good)], cwd=tmp_path)
+    assert listed.returncode == 0, listed.stderr
+    assert listed.stdout.strip().splitlines() == [*keys, "2 jobs"]
+    for name, text in (
+        ("repeat.txt", keys[0] + "\n" + keys[0]),
+        ("bad.txt", "R9#L1|s0|g8|0|a"),
+        ("empty.txt", "\n"),
+    ):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError):
+            study.read_keys_file(tmp_path / name)
+    both = _run(
+        [str(STUDY_SCRIPT), str(ROOT), "list", "--keys-file", str(good), "--filter", "x"],
+        cwd=tmp_path,
+    )
+    assert both.returncode == 2
 
 
 def test_rate_noise_sigma_per_arm_and_level(study) -> None:
@@ -348,52 +379,156 @@ def test_pair_categories(metrics, arm_changes, category, reasons) -> None:
     assert metrics.classify_pair(_metric_row(**arm_changes), _metric_row()) == (category, reasons)
 
 
-def _line(arm: str, case_id: str, group: str, **metric_changes) -> dict:
+def _key(arm: str, case_id: str, level: str = "L1", seed: int = 0) -> str:
+    harness, inner = case_id.split("|", 1)
+    return f"{arm}#{level}|s{seed}|{harness}|0|{inner}"
+
+
+def _line(arm: str, case_id: str, group: str, level: str = "L1", **metric_changes) -> dict:
+    metric_values = {"M4_attitude_abstain_rate": 0.1, **_metric_row(**metric_changes)}
     return {
-        "key": f"{arm}#{case_id}",
+        "key": _key(arm, case_id, level),
         "arm": arm,
-        "level": "L1",
+        "level": level,
         "seed_index": 0,
         "case_id": case_id,
         "group": group,
-        "run_metrics": {**_metric_row(**metric_changes), "M4_attitude_abstain_rate": 0.1},
+        "run_metrics": metric_values,
     }
 
 
-def test_report_writes_outputs_and_marks_gaps(metrics, tmp_path) -> None:
+def _write_study(folder: Path, lines: list[dict], plans: list[list[str]]) -> None:
+    """Result lines (one file per arm and level) and one run record per planned key list."""
+    folder.mkdir(parents=True, exist_ok=True)
+    by_file: dict[str, list[dict]] = {}
+    for line in lines:
+        by_file.setdefault(f"imuatt_{line['arm']}_{line['level']}.jsonl", []).append(line)
+    for name, rows in by_file.items():
+        (folder / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    for index, keys in enumerate(plans):
+        name = "imuatt_run.run.json" if index == 0 else f"imuatt_run.resume{index}.run.json"
+        record = {"planned_keys": keys, "n_jobs": len(keys)}
+        (folder / name).write_text(json.dumps(record), encoding="utf-8")
+
+
+def test_report_judges_against_the_plan(metrics, tmp_path) -> None:
+    """Every planned run there: exit 0; cells without a planned run are out of plan."""
     lines = [
         _line("R0", "g8|a", "g8"),
-        _line("A-k", "g8|a", "g8", M1_deg=0.2),
+        _line("A-k", "g8|a", "g8", M1_deg=0.2, M4_attitude_abstain_rate=None),  # cue off
         _line("R0", "ref|b", "ref"),
-        _line("A-k", "ref|b", "ref"),
+        _line("A-k", "ref|b", "ref", M4_attitude_abstain_rate=None),
     ]
-    (tmp_path / "imuatt_R0_L1.jsonl").write_text(
-        "".join(json.dumps(x) + "\n" for x in lines if x["arm"] == "R0"), encoding="utf-8"
-    )
-    (tmp_path / "imuatt_A-k_L1.jsonl").write_text(
-        "".join(json.dumps(x) + "\n" for x in lines if x["arm"] == "A-k"), encoding="utf-8"
-    )
-    assert metrics.main(["report", str(tmp_path)]) == 1  # g6core / lvl cells have no pair
+    _write_study(tmp_path, lines, [[line["key"] for line in lines]])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no 'Mean of empty slice' for the cue-off arm
+        assert metrics.main(["report", str(tmp_path)]) == 0
     summary = json.loads((tmp_path / metrics.SUMMARY_FILE).read_text(encoding="utf-8"))
     assert summary["cells"]["A-k|L1|g8"]["worse"] == 1
-    assert summary["cells"]["A-k|L1|g6core"] == metrics.NOT_JUDGEABLE
-    assert "A-k|L1|lvl" in summary["not_judgeable_cells"]
+    assert summary["cells"]["A-k|L1|g6core"] == metrics.OUT_OF_PLAN
+    assert "A-k|L1|lvl" in summary["out_of_plan_cells"] and summary["not_judgeable_cells"] == []
     assert summary["missing_keys"] == {} and summary["pair_rows"] == 2
     for name in (metrics.RUNS_FILE, metrics.PAIRS_FILE, *metrics.FIGURE_FILES):
         assert (tmp_path / name).stat().st_size > 0
     assert metrics.main(["report", str(tmp_path)]) == 2  # outputs are not overwritten
 
 
-def test_report_lists_missing_keys(metrics, tmp_path) -> None:
+def test_report_h3_like_plan_leaves_the_other_level_out_of_plan(metrics, tmp_path) -> None:
+    """An arm planned at L2 only (H3): its L1 cells are out of plan, not missing (exit 0)."""
+    lines = [
+        _line("R0", "g8|a", "g8", "L1"),
+        _line("R0", "g8|a", "g8", "L2"),
+        _line("A-k", "g8|a", "g8", "L1"),
+        _line("A-k", "g8|a", "g8", "L2"),
+        _line("C-r", "g8|a", "g8", "L2"),
+    ]
+    plans = [[line["key"] for line in lines if line["arm"] != "C-r"], [_key("C-r", "g8|a", "L2")]]
+    _write_study(tmp_path, lines, plans)
+    assert metrics.main(["report", str(tmp_path)]) == 0
+    summary = json.loads((tmp_path / metrics.SUMMARY_FILE).read_text(encoding="utf-8"))
+    assert summary["cells"]["C-r|L1|g8"] == metrics.OUT_OF_PLAN
+    assert summary["cells"]["C-r|L1|all"] == metrics.OUT_OF_PLAN
+    assert summary["cells"]["C-r|L2|g8"]["pairs"] == 1
+    assert summary["missing_keys"] == {} and summary["planned_runs"] == 5
+
+
+def test_report_lists_missing_planned_runs(metrics, tmp_path) -> None:
     lines = [_line("R0", "g8|a", "g8"), _line("R0", "g8|b", "g8"), _line("A-k", "g8|a", "g8")]
-    (tmp_path / "imuatt_all_L1.jsonl").write_text(
-        "".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8"
-    )
+    keys = [line["key"] for line in lines] + [_key("A-k", "g8|b")]
+    _write_study(tmp_path, lines, [keys])
     out = tmp_path / "out"
     assert metrics.main(["report", str(tmp_path), "--out-dir", str(out)]) == 1
     summary = json.loads((out / metrics.SUMMARY_FILE).read_text(encoding="utf-8"))
     assert summary["missing_keys"] == {"A-k": ["L1|0|g8|b"]}
     assert metrics.main(["report", str(tmp_path / "empty")]) == 2
+
+
+def test_report_without_a_run_record_is_an_input_error(metrics, tmp_path) -> None:
+    (tmp_path / "imuatt_R0_L1.jsonl").write_text(
+        json.dumps(_line("R0", "g8|a", "g8")) + "\n", encoding="utf-8"
+    )
+    assert metrics.main(["report", str(tmp_path)]) == 2
+
+
+def test_report_compares_two_arms(metrics, tmp_path) -> None:
+    lines = [
+        _line("R0", "g8|a", "g8"),
+        _line("R0-nochk", "g8|a", "g8", M3_kN=20.0, M2_s=42.0),
+        _line("B-k", "g8|a", "g8", M3_kN=21.0, M2_s=41.0),
+    ]
+    _write_study(tmp_path, lines, [[line["key"] for line in lines]])
+    assert metrics.main(["report", str(tmp_path), "--compare", "B-k,R0-nochk"]) == 0
+    summary = json.loads((tmp_path / metrics.SUMMARY_FILE).read_text(encoding="utf-8"))
+    compared = summary["comparisons"]["B-k - R0-nochk"]["all"]
+    assert compared["pairs"] == 1 and compared["d_M3_kN"]["median"] == pytest.approx(1.0)
+    assert compared["d_M2_s"]["median"] == pytest.approx(-1.0)
+    assert (tmp_path / metrics.comparison_file("B-k", "R0-nochk")).exists()
+    assert metrics.main(["report", str(tmp_path / "x"), "--compare", "B-k"]) == 2
+
+
+def test_plan_of_an_older_record_is_relisted(metrics, study, tmp_path) -> None:
+    """A run record without ``planned_keys``: the recorded options listed again (10 lvl keys)."""
+    lines = [_line("R0", case.case_id, "lvl") for case in study.lvl_cases()]
+    _write_study(tmp_path, lines, [])
+    argv = [
+        str(STUDY_SCRIPT),
+        str(ROOT),
+        "run",
+        "--arms",
+        "R0",
+        "--levels",
+        "L1",
+        "--seeds",
+        "0",
+        "--set",
+        "lvl",
+        "--workers",
+        "6",
+        "--out-dir",
+        str(tmp_path),
+    ]
+    (tmp_path / "imuatt_run.run.json").write_text(
+        json.dumps({"argv": argv, "n_jobs": 10}), encoding="utf-8"
+    )
+    planned, sources = metrics.read_plan(tmp_path)
+    assert len(planned) == 10 and sources[0]["source"] == "relisted from argv"
+    (tmp_path / "imuatt_run.run.json").write_text(
+        json.dumps({"argv": argv, "n_jobs": 11}), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="relisted 10"):
+        metrics.read_plan(tmp_path)
+
+
+def test_head_step_exposure(metrics) -> None:
+    head = np.full((5, 4), 50e5)
+    head[2, 1] = 160e5  # +110 bar, then -110 bar: two steps
+    head[4, 3] = 140e5  # +90 bar: no step
+    log = _log(metrics, ["check"] * 5, head_pressure_Pa=head)
+    assert metrics.compute_run_metrics(log)["M6_head_steps_over_100bar"] == 2
+    assert (
+        metrics.compute_run_metrics(_log(metrics, ["check"] * 5))["M6_head_steps_over_100bar"]
+        is None
+    )
 
 
 # --- H0 comparison and replay refusal ---------------------------------------------------------
