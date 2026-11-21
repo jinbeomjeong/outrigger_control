@@ -65,6 +65,9 @@ ALL_LEGS_TOKEN = "all"
 IDEAL_TAG_INFIX = "_IDEAL-"
 """Ideal-sensor diagnosis records (``ideal_stage1_plan.md`` 8.7): their tag names no real
 controller, so the gate and LAS-b settings cannot be rebuilt from it; they are refused."""
+STUDY_TAG_INFIXES = (IDEAL_TAG_INFIX, "_IMUATT-")
+"""Tags of study records refused the same way (``_IMUATT-``: the IMU attitude-only study,
+``imu_attitude_study.py``, whose sensor and controller settings the tag does not name)."""
 
 
 class IdealRecordError(ValueError):
@@ -72,9 +75,10 @@ class IdealRecordError(ValueError):
 
 
 def reject_ideal_record(meta: dict, name: str) -> None:
-    """Raise :class:`IdealRecordError` when the record's ``controller_tag`` has ``_IDEAL-``."""
+    """Raise :class:`IdealRecordError` when the record's ``controller_tag`` has ``_IDEAL-`` or
+    another :data:`STUDY_TAG_INFIXES` infix."""
     tag = meta.get("controller_tag")
-    if tag is not None and IDEAL_TAG_INFIX in str(tag):
+    if tag is not None and any(infix in str(tag) for infix in STUDY_TAG_INFIXES):
         raise IdealRecordError(f"{name}: ideal-sensor record (controller_tag {tag!r}) is not "
                                "replayed")
 

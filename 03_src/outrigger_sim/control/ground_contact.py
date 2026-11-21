@@ -211,6 +211,10 @@ class ProbeSettings:
     """Tail option: standstill after the tail before the next leg (ASSUMPTION)."""
     sensitivity: ProbeSensitivity = ProbeSensitivity.NOMINAL
     """U63 (spec 63.2): ``S_ii`` of the corrections."""
+    attitude_cue: bool = True
+    """``False``: no attitude cue (ratio NaN, never 'shows a response', no consistency); the
+    band and stiffness verdicts stay. C2 sets it for an inclinometer (``imu_attitude_only``
+    design 4.2 A, ``probe_cue = off``)."""
 
     def __post_init__(self) -> None:
         if not 0.0 < self.speed_fraction <= 1.0:
@@ -427,6 +431,8 @@ def evaluate_probe(
     change, predicted, ratio = _attitude_cue(
         sample, attitude_sensitivity_rad_m, stiffness_cue.has_moved
     )
+    if not settings.attitude_cue:
+        ratio = math.nan
     ripple_ratio, drift_ratio = _attitude_window_quality(sample, attitude_sensitivity_rad_m)
     is_rippled = _exceeds(ripple_ratio, settings.attitude_ripple_ratio) or _exceeds(
         drift_ratio, settings.attitude_drift_ratio

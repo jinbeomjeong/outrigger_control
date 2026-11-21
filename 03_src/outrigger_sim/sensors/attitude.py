@@ -121,11 +121,18 @@ class AttitudeEstimator:
     def update(self, t_s: float, specific_force_m_s2: ArrayLike) -> AttitudeEstimate:
         """Estimate the attitude from one sample (sensor = body axes)."""
         roll, pitch = roll_pitch_from_specific_force(specific_force_m_s2)
-        filtered_roll, filtered_pitch = self.low_pass.update([roll, pitch])
+        return self.update_angles(t_s, roll, pitch)
+
+    def update_angles(self, t_s: float, roll_rad: float, pitch_rad: float) -> AttitudeEstimate:
+        """Low-pass an attitude sample delivered as angles (attitude-only sensor outputs).
+
+        The tilt-from-specific-force step is skipped: the given angles are the raw tilt.
+        """
+        filtered_roll, filtered_pitch = self.low_pass.update([roll_rad, pitch_rad])
         return AttitudeEstimate(
             t_s=float(t_s),
-            roll_raw_rad=float(roll),
-            pitch_raw_rad=float(pitch),
+            roll_raw_rad=float(roll_rad),
+            pitch_raw_rad=float(pitch_rad),
             roll_rad=float(filtered_roll),
             pitch_rad=float(filtered_pitch),
         )
