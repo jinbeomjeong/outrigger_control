@@ -1,51 +1,60 @@
 """G1 .. G6 of the v5 A-type IMU confirmation runs (``imua_check.py``), fixed before the results.
 
 Specification: ``06_analysis/02_control/imu_attitude_only/v5_gain/imua_check_spec.md``
-(control-expert, 2026-11-22). It is an exploration gate, not a sealed judgement. The 50 keys run
-in two arms of one commit: ``R0`` (the full IMU) and ``A-v5`` (inclinometer, gains ``v5_A``).
-Every condition is judged on the A-v5 line of a key against the R0 line of the same key; the R0
-values are kept beside it as records.
+(control-expert, 2026-11-22) with its revision 1 ("개정 1 (결과 전)", which replaces G2, G4 and
+G5). It is an exploration gate, not a sealed judgement. The 50 keys run in two arms of one
+commit: ``R0`` (the full IMU) and ``A-v5`` (inclinometer, gains ``v5_A``). Every condition is
+judged on the A-v5 line of a key against the R0 line of the same key; R0 values are records.
+Each condition reports its applied rows (``applied_rows``) and the rows it does not apply to
+(``not_applied``); a condition with 0 applied rows is 판정 불가.
 
   G1  No A-v5 line ends in FAULT or IDLE or has no READY (``final_phase`` ``fault`` / ``idle``,
       ``values.times.t_first_ready_s`` None). A key whose R0 line has such an ending too is an
-      exception, listed apart and not counted.
-  G2  On every A-v5 line the end attitude max(|roll|, |pitch|) of
-      ``values.attitude.end_abs_deg`` + 0.02 deg <= 0.2 deg. The spec gives G2 no R0
-      exception (unlike G1): a row where R0 is over the limit too still fails and carries
-      ``R0_also_over`` (the stored 436.8 S8 VB safe-stop line is such a row).
+      exception, listed apart and not counted. Applies to every key.
+  G2  (rev 1) Applies to the A-v5 lines whose last phase is READY (``final_phase`` ``ready``):
+      end attitude max(|roll|, |pitch|) of ``values.attitude.end_abs_deg`` + 0.02 deg <= 0.2
+      deg. Other lines (safe stop, FAULT, no READY) are G1's. R0 values are records only.
   G3  On every key whose R0 line has the minimum leg force after lift-off
       (``values.forces.after_liftoff.min_kN``) >= F_min + 5 kN (14.414589 kN): the A-v5 value
       is >= 14.414589 kN too and A-v5 - R0 >= -5 kN. Other keys are records.
-  G4  U-9 (``u9_judge_4368.per_key`` / ``classification``, the T1 .. T5 definitions of
-      ``u9_targeted_rules_rev1.md``) on the 42 U-9 lines of each arm: the R0 class is A
-      (otherwise the reference is not there: 판정 불가), the A-v5 class is A, every A-v5 key has
-      T3a ``max_delta_deg`` <= 0.10 deg and T4 ``value_s`` <= 40 s. A T1 ``stop`` / ``판정 불가``
-      or a key without its three settings is 판정 불가. T5 (READY delay) is a record.
-  G5  No oscillation: per key, the sign reversals of the 10 Hz leg commands in the 10 s before
-      the first DONE (A-v5) <= the R0 count + 2, and every A-v5 leg command is 0 (|u| <= 1e-6
-      m/s, the ``run_m1.command_stats`` zero) over the last 20 s of the run. The inputs are
-      ``imua_check_g5`` of each line (:func:`g5_inputs`, computed in the run worker). A key
-      where neither arm has a DONE is an exception; one arm without a DONE is 판정 불가.
+  G4  (rev 1) U-9 (``u9_judge_4368.per_key`` / ``classification``, ``u9_targeted_rules_rev1.md``)
+      on the 42 U-9 lines of each arm. Per A-v5 key: no saturation-caused T1 failure (VB eta_v
+      0.85 pass, 0.80 fail), T3a (k >= 3 runs, ``max_abs_delta_deg`` <= 0.10 deg), T3b, T4, and
+      E5 ``back_in_band_after_saturation_s`` <= min(T4 limit, 40 s). T3c (same arm, eta_v 0.80
+      vs 0.85) is a fail through class C. The A-v5 class A or B passes, C fails. A T1 ``stop`` /
+      ``판정 불가`` or a key without its three settings is 판정 불가. R0 rows and class are
+      records; T5 (READY delay) is a record.
+  G5a (rev 1) Applies to the keys whose A-v5 line has a DONE: the sign reversals of the 10 Hz
+      leg commands (|u| > 1e-6 m/s, the ``run_m1.command_stats`` rule) in [t_DONE1 - 10 s,
+      t_DONE1), summed over the four legs, <= the R0 sum + 4; per-leg values are recorded. An R0
+      line without a DONE leaves the row 판정 불가.
+  G5b (rev 1) Applies to the keys whose A-v5 line has a READY: from the last READY entry to the
+      run end every leg command is |u| <= 1e-6 m/s, and the READY -> LEVEL re-levels of A-v5 <=
+      the R0 count + 1 (checked when A-v5 has re-levels; an R0 line without READY then leaves
+      the row 판정 불가).
   G6  Record only: the READY time pair difference A-v5 - R0 (median, max, per key) and, for the
       U-9 S5 eta_v 0.80 lines, whether the first READY is later than 100 s.
 
+The G5 inputs are ``imua_check_g5`` of each line (:func:`g5_inputs`, from the run's 10 Hz
+series in the run worker).
+
 Before the conditions (any defect makes the whole judgement 판정 불가, never a pass):
-the key file and the judge sources match their frozen sha256 files (``imua_check_keys.sha256``,
-``imua_check_judge.sha256``; a mismatch is an input error, exit 2); ``SHA256SUMS`` of the run
-matches the result files; every run record has the same git HEAD and ``is_clean`` true; each arm
-has exactly one line per key (50), no error line; R0 tags have no ``_IMUA`` and no
-``imu_sensor``, A-v5 tags end in ``_IMUA`` with ``imu_sensor`` gains ``v5_A``; every line has
-``imua_check_g5``. A condition with 0 judged rows is 판정 불가.
+the key file, the judge sources and the specification match their frozen sha256 files
+(``imua_check_keys.sha256``, ``imua_check_judge.sha256``; a mismatch is an input error, exit 2);
+``SHA256SUMS`` of the run matches the result files; every run record has the same git HEAD and
+``is_clean`` true; each arm has exactly one line per key (50), no error line; R0 tags have no
+``_IMUA`` and no ``imu_sensor``, A-v5 tags end in ``_IMUA`` with ``imu_sensor`` gains ``v5_A``;
+every line has ``imua_check_g5`` with the revision 1 fields.
 
 Status and exit codes (stdout last line: JSON with ``status``, counts and the report path only):
 
-| status          | exit | meaning                                                         |
-|-----------------|------|-----------------------------------------------------------------|
-| ``pass``        | 0    | G1 .. G5 pass (G6 recorded)                                     |
-| ``fail``        | 1    | a G1 .. G5 failure: back to control-expert before the bundle    |
-| ``not_judgeable``| 1   | an input defect, or a condition without judged rows             |
-| (input error)   | 2    | missing / changed frozen files, an existing report              |
-| (tool error)    | 3    | an unexpected exception of this tool                            |
+| status            | exit | meaning                                                       |
+|-------------------|------|---------------------------------------------------------------|
+| ``pass``          | 0    | G1, G2, G3, G4, G5a, G5b pass (G6 recorded)                   |
+| ``fail``          | 1    | a failure: back to control-expert before the bundle           |
+| ``not_judgeable`` | 1    | an input defect, a 판정 불가 row, or a condition with 0 rows  |
+| (input error)     | 2    | missing / changed frozen files, an existing report            |
+| (tool error)      | 3    | an unexpected exception of this tool                          |
 
 Usage (repo root, dynamics-dev or python-dev ``python.exe -I -B``):
   python -I -B 04_scripts/04_hydraulic/coupled/imua_check_judge.py --out-dir <imua_check dir>
@@ -82,21 +91,34 @@ REPORT_NAME = "imua_check_judgement.json"
 G5_KEY = "imua_check_g5"
 IMUA_GAINS = "v5_A"
 
+SPEC_RELATIVE = Path("06_analysis/02_control/imu_attitude_only/v5_gain/imua_check_spec.md")
+SPEC_REVISION_MARK = "## 개정 1 (결과 전"
+"""The heading the frozen specification must hold (revision 1, written before the results)."""
+SPEC_PREFIX = "spec:"
+"""Name prefix of the specification line in ``imua_check_judge.sha256`` (absolute path)."""
+
 ATTITUDE_LIMIT_DEG = 0.2
 ATTITUDE_MARGIN_DEG = 0.02
-FORCE_MARGIN_KN = 5.0
 PAIR_FORCE_DROP_KN = 5.0
 T3A_LIMIT_DEG = 0.10
-T4_LIMIT_S = 40.0
-REQUIRED_U9_CLASS = "A"
+E5_CEILING_S = 40.0
+FAILING_U9_CLASS = "C"
 PRE_DONE_WINDOW_S = 10.0
-END_WINDOW_S = 20.0
-REVERSAL_ALLOWANCE = 2
+REVERSAL_ALLOWANCE_SUM = 4
+RELEVEL_ALLOWANCE = 1
 ZERO_COMMAND_M_S = 1e-6
 """``run_m1.command_stats``: a 10 Hz leg command at or below this is zero."""
 SOIL_READY_LIMIT_S = 100.0
 COMPARE_EPS = 1e-9
 ENDING_PHASES = ("fault", "idle")
+READY_PHASE, LEVEL_PHASE, DONE_PHASE = "ready", "level", "done"
+G5_FIELDS = (
+    "t_first_done_s",
+    "n_rev_pre_done_by_leg",
+    "t_last_ready_entry_s",
+    "ready_tail_max_abs_command_m_s",
+    "n_ready_relevels",
+)
 
 PASS, FAIL, NOT_JUDGEABLE = "pass", "fail", "not_judgeable"
 
@@ -123,54 +145,63 @@ class InputError(Exception):
 
 
 # --- G5 inputs (computed in the run worker) ------------------------------------------------
-def _sign_reversals(commands: np.ndarray) -> int:
-    """Sign reversals summed over the legs, the ``run_m1.command_stats`` rule."""
-    total = 0
+def _sign_reversals_by_leg(commands: np.ndarray) -> list[int]:
+    """Sign reversals per leg, the ``run_m1.command_stats`` rule."""
+    counts = []
     for leg in range(commands.shape[1]):
         column = commands[:, leg]
         sign = np.sign(np.where(np.abs(column) > ZERO_COMMAND_M_S, column, 0.0))
         nonzero = sign[sign != 0.0]
-        total += int((nonzero[1:] != nonzero[:-1]).sum())
-    return total
+        counts.append(int((nonzero[1:] != nonzero[:-1]).sum()))
+    return counts
 
 
 def g5_inputs(series: dict) -> dict:
-    """G5 inputs of one run from its 10 Hz controller series (``t``, ``phase``, ``command``).
+    """G5a / G5b inputs of one run from its 10 Hz controller series (``t``, ``phase``,
+    ``command``).
 
     Returns:
-        ``t_first_done_s`` (None without DONE), ``n_rev_pre_done`` (reversals in
-        [t_done - 10 s, t_done), None without DONE), ``n_periods_pre_done``, ``t_end_s``,
-        ``end_max_abs_command_m_s`` (over t >= t_end - 20 s) and ``n_periods_end``.
+        ``t_first_done_s`` and ``n_rev_pre_done_by_leg`` (reversals per leg in [t_DONE1 - 10 s,
+        t_DONE1); both None without DONE), ``n_periods_pre_done``, ``t_last_ready_entry_s``,
+        ``ready_tail_max_abs_command_m_s`` (from the last READY entry to the end) and
+        ``n_periods_ready_tail`` (None / 0 without READY), ``n_ready_relevels`` (READY -> LEVEL
+        transitions) and ``t_end_s``.
     """
     t = np.asarray(series["t"], float)
     phase = np.asarray(series["phase"]).astype(str)
     commands = np.asarray(series["command"], float).reshape(-1, 4)
     out: dict[str, Any] = {
         "t_first_done_s": None,
-        "n_rev_pre_done": None,
+        "n_rev_pre_done_by_leg": None,
         "n_periods_pre_done": 0,
+        "t_last_ready_entry_s": None,
+        "ready_tail_max_abs_command_m_s": None,
+        "n_periods_ready_tail": 0,
+        "n_ready_relevels": 0,
         "t_end_s": None,
-        "end_max_abs_command_m_s": None,
-        "n_periods_end": 0,
     }
     if t.size == 0:
         return out
-    done = np.flatnonzero(phase == "done")
+    out["t_end_s"] = round(float(t[-1]), 3)
+    done = np.flatnonzero(phase == DONE_PHASE)
     if done.size:
         t_done = float(t[done[0]])
         window = (t >= t_done - PRE_DONE_WINDOW_S - COMPARE_EPS) & (t < t_done)
         out.update(
             t_first_done_s=round(t_done, 3),
             n_periods_pre_done=int(window.sum()),
-            n_rev_pre_done=_sign_reversals(commands[window]),
+            n_rev_pre_done_by_leg=_sign_reversals_by_leg(commands[window]),
         )
-    t_end = float(t[-1])
-    end = t >= t_end - END_WINDOW_S - COMPARE_EPS
-    out.update(
-        t_end_s=round(t_end, 3),
-        n_periods_end=int(end.sum()),
-        end_max_abs_command_m_s=float(np.abs(commands[end]).max()),
-    )
+    is_ready = phase == READY_PHASE
+    out["n_ready_relevels"] = int((is_ready[:-1] & (phase[1:] == LEVEL_PHASE)).sum())
+    entries = np.flatnonzero(is_ready & ~np.concatenate(([False], is_ready[:-1])))
+    if entries.size:
+        start = int(entries[-1])
+        out.update(
+            t_last_ready_entry_s=round(float(t[start]), 3),
+            n_periods_ready_tail=int(t.size - start),
+            ready_tail_max_abs_command_m_s=float(np.abs(commands[start:]).max()),
+        )
     return out
 
 
@@ -183,9 +214,29 @@ def judge_source_name(path: Path) -> str:
     return str(Path(path).relative_to(ROOT)).replace("\\", "/")
 
 
-def judge_sums_text() -> str:
-    """``imua_check_judge.sha256`` content: one ``<sha256>  <repo path>`` line per source."""
-    return "".join(f"{sha256_of(p)}  {judge_source_name(p)}\n" for p in JUDGE_SOURCES)
+def default_spec_path() -> Path:
+    return ROOT / SPEC_RELATIVE
+
+
+def check_spec(spec_path: Path) -> None:
+    """The specification to freeze must exist and hold revision 1.
+
+    Raises:
+        InputError: No file, or no revision 1 heading.
+    """
+    if not Path(spec_path).is_file():
+        raise InputError(f"specification {spec_path} absent (give --spec)")
+    if SPEC_REVISION_MARK not in Path(spec_path).read_text(encoding="utf-8"):
+        raise InputError(f"{spec_path} has no '{SPEC_REVISION_MARK}' section")
+
+
+def judge_sums_text(spec_path: Path) -> str:
+    """``imua_check_judge.sha256``: ``<sha256>  <repo path>`` per judge source, then
+    ``<sha256>  spec:<absolute path>`` for the specification."""
+    lines = [f"{sha256_of(p)}  {judge_source_name(p)}\n" for p in JUDGE_SOURCES]
+    spec = Path(spec_path).resolve()
+    lines.append(f"{sha256_of(spec)}  {SPEC_PREFIX}{spec.as_posix()}\n")
+    return "".join(lines)
 
 
 def _parse_sums(path: Path) -> dict[str, str]:
@@ -197,29 +248,54 @@ def _parse_sums(path: Path) -> dict[str, str]:
     return sums
 
 
+def frozen_spec_path(judge_sums: Path) -> Path | None:
+    names = [n for n in _parse_sums(judge_sums) if n.startswith(SPEC_PREFIX)]
+    return Path(names[0][len(SPEC_PREFIX) :]) if len(names) == 1 else None
+
+
+def frozen_judge_problem(out_dir: Path) -> str | None:
+    """Why the frozen judge sources / specification no longer match (None: they do)."""
+    path = out_dir / JUDGE_SUMS
+    if not path.is_file():
+        return f"{JUDGE_SUMS} absent (imua_check.py freeze)"
+    spec = frozen_spec_path(path)
+    if spec is None:
+        return f"{JUDGE_SUMS} has no single {SPEC_PREFIX} line"
+    if not spec.is_file():
+        return f"frozen specification {spec} absent"
+    frozen, current = _parse_sums(path), {}
+    for text in judge_sums_text(spec).splitlines():
+        digest, name = text.split(maxsplit=1)
+        current[name] = digest
+    changed = sorted(n for n in {*frozen, *current} if frozen.get(n) != current.get(n))
+    return (
+        None
+        if not changed
+        else f"judge sources / specification differ from {JUDGE_SUMS}: {changed}"
+    )
+
+
 def check_frozen(out_dir: Path) -> dict:
-    """The key file and the judge sources against their frozen sha256 files.
+    """The key file, the judge sources and the specification against their frozen sha256 files.
 
     Raises:
         InputError: A missing frozen file or another sha256.
     """
-    keys_path, keys_sums, judge_sums = (
-        out_dir / KEYS_FILE,
-        out_dir / KEYS_SUMS,
-        out_dir / JUDGE_SUMS,
-    )
-    for path in (keys_path, keys_sums, judge_sums):
+    keys_path, keys_sums = out_dir / KEYS_FILE, out_dir / KEYS_SUMS
+    for path in (keys_path, keys_sums):
         if not path.is_file():
             raise InputError(f"{path.name} not in {out_dir} (imua_check.py freeze)")
     if _parse_sums(keys_sums).get(KEYS_FILE) != sha256_of(keys_path):
         raise InputError(f"{KEYS_FILE} differs from {KEYS_SUMS}")
-    frozen = _parse_sums(judge_sums)
-    current = {judge_source_name(p): sha256_of(p) for p in JUDGE_SOURCES}
-    if frozen != current:
-        changed = sorted(n for n in {*frozen, *current} if frozen.get(n) != current.get(n))
-        raise InputError(f"judge sources differ from {JUDGE_SUMS}: {changed}")
+    problem = frozen_judge_problem(out_dir)
+    if problem is not None:
+        raise InputError(problem)
     jobs = json.loads(keys_path.read_text(encoding="utf-8"))["jobs"]
-    return {"jobs": jobs, "keys_sha256": sha256_of(keys_path), "judge_sources_sha256": current}
+    return {
+        "jobs": jobs,
+        "keys_sha256": sha256_of(keys_path),
+        "judge_sums": _parse_sums(out_dir / JUDGE_SUMS),
+    }
 
 
 # --- run identity --------------------------------------------------------------------------
@@ -308,8 +384,9 @@ def line_setting_problems(arm: str, line: dict) -> list[str]:
             problems.append(f"tag {tag} is not a full-IMU tag")
         if sensor is not None:
             problems.append("R0 line with imu_sensor")
-    if not isinstance(line.get(G5_KEY), dict):
-        problems.append(f"no {G5_KEY}")
+    g5 = line.get(G5_KEY)
+    if not isinstance(g5, dict) or not set(G5_FIELDS) <= set(g5):
+        problems.append(f"no {G5_KEY} with {G5_FIELDS}")
     return problems
 
 
@@ -318,7 +395,7 @@ def _ending(line: dict) -> list[str]:
     reasons = []
     if str(line.get("final_phase")).lower() in ENDING_PHASES:
         reasons.append(f"final {line.get('final_phase')}")
-    if ((line.get("values") or {}).get("times") or {}).get("t_first_ready_s") is None:
+    if _t_ready(line) is None:
         reasons.append("no READY")
     return reasons
 
@@ -343,20 +420,29 @@ def _t_ready(line: dict) -> float | None:
     return ((line.get("values") or {}).get("times") or {}).get("t_first_ready_s")
 
 
-def _condition(rows: list[dict], fails: list[dict], undecided: list[dict], **extra: Any) -> dict:
-    """A condition's state: fail before 판정 불가 before pass; no judged row is 판정 불가."""
-    judged = len(rows) - len(undecided)
+def _condition(
+    rows: list[dict],
+    fails: list[dict],
+    undecided: list[dict],
+    not_applied: list[dict],
+    **extra: Any,
+) -> dict:
+    """A condition's state: fail before 판정 불가 before pass; 0 applied rows is 판정 불가."""
+    applied = len(rows)
+    judged = applied - len(undecided)
     if fails:
         status = FAIL
-    elif undecided or judged <= 0:
+    elif undecided or applied == 0 or judged <= 0:
         status = NOT_JUDGEABLE
     else:
         status = PASS
     return {
         "status": status,
+        "applied_rows": applied,
         "judged_rows": judged,
         "failures": fails,
         "not_judgeable_rows": undecided,
+        "not_applied": not_applied,
         "rows": rows,
         **extra,
     }
@@ -373,37 +459,36 @@ def g1(pairs: dict[str, dict[str, dict]]) -> dict:
             exceptions.append(row)
         elif checked:
             fails.append(row)
-    return _condition(rows, fails, [], exceptions_same_in_R0=exceptions)
+    return _condition(rows, fails, [], [], exceptions_same_in_R0=exceptions)
 
 
 def g2(pairs: dict[str, dict[str, dict]]) -> dict:
-    rows, fails, undecided = [], [], []
+    """Revision 1: the A-v5 lines that end in READY only; R0 is a record."""
+    rows, fails, undecided, not_applied = [], [], [], []
     for key, pair in pairs.items():
-        value = _end_attitude_deg(pair[CHECKED_ARM])
-        reference = _end_attitude_deg(pair[REFERENCE_ARM])
+        checked = pair[CHECKED_ARM]
         row = {
             "key": key,
-            "A_end_deg": value,
-            "R0_end_deg": reference,
-            "R0_also_over": reference is not None and _is_over_end_limit(reference),
+            "A_final_phase": checked.get("final_phase"),
+            "A_end_deg": _end_attitude_deg(checked),
+            "R0_end_deg": _end_attitude_deg(pair[REFERENCE_ARM]),
         }
+        if str(checked.get("final_phase")).lower() != READY_PHASE:
+            not_applied.append({**row, "reason": "A-v5 does not end in READY (G1)"})
+            continue
         rows.append(row)
-        if value is None:
+        if row["A_end_deg"] is None:
             undecided.append({**row, "reason": "no values.attitude.end_abs_deg"})
-        elif _is_over_end_limit(value):
-            fails.append(row)  # the spec has no R0 exception for G2 (R0_also_over: record)
-    return _condition(rows, fails, undecided)
-
-
-def _is_over_end_limit(end_deg: float) -> bool:
-    return end_deg + ATTITUDE_MARGIN_DEG > ATTITUDE_LIMIT_DEG + COMPARE_EPS
+        elif row["A_end_deg"] + ATTITUDE_MARGIN_DEG > ATTITUDE_LIMIT_DEG + COMPARE_EPS:
+            fails.append(row)
+    return _condition(rows, fails, undecided, not_applied)
 
 
 def g3(pairs: dict[str, dict[str, dict]]) -> dict:
     from judge4368_common import F_MIN_PLUS_5KN_N
 
     mark_kN = F_MIN_PLUS_5KN_N / 1e3
-    rows, fails, undecided, records = [], [], [], []
+    rows, fails, undecided, not_applied = [], [], [], []
     for key, pair in pairs.items():
         reference = _min_force_kN(pair[REFERENCE_ARM])
         checked = _min_force_kN(pair[CHECKED_ARM])
@@ -414,7 +499,7 @@ def g3(pairs: dict[str, dict[str, dict]]) -> dict:
             "pair_diff_kN": None if None in (reference, checked) else checked - reference,
         }
         if reference is None or reference < mark_kN - COMPARE_EPS:
-            records.append(row)  # R0 does not satisfy: not a G3 row
+            not_applied.append({**row, "reason": "R0 below F_min + 5 kN (record)"})
             continue
         rows.append(row)
         if checked is None:
@@ -424,7 +509,7 @@ def g3(pairs: dict[str, dict[str, dict]]) -> dict:
             or row["pair_diff_kN"] < -PAIR_FORCE_DROP_KN - COMPARE_EPS
         ):
             fails.append(row)
-    return _condition(rows, fails, undecided, mark_kN=mark_kN, records_R0_below_mark=records)
+    return _condition(rows, fails, undecided, not_applied, mark_kN=mark_kN)
 
 
 def u9_summary(lines: list[dict], result_path: Path) -> dict:
@@ -442,56 +527,62 @@ def _u9_key_name(entry: dict) -> str:
     return f"{entry['case']}|{entry['eps']}"
 
 
+def _u9_row(entry: dict) -> dict:
+    return {
+        "key": _u9_key_name(entry),
+        "T1": entry["T1"],
+        "T3a_max_delta_deg": entry["T3a"]["max_delta_deg"],
+        "T3a_pass": entry["T3a"]["pass"],
+        "T3b_pass": entry["T3b"]["pass"],
+        "T3c_delta_deg": entry["T3c"]["delta_deg"],
+        "T3c_pass": entry["T3c"]["pass"],
+        "T4_value_s": entry["T4"]["value_s"],
+        "T4_limit_s": entry["T4"]["limit_s"],
+        "T4_pass": entry["T4"]["pass"],
+        "T5_ready_delay_s": _ready_delay(entry),
+    }
+
+
+def _u9_key_failures(row: dict) -> list[str]:
+    items = []
+    if row["T1"]["VB0.85"] == "pass" and row["T1"]["VB0.8"] == "fail":
+        items.append("T1 saturation-caused")
+    for name in ("T3a", "T3b", "T3c", "T4"):
+        if not row[f"{name}_pass"]:
+            items.append(name)
+    back = row["T4_value_s"]
+    if back is None or back > min(row["T4_limit_s"], E5_CEILING_S) + COMPARE_EPS:
+        items.append("E5 > min(T4 limit, 40 s)")
+    return items
+
+
 def g4(reference: dict, checked: dict) -> dict:
-    """G4 from the two :func:`u9_summary` results."""
+    """Revision 1 G4 from the two :func:`u9_summary` results (R0: records)."""
     rows, fails, undecided = [], [], []
     for arm, summary in ((REFERENCE_ARM, reference), (CHECKED_ARM, checked)):
         if summary["n_lines"] != EXPECTED_U9_LINES:
             undecided.append({"arm": arm, "reason": f"{summary['n_lines']} U-9 lines"})
-    reference_class = reference["class"]["class"]
-    checked_class = checked["class"]["class"]
-    if reference_class != REQUIRED_U9_CLASS:
-        undecided.append(
-            {"arm": REFERENCE_ARM, "reason": f"R0 class {reference_class}: no class A reference"}
-        )
     for entry in checked["keys"]:
-        name = _u9_key_name(entry)
         if "missing_settings" in entry:
-            undecided.append({"key": name, "reason": f"missing {entry['missing_settings']}"})
+            undecided.append(
+                {"key": _u9_key_name(entry), "reason": f"missing {entry['missing_settings']}"}
+            )
             continue
-        t1 = entry["T1"]
-        row = {
-            "key": name,
-            "T1": t1,
-            "T3a_max_delta_deg": entry["T3a"]["max_delta_deg"],
-            "T4_value_s": entry["T4"]["value_s"],
-            "T5_ready_delay_s": _ready_delay(entry),
-        }
+        row = _u9_row(entry)
         rows.append(row)
-        if {"stop", "판정 불가"} & set(t1.values()):
-            undecided.append({**row, "reason": f"T1 {t1}"})
+        if {"stop", "판정 불가"} & set(row["T1"].values()):
+            undecided.append({**row, "reason": f"T1 {row['T1']}"})
             continue
-        delta, back = row["T3a_max_delta_deg"], row["T4_value_s"]
-        if delta is not None and delta > T3A_LIMIT_DEG + COMPARE_EPS:
-            fails.append({**row, "item": "T3a"})
-        if back is None or back > T4_LIMIT_S + COMPARE_EPS:
-            fails.append({**row, "item": "T4"})
-    if checked_class != REQUIRED_U9_CLASS:
-        fails.append({"item": "class", "A_class": checked_class, "R0_class": reference_class})
-    reference_rows = [
-        {
-            "key": _u9_key_name(e),
-            "T3a_max_delta_deg": e["T3a"]["max_delta_deg"],
-            "T4_value_s": e["T4"]["value_s"],
-            "T1": e["T1"],
-        }
-        for e in reference["keys"]
-        if "T1" in e
-    ]
+        fails += [{**row, "item": item} for item in _u9_key_failures(row)]
+    checked_class = checked["class"]["class"]
+    if checked_class == FAILING_U9_CLASS:
+        fails.append({"item": f"class {checked_class}", "A_class": checked["class"]})
+    reference_rows = [_u9_row(e) for e in reference["keys"] if "T1" in e]
     return _condition(
         rows,
         fails,
         undecided,
+        [],
         A_class=checked["class"],
         R0_class=reference["class"],
         R0_rows=reference_rows,
@@ -503,26 +594,55 @@ def _ready_delay(entry: dict) -> float | None:
     return None if None in (low, high) else low - high
 
 
-def g5(pairs: dict[str, dict[str, dict]]) -> dict:
-    rows, fails, undecided, exceptions = [], [], [], []
+def g5a(pairs: dict[str, dict[str, dict]]) -> dict:
+    """Revision 1: reversals before the first DONE, four-leg sum <= R0 sum + 4."""
+    rows, fails, undecided, not_applied = [], [], [], []
+    for key, pair in pairs.items():
+        checked = pair[CHECKED_ARM][G5_KEY]["n_rev_pre_done_by_leg"]
+        reference = pair[REFERENCE_ARM][G5_KEY]["n_rev_pre_done_by_leg"]
+        row = {
+            "key": key,
+            "A_by_leg": checked,
+            "R0_by_leg": reference,
+            "A_sum": None if checked is None else sum(checked),
+            "R0_sum": None if reference is None else sum(reference),
+        }
+        if checked is None:
+            not_applied.append({**row, "reason": "no DONE in A-v5 (G1)"})
+            continue
+        rows.append(row)
+        if reference is None:
+            undecided.append({**row, "reason": "no DONE in R0"})
+        elif row["A_sum"] > row["R0_sum"] + REVERSAL_ALLOWANCE_SUM:
+            fails.append(row)
+    return _condition(rows, fails, undecided, not_applied)
+
+
+def g5b(pairs: dict[str, dict[str, dict]]) -> dict:
+    """Revision 1: zero commands after the last READY entry; re-levels <= R0 + 1."""
+    rows, fails, undecided, not_applied = [], [], [], []
     for key, pair in pairs.items():
         checked, reference = pair[CHECKED_ARM][G5_KEY], pair[REFERENCE_ARM][G5_KEY]
-        row = {"key": key, "A": checked, "R0": reference}
-        rows.append(row)
-        end_max = checked.get("end_max_abs_command_m_s")
-        if end_max is None:
-            undecided.append({**row, "reason": "no end window"})
+        row = {
+            "key": key,
+            "A_tail_max_abs_command_m_s": checked["ready_tail_max_abs_command_m_s"],
+            "A_relevels": checked["n_ready_relevels"],
+            "R0_relevels": reference["n_ready_relevels"],
+            "R0_has_ready": reference["t_last_ready_entry_s"] is not None,
+        }
+        if checked["t_last_ready_entry_s"] is None:
+            not_applied.append({**row, "reason": "no READY in A-v5 (G1)"})
             continue
-        if end_max > ZERO_COMMAND_M_S:
-            fails.append({**row, "item": "end 20 s leg command not 0"})
-        n_checked, n_reference = checked.get("n_rev_pre_done"), reference.get("n_rev_pre_done")
-        if n_checked is None and n_reference is None:
-            exceptions.append(row)
-        elif n_checked is None or n_reference is None:
-            undecided.append({**row, "reason": "a DONE in one arm only"})
-        elif n_checked > n_reference + REVERSAL_ALLOWANCE:
-            fails.append({**row, "item": "reversals before the first DONE"})
-    return _condition(rows, fails, undecided, exceptions_no_done_in_both=exceptions)
+        rows.append(row)
+        tail = row["A_tail_max_abs_command_m_s"]
+        if tail is None or tail > ZERO_COMMAND_M_S:
+            fails.append({**row, "item": "leg command not 0 after the last READY"})
+        if row["A_relevels"] > 0:
+            if not row["R0_has_ready"]:
+                undecided.append({**row, "reason": "A-v5 re-levels, R0 has no READY"})
+            elif row["A_relevels"] > row["R0_relevels"] + RELEVEL_ALLOWANCE:
+                fails.append({**row, "item": "re-levels after READY > R0 + 1"})
+    return _condition(rows, fails, undecided, not_applied)
 
 
 def g6(pairs: dict[str, dict[str, dict]]) -> dict:
@@ -538,20 +658,19 @@ def g6(pairs: dict[str, dict[str, dict]]) -> dict:
             and job.get("eta_v") is not None
             and float(job["eta_v"]) == 0.80
         )
+        over = None
+        if is_s5_low:
+            over = {
+                arm: (t is None or t > SOIL_READY_LIMIT_S)
+                for arm, t in ((REFERENCE_ARM, reference), (CHECKED_ARM, checked))
+            }
         rows.append(
             {
                 "key": key,
                 "R0_t_ready_s": reference,
                 "A_t_ready_s": checked,
                 "diff_s": difference,
-                "S5_eta080_over_100s": (
-                    None
-                    if not is_s5_low
-                    else {
-                        arm: (t is None or t > SOIL_READY_LIMIT_S)
-                        for arm, t in ((REFERENCE_ARM, reference), (CHECKED_ARM, checked))
-                    }
-                ),
+                "S5_eta080_over_100s": over,
             }
         )
         if difference is not None:
@@ -589,7 +708,7 @@ def judge(out_dir: Path) -> dict:
         "out_dir": str(out_dir),
         "git_heads": heads,
         "keys_sha256": frozen["keys_sha256"],
-        "judge_sources_sha256": frozen["judge_sources_sha256"],
+        "judge_sums": frozen["judge_sums"],
         "input_problems": problems,
         "lines": {arm: len(arms[arm]) for arm in ARMS},
     }
@@ -605,7 +724,8 @@ def judge(out_dir: Path) -> dict:
         "G2": g2(pairs),
         "G3": g3(pairs),
         "G4": g4(summaries[REFERENCE_ARM], summaries[CHECKED_ARM]),
-        "G5": g5(pairs),
+        "G5a": g5a(pairs),
+        "G5b": g5b(pairs),
     }
     report["conditions"] = conditions
     report["G6"] = g6(pairs)
@@ -621,6 +741,7 @@ def _summary_line(report: dict, report_path: Path) -> dict:
     return {
         "status": report["status"],
         "conditions": {name: c["status"] for name, c in conditions.items()},
+        "applied_rows": {name: c["applied_rows"] for name, c in conditions.items()},
         "judged_rows": {name: c["judged_rows"] for name, c in conditions.items()},
         "input_problems": len(report["input_problems"]),
         "lines": report["lines"],

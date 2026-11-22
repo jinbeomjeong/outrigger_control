@@ -12,8 +12,9 @@ s^-1, inclinometer Bessel 1 Hz / 20 ms / 0.01 deg, probe attitude cue off, no B1
 
 Outputs (``--out-dir``, default :data:`DEFAULT_OUT_DIR`; nothing is overwritten):
 ``freeze``: ``imua_check_keys.json`` (the 50 jobs), ``imua_check_keys.sha256`` and
-``imua_check_judge.sha256`` (the G1 .. G6 judge ``imua_check_judge.py`` and the U-9 judge files
-it uses, fixed before any result; ``run`` refuses to start when they changed);
+``imua_check_judge.sha256`` (the G1 .. G6 judge ``imua_check_judge.py``, the U-9 judge files
+it uses and the specification ``imua_check_spec.md`` with its revision 1, fixed before any
+result; ``run`` refuses to start when any of them changed);
 ``run``: ``imua_check_<arm>.jsonl`` (one ``run_v5`` line per run, plus ``imu_arm`` and
 ``imua_check_g5``, the G5 inputs of ``imua_check_judge.g5_inputs`` from the run's 10 Hz series),
 ``imua_check_<arm>_t4h/`` (the T4h records of the VB runs, ``run_v5`` convention),
@@ -28,6 +29,7 @@ The pass conditions G1 .. G6 (control-expert, ``imua_check_spec.md``) are
 
 Usage (repo root, dynamics-dev ``python.exe -I -B``, as the 436.8 harness runs):
   python -I -B 04_scripts/04_hydraulic/coupled/imua_check.py freeze [--out-dir D]
+      [--spec <main checkout>/06_analysis/02_control/imu_attitude_only/v5_gain/imua_check_spec.md]
   python -I -B 04_scripts/04_hydraulic/coupled/imua_check.py list [--out-dir D]
   python -I -B 04_scripts/04_hydraulic/coupled/imua_check.py run --workers N --mask 0x...
       [--out-dir D] [--resume]
@@ -115,8 +117,20 @@ def _write_atomic(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
-def freeze(out_dir: Path) -> dict:
-    """Write the key file, its sha256 and the judge sha256 file (refused when any exists)."""
+def freeze(out_dir: Path, spec_path: Path | None = None) -> dict:
+    """Write the key file, its sha256 and the judge sha256 file (refused when any exists).
+
+    Args:
+        out_dir: The output folder.
+        spec_path: The G1 .. G6 specification with its revision 1 (default: the repo path
+            ``imua_check_judge.SPEC_RELATIVE``, absent in a worktree; give the main checkout's).
+
+    Raises:
+        FileExistsError: Frozen files already there.
+        imua_check_judge.InputError: No specification or one without revision 1.
+    """
+    spec = check_judge.default_spec_path() if spec_path is None else Path(spec_path)
+    check_judge.check_spec(spec)
     paths = [out_dir / name for name in (KEYS_FILE, KEYS_SUMS, JUDGE_SUMS)]
     if any(path.exists() for path in paths):
         raise FileExistsError(
@@ -128,23 +142,20 @@ def freeze(out_dir: Path) -> dict:
     keys_path.write_text(json.dumps({"jobs": jobs}, indent=1) + "\n", encoding="utf-8")
     digest = _sha256(keys_path)
     sums_path.write_text(f"{digest}  {KEYS_FILE}\n", encoding="utf-8")
-    judge_path.write_text(check_judge.judge_sums_text(), encoding="utf-8")
+    judge_path.write_text(check_judge.judge_sums_text(spec), encoding="utf-8", newline="\n")
     return {
         "keys": len(jobs),
         "sha256": digest,
         "path": str(keys_path),
         "judge_sha256": _sha256(judge_path),
+        "spec": str(spec.resolve()),
+        "spec_sha256": _sha256(spec),
     }
 
 
 def judge_sums_problem(out_dir: Path) -> str | None:
-    """Why the frozen judge files no longer match (None: they do)."""
-    path = out_dir / JUDGE_SUMS
-    if not path.is_file():
-        return f"{JUDGE_SUMS} absent (run 'freeze' first)"
-    if path.read_text(encoding="utf-8") != check_judge.judge_sums_text():
-        return f"the judge sources differ from {JUDGE_SUMS}"
-    return None
+    """Why the frozen judge sources / specification no longer match (None: they do)."""
+    return check_judge.frozen_judge_problem(out_dir)
 
 
 def frozen_jobs(out_dir: Path) -> tuple[list[dict], str]:
@@ -398,6 +409,13 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("freeze", "list", "run"):
         command = sub.add_parser(name)
         command.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+        if name == "freeze":
+            command.add_argument(
+                "--spec",
+                type=Path,
+                default=None,
+                help="imua_check_spec.md with revision 1 (default: repo path)",
+            )
         if name == "run":
             command.add_argument("--workers", type=int, default=6)
             command.add_argument("--mask", default=None, help="hex affinity mask per worker")
@@ -405,7 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "freeze":
-            print(json.dumps({"status": "frozen", **freeze(args.out_dir)}))
+            print(json.dumps({"status": "frozen", **freeze(args.out_dir, args.spec)}))
             return 0
         if args.command == "list":
             jobs = check_jobs()
@@ -414,7 +432,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{len(jobs)} keys x {len(ARMS)} arms = {len(jobs) * len(ARMS)} runs")
             return 0
         return run(args.out_dir, args.workers, args.mask, args.resume)
-    except (ValueError, FileExistsError, FileNotFoundError, json.JSONDecodeError) as exc:
+    except (
+        ValueError,
+        FileExistsError,
+        FileNotFoundError,
+        json.JSONDecodeError,
+        check_judge.InputError,
+    ) as exc:
         print(f"input error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:  # a tool error must not read as 'a run failed' (exit 1)

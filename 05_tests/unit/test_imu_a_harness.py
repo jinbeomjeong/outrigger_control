@@ -321,10 +321,13 @@ def test_check_jobs_and_frozen_key_file(tmp_path) -> None:
     assert len(check.arm_jobs(jobs)) == 100
     with pytest.raises(ValueError, match="freeze"):
         check.frozen_jobs(tmp_path)
-    frozen = check.freeze(tmp_path)
+    spec = tmp_path / "spec" / "imua_check_spec.md"
+    spec.parent.mkdir()
+    spec.write_text("# spec\n\n## 개정 1 (결과 전, test)\n", encoding="utf-8")
+    frozen = check.freeze(tmp_path, spec)
     assert frozen["keys"] == 50 and len(check.frozen_jobs(tmp_path)[0]) == 50
     with pytest.raises(FileExistsError):
-        check.freeze(tmp_path)
+        check.freeze(tmp_path, spec)
     keys = tmp_path / check.KEYS_FILE
     keys.write_text(keys.read_text(encoding="utf-8").replace('"S2"', '"S9"', 1), encoding="utf-8")
     with pytest.raises(ValueError, match="sha256"):
@@ -378,5 +381,7 @@ def test_one_u9_job_per_arm_end_to_end(tmp_path) -> None:
     for line in lines.values():  # the G5 inputs come from the run's own 10 Hz series
         g5 = line["imua_check_g5"]
         assert g5["t_first_done_s"] is not None and g5["n_periods_pre_done"] > 0
-        assert 0 <= g5["n_rev_pre_done"] <= line["command_stats"]["n_rev"]
-        assert g5["end_max_abs_command_m_s"] is not None and g5["n_periods_end"] > 0
+        assert 0 <= sum(g5["n_rev_pre_done_by_leg"]) <= line["command_stats"]["n_rev"]
+        assert g5["t_last_ready_entry_s"] is not None and g5["n_periods_ready_tail"] > 0
+        assert g5["ready_tail_max_abs_command_m_s"] is not None
+        assert g5["n_ready_relevels"] >= 0
