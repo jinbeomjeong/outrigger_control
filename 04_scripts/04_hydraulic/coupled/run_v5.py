@@ -26,9 +26,14 @@ already in the file are skipped). Each run has its own spawned worker (``maxtask
 harness patches stay in the process. Deterministic (no noise). Values only; the verdict is
 ``v5_criteria.md``.
 
+A-type IMU (v5 paper rerun, ``imu_a_harness.py``): ``--imu-model inclinometer --imu-gains
+{study_Ag,v5_A}`` runs every job behind the inclinometer with the A-type controller (tag suffix
+``_IMUA``, line key ``imu_sensor``); without the options nothing changes.
+
 Usage (dynamics-dev, project root):
   python -I -B 04_scripts/04_hydraulic/coupled/run_v5.py <batch> [--workers N] [--mask HEX] [--list]
       [--out <jsonl>] [--settings A,B] [--one-per-setting] [--overlap-reference <t_a json>]
+      [--imu-model inclinometer --imu-gains v5_A]
 """
 from __future__ import annotations
 
@@ -561,6 +566,10 @@ def run_one(job: dict) -> dict:
     """One run in this worker; the record line."""
     t_start = time.perf_counter()
     try:
+        import imu_a_harness
+
+        # before verdict_runs wraps c2.C2Controller: its log stays outermost (P-2)
+        imu_setting = imu_a_harness.install_from_environment()
         import verdict_runs
         from run_m1 import command_stats, event_names
 
@@ -612,7 +621,8 @@ def run_one(job: dict) -> dict:
                                                 "head_only_declared", "d1", RESUME_K1_KEY,
                                                 HARNESS_HASH_KEY)
                    if key in result},
-                **({} if t4h is None else {"t4h_file": t4h["path"].name})}
+                **({} if t4h is None else {"t4h_file": t4h["path"].name}),
+                **imu_a_harness.line_record(imu_setting)}
     except Exception as exc:  # the batch goes on; the line records the failure
         return {"job": job, "error": repr(exc), "tb": traceback.format_exc()[-3000:],
                 "wall_s": round(time.perf_counter() - t_start, 1)}
@@ -697,7 +707,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--jobs-file", type=Path, default=None,
                         help=f"{J9_V0_SAMPLE_BATCH} only: the fixed V0 sample key file "
                              "(erratum 2 2-7.1)")
+    import imu_a_harness
+
+    imu_a_harness.add_arguments(parser)
     args = parser.parse_args(argv)
+    imu_a_harness.setting_from_arguments(parser, args)  # exported to the spawned workers
     if (args.jobs_file is not None) != (args.batch == J9_V0_SAMPLE_BATCH):
         parser.error(f"--jobs-file belongs to the {J9_V0_SAMPLE_BATCH} batch (and it needs it)")
     J9_V0_SAMPLE_FILE[0] = args.jobs_file

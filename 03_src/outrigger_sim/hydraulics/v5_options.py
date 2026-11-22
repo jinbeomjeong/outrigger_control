@@ -51,7 +51,15 @@ TOUCH_CREEP_TAG_SUFFIX = "_TCL"
 2026-11-10, ``k2_touch_creep_rules.md`` 1.2 Q-3): Touch CreeP Latch, always last after ``_LAS`` /
 ``_K1`` (``final_C4G2_LAS_TCL``, ``final_C4G2_LAS_K1_TCL``). :data:`EXTEND_START_TAGS` keeps its
 three entries; :func:`is_extend_start_tag` recognises the ``_TCL`` forms."""
-EXTEND_START_TAGS = (EXTEND_START_CONTROLLER_TAG, EXTEND_START_LAS_CONTROLLER_TAG,
+IMU_ATTITUDE_TAG_SUFFIX = "_IMUA"
+"""v5 paper A-type IMU (user decision 2026-11-22): a controller with ``imu_outputs =
+attitude`` (inclinometer) adds this last (``final_C4G2_LAS_K1_IMUA``,
+``final_C4G2_P3_LAS_K1_IMUA``). Every tag predicate of this module strips it first, so an A-type
+tag is the same switch / ③ class as its base tag."""
+IMU_TAG_SUFFIXES = {"attitude": IMU_ATTITUDE_TAG_SUFFIX, "attitude_rate": "_IMUAR"}
+"""``C2Config.imu_outputs`` -> tag suffix (``full``: none). ``_IMUAR`` (attitude + rate, the IMU
+study arm C) and ``_IMUA`` never match each other's ending."""
+EXTEND_START_TAGS =(EXTEND_START_CONTROLLER_TAG, EXTEND_START_LAS_CONTROLLER_TAG,
                      EXTEND_START_LAS_K1_CONTROLLER_TAG)
 """Tags of a run with the ③ start bound (before LAS-b, LAS-b, LAS-b + K1). A list only: the ③
 judgement uses :func:`is_extend_start_tag` (a set misses suffix combinations such as
@@ -586,6 +594,27 @@ def is_touch_creep_on(config: Any | None) -> bool:
     return bool(getattr(settings, "enable", False))
 
 
+def imu_tag_suffix(config: Any | None) -> str:
+    """The tag suffix of the IMU outputs of a C2 configuration: ``_IMUA`` for an attitude-only
+    IMU (``imu_outputs = attitude``, the v5 paper A-type), ``_IMUAR`` for attitude and rate,
+    ``""`` for the full IMU (also ``None`` and configs from code before ``imu_outputs``)."""
+    outputs = str(getattr(config, "imu_outputs", "full"))
+    return IMU_TAG_SUFFIXES.get(outputs, "")
+
+
+def _split_imu_suffix(tag: str) -> tuple[str, str]:
+    """``(tag without a trailing IMU suffix, the suffix or "")``; the IMU suffix is always last."""
+    for suffix in IMU_TAG_SUFFIXES.values():
+        if tag.endswith(suffix):
+            return tag[: -len(suffix)], suffix
+    return tag, ""
+
+
+def is_imu_attitude_tag(tag: str | None) -> bool:
+    """A recorded tag of a run with an attitude-only IMU (suffix ``_IMUA``)."""
+    return tag is not None and _split_imu_suffix(tag)[1] == IMU_ATTITUDE_TAG_SUFFIX
+
+
 def _split_order_gate_suffix(tag: str) -> tuple[str, bool]:
     """``(tag without a trailing _K1, whether it had one)``."""
     if tag.endswith(ORDER_GATE_TAG_SUFFIX):
@@ -611,12 +640,13 @@ def with_liftoff_slow_tag(tag: str | None) -> str:
     ``final_C4G2_LAS_K1`` is returned as it is); a K-2 suffix stays after both."""
     if tag is None:
         return LAS_CONTROLLER_TAG
+    tag, imu_suffix = _split_imu_suffix(tag)
     tag, has_touch_creep = _split_touch_creep_suffix(tag)
     base, has_order_gate = _split_order_gate_suffix(tag)
     if not base.endswith(LIFTOFF_SLOW_TAG_SUFFIX):
         base += LIFTOFF_SLOW_TAG_SUFFIX
     tag = base + ORDER_GATE_TAG_SUFFIX if has_order_gate else base
-    return _with_touch_creep_suffix(tag, has_touch_creep)
+    return _with_touch_creep_suffix(tag, has_touch_creep) + imu_suffix
 
 
 def with_order_gate_tag(tag: str | None) -> str:
@@ -624,25 +654,39 @@ def with_order_gate_tag(tag: str | None) -> str:
     any other tag gets :data:`ORDER_GATE_TAG_SUFFIX` once (``ABL_LAS`` -> ``ABL_LAS_K1``); a
     K-2 suffix stays last."""
     base = FINAL_CONTROLLER_TAG if tag is None else tag
+    base, imu_suffix = _split_imu_suffix(base)
     base, has_touch_creep = _split_touch_creep_suffix(base)
     tag = base if base.endswith(ORDER_GATE_TAG_SUFFIX) else base + ORDER_GATE_TAG_SUFFIX
-    return _with_touch_creep_suffix(tag, has_touch_creep)
+    return _with_touch_creep_suffix(tag, has_touch_creep) + imu_suffix
 
 
 def with_touch_creep_tag(tag: str | None) -> str:
     """The K-2 tag of a run tag: ``None`` (the runner's ``final_C4G2``) -> ``final_C4G2_TCL``,
     any other tag gets :data:`TOUCH_CREEP_TAG_SUFFIX` once (``final_C4G2_LAS_K1`` ->
-    ``final_C4G2_LAS_K1_TCL``)."""
+    ``final_C4G2_LAS_K1_TCL``); an IMU suffix stays last."""
     base = FINAL_CONTROLLER_TAG if tag is None else tag
-    return base if base.endswith(TOUCH_CREEP_TAG_SUFFIX) else base + TOUCH_CREEP_TAG_SUFFIX
+    base, imu_suffix = _split_imu_suffix(base)
+    tag = base if base.endswith(TOUCH_CREEP_TAG_SUFFIX) else base + TOUCH_CREEP_TAG_SUFFIX
+    return tag + imu_suffix
+
+
+def with_imu_tag(tag: str | None, config: Any | None) -> str | None:
+    """``tag`` with the IMU suffix of ``config`` (:func:`imu_tag_suffix`) once, last; unchanged
+    for the full IMU. ``None`` becomes the runner's ``final_C4G2`` before the suffix."""
+    suffix = imu_tag_suffix(config)
+    if not suffix:
+        return tag
+    base = FINAL_CONTROLLER_TAG if tag is None else _split_imu_suffix(tag)[0]
+    return base + suffix
 
 
 def is_liftoff_slow_tag(tag: str | None) -> bool:
     """A recorded tag of a run with LAS-b on (records without a tag ran before the switch);
     true with or without the K1 suffix after ``_LAS`` (``final_C4G2_P3_LAS_K1``) and a K-2
-    suffix after that."""
+    or IMU suffix after that."""
     if tag is None:
         return False
+    tag, _ = _split_imu_suffix(tag)
     tag, _ = _split_touch_creep_suffix(tag)
     base, _ = _split_order_gate_suffix(tag)
     return base.endswith(LIFTOFF_SLOW_TAG_SUFFIX)
@@ -650,22 +694,25 @@ def is_liftoff_slow_tag(tag: str | None) -> bool:
 
 def is_order_gate_tag(tag: str | None) -> bool:
     """A recorded tag of a run with the LAS-b K1 order gate on (suffix ``_K1``, before a K-2
-    suffix when there is one)."""
+    or IMU suffix when there is one)."""
     if tag is None:
         return False
+    tag, _ = _split_imu_suffix(tag)
     tag, _ = _split_touch_creep_suffix(tag)
     return tag.endswith(ORDER_GATE_TAG_SUFFIX)
 
 
 def is_touch_creep_tag(tag: str | None) -> bool:
-    """A recorded tag of a run with the K-2 TOUCH creep latch on (suffix ``_TCL``)."""
-    return tag is not None and tag.endswith(TOUCH_CREEP_TAG_SUFFIX)
+    """A recorded tag of a run with the K-2 TOUCH creep latch on (suffix ``_TCL``, before an
+    IMU suffix when there is one)."""
+    return tag is not None and _split_imu_suffix(tag)[0].endswith(TOUCH_CREEP_TAG_SUFFIX)
 
 
 def switch_base_tag(tag: str) -> str:
-    """``tag`` without the switch suffixes :func:`with_switch_tags` adds (a trailing ``_TCL``,
-    then ``_K1``, then ``_LAS``): ``final_C4G2_P3_LAS_K1`` / ``final_C4G2_P3_K1`` ->
-    ``final_C4G2_P3``, ``ABL_LAS`` -> ``ABL``."""
+    """``tag`` without the switch suffixes :func:`with_switch_tags` adds (a trailing IMU suffix,
+    ``_TCL``, then ``_K1``, then ``_LAS``): ``final_C4G2_P3_LAS_K1`` / ``final_C4G2_P3_K1`` /
+    ``final_C4G2_P3_LAS_K1_IMUA`` -> ``final_C4G2_P3``, ``ABL_LAS`` -> ``ABL``."""
+    tag, _ = _split_imu_suffix(tag)
     tag, _ = _split_touch_creep_suffix(tag)
     base, _ = _split_order_gate_suffix(tag)
     if base.endswith(LIFTOFF_SLOW_TAG_SUFFIX):
@@ -693,15 +740,16 @@ def extend_start_revision_of_tag(tag: str | None) -> int | None:
 
 def with_switch_tags(tag: str | None, config: Any | None) -> str | None:
     """``tag`` with the suffixes of the switches ``config`` has on: ``_LAS`` (LAS-b), then
-    ``_K1`` (order gate), then the K-2 ``_TCL`` (TOUCH creep latch). Unchanged
-    (possibly None) when all are off."""
+    ``_K1`` (order gate), then the K-2 ``_TCL`` (TOUCH creep latch), then the IMU suffix
+    (``_IMUA`` for an attitude-only IMU, :func:`with_imu_tag`). Unchanged (possibly None)
+    when all are off."""
     if is_liftoff_slow_on(config):
         tag = with_liftoff_slow_tag(tag)
     if is_order_gate_on(config):
         tag = with_order_gate_tag(tag)
     if is_touch_creep_on(config):
         tag = with_touch_creep_tag(tag)
-    return tag
+    return with_imu_tag(tag, config)
 
 
 def controller_tag(options: HydraulicOptions | None, config: Any | None = None) -> str | None:
@@ -764,6 +812,11 @@ __all__ = [
     "is_order_gate_tag",
     "is_touch_creep_on",
     "is_touch_creep_tag",
+    "IMU_ATTITUDE_TAG_SUFFIX",
+    "IMU_TAG_SUFFIXES",
+    "imu_tag_suffix",
+    "is_imu_attitude_tag",
+    "with_imu_tag",
     "with_liftoff_slow_tag",
     "with_order_gate_tag",
     "with_touch_creep_tag",

@@ -65,9 +65,10 @@ ALL_LEGS_TOKEN = "all"
 IDEAL_TAG_INFIX = "_IDEAL-"
 """Ideal-sensor diagnosis records (``ideal_stage1_plan.md`` 8.7): their tag names no real
 controller, so the gate and LAS-b settings cannot be rebuilt from it; they are refused."""
-STUDY_TAG_INFIXES = (IDEAL_TAG_INFIX, "_IMUATT-")
+STUDY_TAG_INFIXES = (IDEAL_TAG_INFIX, "_IMUATT-", "_IMUA")
 """Tags of study records refused the same way (``_IMUATT-``: the IMU attitude-only study,
-``imu_attitude_study.py``, whose sensor and controller settings the tag does not name)."""
+``imu_attitude_study.py``, whose sensor and controller settings the tag does not name;
+``_IMUA``: the v5 paper A-type IMU, whose inclinometer the replay cannot rebuild)."""
 
 
 class IdealRecordError(ValueError):
