@@ -35,6 +35,8 @@ from numpy.typing import ArrayLike, NDArray
 from outrigger_sim.params import LEG_ORDER
 
 LEG_COUNT = len(LEG_ORDER)
+ATTITUDE_AXIS_COUNT = 2
+"""Roll and pitch: the columns of ``Measurements.imu_attitude_samples_rad``."""
 
 # Control period (s): the controller runs and the sensors are sampled every 20 ms (CLAUDE.md
 # '미정 사항': control period 20 ms assumed). Shared by ``sensors`` and ``control``.
@@ -160,6 +162,11 @@ class Measurements:
         imu_angular_rate_samples_rad_s: The gyro samples of the same IMU-rate intervals,
             shape (n, 3), or ``None``. The C2 D1'' head-step rule takes the angular
             acceleration from the last two (lever term, dynamics rev. 41 R41-2).
+        imu_attitude_samples_rad: (roll, pitch) samples of an attitude-only IMU output
+            (inclinometer or AHRS, ``sensors/attitude_only.py``) for the same IMU-rate
+            intervals, shape (n, 2), or ``None`` for a raw six-axis IMU. With it,
+            ``specific_force_m_s2`` is synthesised from the last attitude (unit gravity, not
+            a measurement) and ``imu_specific_force_samples_m_s2`` is ``None``.
     """
 
     t_s: float
@@ -172,6 +179,7 @@ class Measurements:
     oil_temperature_C: float | None = None
     imu_specific_force_samples_m_s2: NDArray[np.float64] | None = None
     imu_angular_rate_samples_rad_s: NDArray[np.float64] | None = None
+    imu_attitude_samples_rad: NDArray[np.float64] | None = None
 
     def __post_init__(self) -> None:
         _freeze_fields(
@@ -194,12 +202,14 @@ class Measurements:
         for name in ("imu_specific_force_samples_m_s2", "imu_angular_rate_samples_rad_s"):
             if getattr(self, name) is not None:
                 self._freeze_imu_samples(name)
+        if self.imu_attitude_samples_rad is not None:
+            self._freeze_imu_samples("imu_attitude_samples_rad", ATTITUDE_AXIS_COUNT)
 
-    def _freeze_imu_samples(self, name: str) -> None:
+    def _freeze_imu_samples(self, name: str, axis_count: int = 3) -> None:
         sample_count = np.shape(getattr(self, name))[0]
         if sample_count < 1:
             raise InvalidSignalError(name, "needs at least one sample")
-        samples = _frozen_array(getattr(self, name), (sample_count, 3), name)
+        samples = _frozen_array(getattr(self, name), (sample_count, axis_count), name)
         object.__setattr__(self, name, samples)
 
 

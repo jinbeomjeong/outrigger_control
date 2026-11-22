@@ -313,6 +313,19 @@ from outrigger_sim.control.ground_contact import (
     attitude_sensitivity_rad_m,
     classify_load,
 )
+from outrigger_sim.control.imu_outputs import (
+    DEFAULT_ATTITUDE_ONLY,
+    AttitudeOnlySettings,
+    DiffSinkRollRate,
+    ImuOutputs,
+    ProbeCue,
+    attitude_difference_rate_rad_s,
+    attitude_only_meta,
+    check_imu_outputs,
+    d1_prime_two_pressure,
+    least_squares_slope,
+    period_mean_attitude_rad,
+)
 from outrigger_sim.control.standstill import (
     GyroBiasEstimate,
     GyroBiasOutcome,
@@ -374,6 +387,8 @@ from outrigger_sim.signals import DEFAULT_CONTROL_PERIOD_S, LEG_COUNT, Command, 
 
 logger = logging.getLogger(__name__)
 
+NO_GYRO_EVENT = "INFO_GYRO_BIAS_NO_GYRO"
+"""B1' with an attitude-only IMU (``imu_outputs = attitude``): no bias to measure."""
 C2_CONTROLLER_NAME = "C2"
 C2_REVISION = "R7"
 R8_REVISION = "R8-D1 (C2)"
@@ -2592,8 +2607,18 @@ class C2Config:
     touch_creep_latch: TouchCreepLatchSettings = TouchCreepLatchSettings()
     """K-2 TOUCH latch with a slow creep; off by default and in the preset, a plain class-level
     default as ``soil``."""
+    imu_outputs: ImuOutputs = ImuOutputs.FULL
+    """What the IMU delivers (``control/imu_outputs.py``, imu_attitude_only design 6.2); ``full``
+    by default and in the preset (every rule bit for bit as before), a plain class-level
+    default as ``soil``. :meth:`with_imu_outputs` sets the attitude-only rules together."""
+    attitude_only: AttitudeOnlySettings = DEFAULT_ATTITUDE_ONLY
+    """Replacement rules with ``imu_outputs != full`` (must stay default with ``full``)."""
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "imu_outputs", ImuOutputs(self.imu_outputs))
+        check_imu_outputs(
+            self.imu_outputs, self.attitude_only, self.r8.imu_sample_period_s, self.two_pressure
+        )
         if not self.period_s > 0.0:
             raise ValueError(f"period_s must be > 0, got {self.period_s!r}")
         if self.output_ramp_time_s is not None and not self.output_ramp_time_s > 0.0:
@@ -2920,6 +2945,64 @@ class C2Config:
                     R8_D1_SETTINGS.lifted_reapproach, retrigger_samples=retrigger_samples
                 ),
             ),
+        )
+
+    def with_imu_outputs(
+        self,
+        outputs: ImuOutputs | str,
+        *,
+        probe_cue: ProbeCue | str = ProbeCue.AUTO,
+        attitude_time_constant_s: float | None = None,
+        attitude_kp: float | None = None,
+        attitude_ki: float | None = None,
+        guard_kg: float | None = None,
+        rate_noise_std: float = 0.0,
+    ) -> C2Config:
+        """Copy for an IMU that delivers ``outputs`` (imu_attitude_only design 6.2).
+
+        Sets :attr:`imu_outputs`, :attr:`attitude_only` and, for an attitude-only output, the
+        D1' settings of design 4.4 (``imu_outputs.d1_prime_two_pressure``).
+        ``None`` keeps a filter or gain value; ``full`` with every argument at its default
+        returns an equal config.
+
+        Args:
+            outputs: ``full``, ``attitude`` or ``attitude_rate``.
+            probe_cue: :class:`~outrigger_sim.control.imu_outputs.ProbeCue`.
+            attitude_time_constant_s: Per-stage tau of the attitude low-pass.
+            attitude_kp: ``gains.attitude_kp_1_s``.
+            attitude_ki: ``gains.attitude_ki_1_s2``.
+            guard_kg: ``gains.guard_kg_1_s``.
+            rate_noise_std: GE1' sigma of the attitude-difference rate (``attitude`` only).
+
+        Raises:
+            ValueError: A combination :func:`check_imu_outputs` rejects.
+        """
+        outputs = ImuOutputs(outputs)
+        attitude_only = AttitudeOnlySettings(
+            probe_cue=probe_cue, standstill_rate_noise_std_rad_s=rate_noise_std
+        )
+        gain_changes = {
+            name: value
+            for name, value in (
+                ("attitude_kp_1_s", attitude_kp),
+                ("attitude_ki_1_s2", attitude_ki),
+                ("guard_kg_1_s", guard_kg),
+            )
+            if value is not None
+        }
+        filters = self.filters
+        if attitude_time_constant_s is not None:
+            filters = replace(filters, attitude_time_constant_s=attitude_time_constant_s)
+        two_pressure = self.two_pressure
+        if outputs is not ImuOutputs.FULL:
+            two_pressure = d1_prime_two_pressure(two_pressure)
+        return replace(
+            self,
+            imu_outputs=outputs,
+            attitude_only=attitude_only,
+            gains=replace(self.gains, **gain_changes),
+            filters=filters,
+            two_pressure=two_pressure,
         )
 
     def with_soil_response(self) -> C2Config:
@@ -4044,6 +4127,8 @@ class _DiffSinkState:
     """(t s, motor strokes m) of the last 1 s of LEVEL periods."""
     gyro_roll: deque[float] | None = None
     """Gyro roll rate [rad/s] of the last 1 s (length fixed by the first period's samples)."""
+    attitude_roll: deque[tuple[float, float]] | None = None
+    """Attitude-only IMU, ``attitude_lsq_slope``: (t s, sensor roll rad) of the last 1 s."""
     first_loc_s: float | None = None
     is_gate_open: bool = False
     is_watch_over: bool = False
@@ -4272,6 +4357,8 @@ class _RunState:
     rate_attitude_recent: deque[tuple[float, float]] = field(default_factory=deque)
     """``rate_attitude_rad`` of the previous samples (probe attitude baseline); the controller
     sets the length."""
+    attitude_period_mean_rad: tuple[float, float] | None = None
+    """Attitude-only IMU: period mean of the sensor attitude of the last update (GE1' rate)."""
     completion_roll_rad: float = 0.0
     completion_pitch_rad: float = 0.0
     roll_integral: float = 0.0
@@ -4632,7 +4719,7 @@ class C2Controller:
         )
         self._pressures.set_offset_allowance_N(self.config.pressure_offset_allowance_N)
         self._standstill_gate = StandstillGate(
-            self.config.standstill_gate, self.config.target.gyro_noise_std_rad_s, period_s
+            self.config.standstill_gate, self._standstill_rate_noise_std_rad_s(), period_s
         )
         self._gyro_bias_window_s = self.config.target.gyro_bias_window_s(period_s)
         self._state = self._new_run_state()
@@ -4851,8 +4938,10 @@ class C2Controller:
                 key: list(value) if isinstance(value, tuple) else value
                 for key, value in asdict(self.config.thresholds).items()
             },
+            # attitude_cue: in the attitude_only block (it differs from True only there)
             "probe": {key: str(value) if isinstance(value, StrEnum) else value
-                      for key, value in asdict(self.config.probe).items()},
+                      for key, value in asdict(self.config.probe).items()
+                      if key != "attitude_cue"},
             # Spec 86.1 / 86.6 (return condition 1): the H4 direction next to the revision.
             "reanchor_direction": str(self.config.reanchor.direction),
             "reanchor": self._reanchor_meta(),
@@ -4897,6 +4986,7 @@ class C2Controller:
                 "locked_force_limit_N": geometry.locked_force_limit_N.tolist(),
                 "crawler_xy_box_m": [list(bounds) for bounds in CRAWLER_XY_BOX_M],
             },
+            **attitude_only_meta(self.config.imu_outputs, self.config.attitude_only),
         }
 
     def _twist_gain_stiffness_meta(self) -> dict[str, Any]:
@@ -5431,6 +5521,8 @@ class C2Controller:
 
     def _filtered_attitude(self, measurements: Measurements) -> AttitudeEstimate:
         """Attitude low-pass on the period mean, or (R8 P-3) on every IMU-rate sample."""
+        if self.config.imu_outputs is not ImuOutputs.FULL:
+            return self._filtered_sensor_attitude(measurements)
         if self.config.r8.imu_sample_period_s is None:
             estimate = self._attitude.update(measurements.t_s, measurements.specific_force_m_s2)
             self._state.period_mean_raw_tilt_rad = (estimate.roll_raw_rad, estimate.pitch_raw_rad)
@@ -5452,6 +5544,60 @@ class C2Controller:
             raw_tilts.append(_RawTilt(sample_t_s, estimate.roll_raw_rad, estimate.pitch_raw_rad))
         return estimate
 
+    def _filtered_sensor_attitude(self, measurements: Measurements) -> AttitudeEstimate:
+        """Attitude-only IMU (imu_attitude_only design 4.1): the delivered (roll, pitch) samples
+        go into the low-pass as they are and stand for the raw tilt of every raw-tilt rule."""
+        samples = measurements.imu_attitude_samples_rad
+        if samples is None:
+            raise ValueError(
+                f"imu_outputs '{self.config.imu_outputs}': Measurements.imu_attitude_samples_rad "
+                "must carry the attitude samples of the period"
+            )
+        sample_period_s = self.config.r8.imu_sample_period_s
+        assert sample_period_s is not None  # check_imu_outputs
+        raw_tilts = self._state.period_raw_tilts
+        raw_tilts.clear()
+        last_index = len(samples) - 1
+        for index, (roll_rad, pitch_rad) in enumerate(samples):
+            sample_t_s = measurements.t_s - (last_index - index) * sample_period_s
+            estimate = self._attitude.update_angles(sample_t_s, roll_rad, pitch_rad)
+            raw_tilts.append(_RawTilt(sample_t_s, estimate.roll_raw_rad, estimate.pitch_raw_rad))
+        return estimate
+
+    def _update_attitude_only_rates(self, measurements: Measurements) -> None:
+        """Design 4.2 / 4.3: probe cue and GE1' input of an attitude-only IMU.
+
+        ``attitude``: the gyro rate becomes the period-mean difference of the sensor attitude.
+        A probe cue other than ``rate_integral`` reads the period mean of the sensor attitude,
+        never the last sample (design revision 1: the last sample raises the risky misjudgement).
+        """
+        state = self._state
+        mean_rad = period_mean_attitude_rad(measurements.imu_attitude_samples_rad)
+        if self.config.imu_outputs is ImuOutputs.ATTITUDE:
+            state.gyro_rate_rad_s = attitude_difference_rate_rad_s(
+                state.attitude_period_mean_rad, mean_rad, self.config.period_s
+            )
+        state.attitude_period_mean_rad = mean_rad
+        resolved = self.config.attitude_only.resolve(self.config.imu_outputs)
+        if resolved.probe_cue is not ProbeCue.RATE_INTEGRAL:
+            state.rate_attitude_rad = mean_rad
+
+    def _standstill_rate_noise_std_rad_s(self) -> float:
+        """GE1' sigma: the gyro grade's, or the attitude-difference rate's (design 4.3)."""
+        if self.config.imu_outputs is ImuOutputs.ATTITUDE:
+            return self.config.attitude_only.standstill_rate_noise_std_rad_s
+        return self.config.target.gyro_noise_std_rad_s
+
+    def _effective_probe_settings(self) -> ProbeSettings:
+        """The probe settings, with the attitude cue off for ``probe_cue = off`` (design 4.2 A)."""
+        probe = self.config.probe
+        if self.config.imu_outputs is ImuOutputs.FULL:
+            return probe
+        resolved = self.config.attitude_only.resolve(self.config.imu_outputs)
+        if resolved.is_attitude_cue_on:
+            return probe
+        return replace(probe, attitude_cue=False)
+
     def _update_attitude_filters(self, measurements: Measurements) -> None:
         estimate = self._filtered_attitude(measurements)
         completion = self._completion_filter.update([estimate.roll_rad, estimate.pitch_rad])
@@ -5471,6 +5617,9 @@ class C2Controller:
             previous_roll + (roll_rate - roll_bias) * period_s,
             previous_pitch + (pitch_rate - pitch_bias) * period_s,
         )
+        if self.config.imu_outputs is not ImuOutputs.FULL:
+            # Attitude-only IMU: replaces the gyro values above where it has no gyro (zeros).
+            self._update_attitude_only_rates(measurements)
         if self.config.soil.enable:
             self._record_settle_tilt()
 
@@ -7147,6 +7296,8 @@ class C2Controller:
         window_s = self._gyro_bias_window_s
         if settings.check_time_s <= 0.0:
             return GyroBiasEstimate(GyroBiasOutcome.NO_CHECK, window_s, check_duration_s)
+        if self.config.imu_outputs is ImuOutputs.ATTITUDE:  # no gyro: CHECK is not extended
+            return GyroBiasEstimate(GyroBiasOutcome.NO_GYRO, window_s, check_duration_s)
         if check_duration_s < window_s - CHECK_TIME_SLACK_S:
             return None
         statistics = window_statistics(
@@ -7188,6 +7339,13 @@ class C2Controller:
             self._add_event(t_s, "WARN_GYRO_BIAS_SKIPPED", is_warning=True)
         elif estimate.outcome is GyroBiasOutcome.REJECTED_IMPLAUSIBLE:
             self._add_event(t_s, "WARN_GYRO_BIAS_IMPLAUSIBLE", is_warning=True)
+        elif estimate.outcome is GyroBiasOutcome.NO_GYRO:
+            self._note_no_gyro_once(t_s)
+
+    def _note_no_gyro_once(self, t_s: float) -> None:
+        """``INFO_GYRO_BIAS_NO_GYRO`` on the first CHECK end of the run only (design 4.3)."""
+        if not any(event.name == NO_GYRO_EVENT for event in self._state.events):
+            self._add_event(t_s, NO_GYRO_EVENT)
 
     def _change_target_in_ready(self, target: AttitudeTarget, reading: _Reading) -> TargetCheck:
         """READY change (A0-A5); an accepted one ramps the reference and re-levels (U3, U4)."""
@@ -8794,6 +8952,9 @@ class C2Controller:
 
     def _diff_sink_feed_gyro(self, measurements: Measurements) -> None:
         """Gyro roll rates of the period into the 1 s window (IMU samples, else the mean)."""
+        if self._diff_sink_uses_attitude_slope():
+            self._diff_sink_feed_attitude_roll(measurements)
+            return
         samples = measurements.imu_angular_rate_samples_rad_s
         if samples is not None and len(samples):
             rolls = np.asarray(samples, dtype=float)[:, 0]
@@ -8805,6 +8966,42 @@ class C2Controller:
         if sink.gyro_roll is None:  # the first period fixes the 1 s length
             sink.gyro_roll = deque(maxlen=round(DIFF_SINK_SIGNAL_WINDOW_S / sample_s))
         sink.gyro_roll.extend(float(roll) for roll in rolls)
+
+    def _diff_sink_uses_attitude_slope(self) -> bool:
+        if self.config.imu_outputs is ImuOutputs.FULL:
+            return False
+        resolved = self.config.attitude_only.resolve(self.config.imu_outputs)
+        return resolved.diff_sink_roll_rate is DiffSinkRollRate.ATTITUDE_LSQ_SLOPE
+
+    def _diff_sink_feed_attitude_roll(self, measurements: Measurements) -> None:
+        """Design 4.5: (t, sensor roll) of the period's attitude samples into the 1 s window."""
+        samples = measurements.imu_attitude_samples_rad
+        if samples is None:
+            raise ValueError(
+                "diff_sink_roll_rate 'attitude_lsq_slope' needs imu_attitude_samples_rad"
+            )
+        sample_s = self.config.r8.imu_sample_period_s or self.config.period_s
+        sink = self._diff_sink_state()
+        if sink.attitude_roll is None:
+            sink.attitude_roll = deque(maxlen=round(DIFF_SINK_SIGNAL_WINDOW_S / sample_s))
+        last_index = len(samples) - 1
+        for index, (roll_rad, _) in enumerate(samples):
+            sample_t_s = measurements.t_s - (last_index - index) * sample_s
+            sink.attitude_roll.append((float(sample_t_s), float(roll_rad)))
+
+    def _diff_sink_has_roll_signal(self, sink: _DiffSinkState) -> bool:
+        if self._diff_sink_uses_attitude_slope():
+            return sink.attitude_roll is not None and len(sink.attitude_roll) >= 2
+        return bool(sink.gyro_roll)
+
+    def _diff_sink_roll_rate_rad_s(self, sink: _DiffSinkState) -> float:
+        """1 s mean gyro roll rate, or the 1 s least-squares slope of the sensor roll."""
+        if self._diff_sink_uses_attitude_slope():
+            assert sink.attitude_roll is not None
+            times_s = [t_s for t_s, _ in sink.attitude_roll]
+            rolls_rad = [roll for _, roll in sink.attitude_roll]
+            return least_squares_slope(times_s, rolls_rad)
+        return float(np.mean(sink.gyro_roll))
 
     def _diff_sink_note_loc(self, t_s: float) -> None:
         """The first LOC of the run opens the watch; the gate is decided there once."""
@@ -8827,13 +9024,14 @@ class C2Controller:
         """``r_a`` (front, rear) [m/s]: the 1 s least-squares slope difference of the axis's
         motor strokes minus ``w_a`` times the 1 s mean gyro roll rate."""
         sink = self._diff_sink_state()
-        if len(sink.strokes) < DIFF_SINK_SIGNAL_PERIODS or not sink.gyro_roll:
+        has_roll_signal = self._diff_sink_has_roll_signal(sink)
+        if len(sink.strokes) < DIFF_SINK_SIGNAL_PERIODS or not has_roll_signal:
             return None
         times_s = np.array([t_s for t_s, _ in sink.strokes])
         strokes_m = np.array([strokes for _, strokes in sink.strokes])
         centred_t = times_s - times_s.mean()
         slopes_m_s = centred_t @ (strokes_m - strokes_m.mean(axis=0)) / (centred_t @ centred_t)
-        roll_rate = float(np.mean(sink.gyro_roll))
+        roll_rate = self._diff_sink_roll_rate_rad_s(sink)
         front_w_m, rear_w_m = self.config.diff_sink.track_w_m
         return np.array([slopes_m_s[0] - slopes_m_s[1] - front_w_m * roll_rate,
                          slopes_m_s[2] - slopes_m_s[3] - rear_w_m * roll_rate])
@@ -9629,7 +9827,7 @@ class C2Controller:
             geometry = self.geometry
             state.probe_round = ProbeRound(
                 start=probe_reading,
-                settings=self.config.probe,
+                settings=self._effective_probe_settings(),
                 max_speed_m_s=geometry.max_speed_m_s,
                 period_s=self.config.period_s,
                 load_sensitivity_diag_N_m=geometry.load_sensitivity_diag_N_m,
