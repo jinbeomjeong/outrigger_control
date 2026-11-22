@@ -353,7 +353,7 @@ def test_one_u9_job_per_arm_end_to_end(tmp_path) -> None:
         " 'imu_arm': sys.argv[1]}\n"
         "line = imua_check.run_arm_job(job)\n"
         "print(json.dumps({k: line.get(k) for k in ('error', 'controller_tag', 'imu_sensor',"
-        " 'commands_sha256', 'imu_arm', 'final_phase')}))\n",
+        " 'commands_sha256', 'imu_arm', 'final_phase', 'imua_check_g5', 'command_stats')}))\n",
         encoding="utf-8",
     )
     lines = {}
@@ -375,3 +375,8 @@ def test_one_u9_job_per_arm_end_to_end(tmp_path) -> None:
     assert lines["A-v5"]["controller_tag"] == "final_C4G2_LAS_K1_IMUA"
     assert lines["A-v5"]["imu_sensor"]["gains_preset"] == "v5_A"
     assert lines["A-v5"]["commands_sha256"] != lines["R0"]["commands_sha256"]
+    for line in lines.values():  # the G5 inputs come from the run's own 10 Hz series
+        g5 = line["imua_check_g5"]
+        assert g5["t_first_done_s"] is not None and g5["n_periods_pre_done"] > 0
+        assert 0 <= g5["n_rev_pre_done"] <= line["command_stats"]["n_rev"]
+        assert g5["end_max_abs_command_m_s"] is not None and g5["n_periods_end"] > 0

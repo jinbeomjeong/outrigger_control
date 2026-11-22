@@ -11,14 +11,20 @@ s^-1, inclinometer Bessel 1 Hz / 20 ms / 0.01 deg, probe attitude cue off, no B1
   ``inclinometer`` / ``v5_A``) = 100 runs, every run ``run_v5.run_one`` in its own spawned worker.
 
 Outputs (``--out-dir``, default :data:`DEFAULT_OUT_DIR`; nothing is overwritten):
-``imua_check_keys.json`` (the 50 jobs, ``freeze``) and ``imua_check_keys.sha256``;
-``imua_check_<arm>.jsonl`` (one ``run_v5`` line per run, plus ``imu_arm``);
-``imua_check.run.json`` (git HEAD / is_clean, key-file sha256, arms, sources sha256, start / end;
-a ``--resume`` start writes ``imua_check.resume<k>.run.json``); ``progress.json`` (``stage``,
-``done``, ``total``, ``unit`` = run, ``started_at``, ``updated_at``; no result value).
+``freeze``: ``imua_check_keys.json`` (the 50 jobs), ``imua_check_keys.sha256`` and
+``imua_check_judge.sha256`` (the G1 .. G6 judge ``imua_check_judge.py`` and the U-9 judge files
+it uses, fixed before any result; ``run`` refuses to start when they changed);
+``run``: ``imua_check_<arm>.jsonl`` (one ``run_v5`` line per run, plus ``imu_arm`` and
+``imua_check_g5``, the G5 inputs of ``imua_check_judge.g5_inputs`` from the run's 10 Hz series),
+``imua_check_<arm>_t4h/`` (the T4h records of the VB runs, ``run_v5`` convention),
+``imua_check.run.json`` (git HEAD / is_clean, key-file and judge sha256, arms, sources sha256,
+start / end; a ``--resume`` start writes ``imua_check.resume<k>.run.json``), ``progress.json``
+(``stage``, ``done``, ``total``, ``unit`` = run, ``started_at``, ``updated_at``; no result value)
+and, once all 100 lines are there, ``SHA256SUMS`` (result, record, frozen and T4h files; an
+existing one is kept and ``SHA256SUMS.<k>`` written).
 
-The pass conditions G1 .. G6 belong to the control-expert specification of these runs (its
-section 3); they are not part of this runner.
+The pass conditions G1 .. G6 (control-expert, ``imua_check_spec.md``) are
+``imua_check_judge.py``; this runner does not judge.
 
 Usage (repo root, dynamics-dev ``python.exe -I -B``, as the 436.8 harness runs):
   python -I -B 04_scripts/04_hydraulic/coupled/imua_check.py freeze [--out-dir D]
@@ -26,8 +32,11 @@ Usage (repo root, dynamics-dev ``python.exe -I -B``, as the 436.8 harness runs):
   python -I -B 04_scripts/04_hydraulic/coupled/imua_check.py run --workers N --mask 0x...
       [--out-dir D] [--resume]
 
-Exit codes: 0 done; 1 a run ended with an error line; 2 input error (no or changed key file,
-outputs already there without ``--resume``); 3 tool error.
+Then the judgement (once, after the run): ``imua_check_judge.py --out-dir D``.
+
+Exit codes: 0 done (all 100 lines, ``SHA256SUMS`` written); 1 a run ended with an error line or
+lines are still missing; 2 input error (no or changed key file, judge sources changed since
+``freeze``, outputs already there without ``--resume``); 3 tool error.
 """
 
 from __future__ import annotations
@@ -52,10 +61,13 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import imu_a_harness  # noqa: E402
+import imua_check_judge as check_judge  # noqa: E402
 
 DEFAULT_OUT_DIR = ROOT / "06_analysis" / "03_hydraulic" / "coupled" / "v5" / "imua_check"
-KEYS_FILE = "imua_check_keys.json"
-KEYS_SUMS = "imua_check_keys.sha256"
+KEYS_FILE = check_judge.KEYS_FILE
+KEYS_SUMS = check_judge.KEYS_SUMS
+JUDGE_SUMS = check_judge.JUDGE_SUMS
+RUN_SUMS = check_judge.RUN_SUMS
 RUN_RECORD = "imua_check.run.json"
 PROGRESS_FILE = "progress.json"
 EXPECTED_KEYS = 50
@@ -104,16 +116,35 @@ def _write_atomic(path: Path, text: str) -> None:
 
 
 def freeze(out_dir: Path) -> dict:
-    """Write the key file and its sha256 (refused when either exists)."""
-    keys_path, sums_path = out_dir / KEYS_FILE, out_dir / KEYS_SUMS
-    if keys_path.exists() or sums_path.exists():
-        raise FileExistsError(f"{keys_path.name} / {sums_path.name} already in {out_dir}")
+    """Write the key file, its sha256 and the judge sha256 file (refused when any exists)."""
+    paths = [out_dir / name for name in (KEYS_FILE, KEYS_SUMS, JUDGE_SUMS)]
+    if any(path.exists() for path in paths):
+        raise FileExistsError(
+            f"frozen files already in {out_dir}: {[p.name for p in paths if p.exists()]}"
+        )
     out_dir.mkdir(parents=True, exist_ok=True)
+    keys_path, sums_path, judge_path = paths
     jobs = check_jobs()
     keys_path.write_text(json.dumps({"jobs": jobs}, indent=1) + "\n", encoding="utf-8")
     digest = _sha256(keys_path)
     sums_path.write_text(f"{digest}  {KEYS_FILE}\n", encoding="utf-8")
-    return {"keys": len(jobs), "sha256": digest, "path": str(keys_path)}
+    judge_path.write_text(check_judge.judge_sums_text(), encoding="utf-8")
+    return {
+        "keys": len(jobs),
+        "sha256": digest,
+        "path": str(keys_path),
+        "judge_sha256": _sha256(judge_path),
+    }
+
+
+def judge_sums_problem(out_dir: Path) -> str | None:
+    """Why the frozen judge files no longer match (None: they do)."""
+    path = out_dir / JUDGE_SUMS
+    if not path.is_file():
+        return f"{JUDGE_SUMS} absent (run 'freeze' first)"
+    if path.read_text(encoding="utf-8") != check_judge.judge_sums_text():
+        return f"the judge sources differ from {JUDGE_SUMS}"
+    return None
 
 
 def frozen_jobs(out_dir: Path) -> tuple[list[dict], str]:
@@ -142,7 +173,27 @@ def arm_jobs(jobs: list[dict]) -> list[dict]:
 
 
 def result_path(out_dir: Path, arm: str) -> Path:
-    return out_dir / f"imua_check_{arm}.jsonl"
+    return out_dir / check_judge.result_name(arm)
+
+
+def t4h_dir(out_dir: Path, arm: str) -> Path:
+    """``<result stem>_t4h/``: the folder ``judge4368_common.t4h_folders`` reads."""
+    path = result_path(out_dir, arm)
+    return path.with_name(f"{path.stem}_t4h")
+
+
+def _capture_series(store: dict) -> None:
+    """Wrap ``run_m1.command_stats`` (``run_v5.run_one`` imports it at call time) so the run's
+    10 Hz series reaches :func:`imua_check_judge.g5_inputs`; the statistics are unchanged."""
+    import run_m1
+
+    original = run_m1.command_stats
+
+    def command_stats(series: dict) -> dict:
+        store[check_judge.G5_KEY] = check_judge.g5_inputs(series)
+        return original(series)
+
+    run_m1.command_stats = command_stats
 
 
 def run_arm_job(job: dict) -> dict:
@@ -154,8 +205,12 @@ def run_arm_job(job: dict) -> dict:
     imu_a_harness.set_environment(setting.model, setting.gains)
     import run_v5
 
+    captured: dict = {}
+    _capture_series(captured)
     line = run_v5.run_one(job)
     line[ARM_KEY] = arm
+    if "error" not in line:
+        line[check_judge.G5_KEY] = captured.get(check_judge.G5_KEY)
     return line
 
 
@@ -209,6 +264,9 @@ def run(out_dir: Path, workers: int, mask: str | None, resume: bool) -> int:
     import run_v5
 
     jobs, digest = frozen_jobs(out_dir)
+    problem = judge_sums_problem(out_dir)
+    if problem is not None:
+        raise ValueError(problem)
     existing = [
         result_path(out_dir, arm).name for arm in ARMS if result_path(out_dir, arm).exists()
     ]
@@ -224,6 +282,9 @@ def run(out_dir: Path, workers: int, mask: str | None, resume: bool) -> int:
     mask_value = None if mask is None else int(mask, 16)
     for job in todo:
         job["mask"] = mask_value
+        folder = t4h_dir(out_dir, job[ARM_KEY])
+        folder.mkdir(parents=True, exist_ok=True)
+        job["t4h_dir"] = str(folder)
     record_path = _record_path(out_dir)
     record = {
         "script": "04_scripts/04_hydraulic/coupled/imua_check.py",
@@ -232,6 +293,7 @@ def run(out_dir: Path, workers: int, mask: str | None, resume: bool) -> int:
         "interpreter": sys.executable,
         "git": _git_identity(),
         "keys_file": {"path": str(out_dir / KEYS_FILE), "sha256": digest, "n_keys": len(jobs)},
+        "judge_sums": {"path": str(out_dir / JUDGE_SUMS), "sha256": _sha256(out_dir / JUDGE_SUMS)},
         "arms": {arm: setting.to_meta() for arm, setting in ARMS.items()},
         "sources_sha256": {
             str(p.relative_to(ROOT)).replace("\\", "/"): _sha256(p) for p in SOURCES
@@ -256,17 +318,35 @@ def run(out_dir: Path, workers: int, mask: str | None, resume: bool) -> int:
     errors = _run_pool(out_dir, todo, workers)
     record.update(ended_at=_now(), n_errors_this_start=errors)
     _write_atomic(record_path, json.dumps(record, indent=1))
+    is_complete = len(_done_keys(out_dir)) == 2 * len(jobs)
+    sums = write_run_sums(out_dir) if is_complete else None
     print(
         json.dumps(
             {
-                "status": "error_lines" if errors else "done",
+                "status": "error_lines" if errors else "done" if is_complete else "incomplete",
                 "runs": len(todo),
                 "errors": errors,
                 "out_dir": str(out_dir),
+                "sha256sums": None if sums is None else str(sums),
             }
         )
     )
-    return 1 if errors else 0
+    return 0 if is_complete and not errors else 1
+
+
+def write_run_sums(out_dir: Path) -> Path:
+    """``SHA256SUMS`` of the finished run (``SHA256SUMS.<k>`` when one is already there)."""
+    files = [out_dir / KEYS_FILE, out_dir / KEYS_SUMS, out_dir / JUDGE_SUMS]
+    files += [result_path(out_dir, arm) for arm in ARMS]
+    files += sorted(out_dir.glob("imua_check*.run.json"))
+    for arm in ARMS:
+        files += sorted(t4h_dir(out_dir, arm).glob("*.npz"))
+    lines = "".join(f"{_sha256(path)}  {path.relative_to(out_dir).as_posix()}\n" for path in files)
+    target, k = out_dir / RUN_SUMS, 1
+    while target.exists():
+        target, k = out_dir / f"{RUN_SUMS}.{k}", k + 1
+    target.write_text(lines, encoding="utf-8")
+    return target
 
 
 def _run_pool(out_dir: Path, todo: list[dict], workers: int) -> int:
