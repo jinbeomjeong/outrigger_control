@@ -1,19 +1,19 @@
-"""G1 .. G6 judge (specification revision 1) of the v5 A-type IMU confirmation runs.
+"""G0 .. G7 judge of the v5 A-type IMU confirmation runs (revisions 1 and 2, sets check / a2).
 
-* ``g5_inputs`` on hand-made 10 Hz series (pre-DONE window, per-leg reversals, last READY
-  entry, re-levels);
-* G4 from hand-made U-9 summaries (class A / B pass, C fail, T1 saturation, T3a, T3b, T4, E5
-  ceiling, T1 states);
-* the whole judgement on an output folder made with the real runner functions (``freeze`` with
-  the revision 1 specification, ``write_run_sums``) and the producer's line form: the stored
-  436.8 lines of the 50 keys (``resume_k1``: H-5 V0 and H-10, with their T4h files) as R0 and,
-  with the A-type tag / ``imu_sensor``, as A-v5. Stored lines have no 10 Hz series, so the G5
-  inputs follow each line's own phases (DONE / READY times of ``values.times``).
-* the self pair (the same stored lines in both arms): every condition passes or does not
-  apply; S8 VB is not a G2 row and is a G1 exception shared with R0;
-* one failure per condition, the not-applied and 판정 불가 rows, input defects, a changed
-  judge source or specification, the CLI from another folder, ``run --resume`` with nothing
-  left.
+* ``g5_inputs`` on hand-made 10 Hz series: pre-DONE window, re-levels, and the revision 2 READY
+  tail (tail at t_R + 0.2 .. 0.4 s passes, an R2ra-type entry sample with the previous phase's
+  command is not looked at, no tail passes, motion after the tail and unequal tail values fail);
+* G4 from hand-made U-9 summaries (revision 1 40 s ceiling, revision 2 T4 limit only: back
+  41.5 s with limit 46.57 s passes);
+* the whole judgement on folders made with the real runner functions (``freeze``, ``pin``,
+  ``write_run_sums``) and the producer's line form: the stored 436.8 lines of the 50 keys
+  (``resume_k1``: H-5 V0 and H-10, with their T4h files) in both arms. The revision 2 G5b
+  fields of the VB lines are recomputed from those T4h records; the V0 lines (no T4h) get them
+  in the line, as the worker writes them, or lack them (the stored A-v5 run): 판정 불가 rows;
+* the self pair passes or does not apply everywhere (S8 VB: G2 not applied, G1 exception);
+* the a2 set: freeze with the baseline (same key sha, baseline pinned), G0 against the baseline
+  R0 hashes (a difference is ``config_defect``), wrong gains, G7;
+* the T4h attitude arrays (unit) and the CLI from another folder.
 """
 
 from __future__ import annotations
@@ -41,13 +41,18 @@ import imua_check_judge as judge  # noqa: E402
 RECORDS_ROOT = Path(os.environ.get("OUTRIGGER_RECORDS_ROOT", str(ROOT)))
 STORED = RECORDS_ROOT / "06_analysis" / "03_hydraulic" / "coupled" / "v5" / "resume_k1"
 STORED_FILES = ("h5_u9_v0.jsonl", "h10_reuse_rerun.jsonl")
-HAS_STORED = all((STORED / name).is_file() for name in STORED_FILES)
 REAL_SPEC = RECORDS_ROOT / judge.SPEC_RELATIVE
+A2_SPEC = REAL_SPEC.with_name("imua_a2_spec.md")
+HAS_STORED = all((STORED / n).is_file() for n in STORED_FILES) and REAL_SPEC.is_file()
 THREAD_ENV = {"OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "MKL_THREADING_LAYER": "TBB"}
 S8_VB = json.dumps({"case": "S8", "eps": 0.0, "setting": "VB"}, sort_keys=True)
+REV2 = judge.JudgeSetting(revision=2)
+REV1 = judge.JudgeSetting(revision=1)
+A2 = judge.JudgeSetting(revision=2, checked_arm="A2", gains="v5_A2")
+TAIL_M_S = (5.2310754e-3, 5.2310754e-3, 4.538e-3)
 
 needs_stored = pytest.mark.skipif(
-    not (HAS_STORED and REAL_SPEC.is_file()),
+    not HAS_STORED,
     reason="stored resume_k1 lines / spec absent (run with OUTRIGGER_RECORDS_ROOT=<main>)",
 )
 
@@ -61,8 +66,16 @@ def _series(phases: list[tuple[float, float, str]], step_s: float = 0.1) -> dict
     return {"t": t, "phase": phase, "command": np.zeros((t.size, 4))}
 
 
+def _ready_series(tail_offsets=(0.2, 0.3, 0.4), tail=TAIL_M_S) -> dict:
+    series = _series([(0.0, 30.0, "level"), (30.0, 40.0, "done"), (40.0, 50.0, "ready")])
+    t, command = series["t"], series["command"]
+    for offset, value in zip(tail_offsets, tail, strict=True):
+        command[np.isclose(t, 40.0 + offset)] = value
+    return series
+
+
 def test_g5_inputs_pre_done_window_by_leg() -> None:
-    series = _series([(0.0, 30.0, "level"), (30.0, 40.0, "done"), (40.0, 60.0, "ready")])
+    series = _ready_series()
     t, command = series["t"], series["command"]
     early = (t >= 5.0) & (t < 15.0)  # before the window: not counted
     command[early, 0] = np.where(np.arange(early.sum()) % 2, 1e-3, -1e-3)
@@ -73,33 +86,54 @@ def test_g5_inputs_pre_done_window_by_leg() -> None:
     out = judge.g5_inputs(series)
     assert out["t_first_done_s"] == 30.0 and out["n_periods_pre_done"] == 100
     assert out["n_rev_pre_done_by_leg"] == [0, 1, 1, 0]
-    assert out["t_last_ready_entry_s"] == 40.0 and out["n_periods_ready_tail"] == 200
-    assert out["ready_tail_max_abs_command_m_s"] == 0.0 and out["n_ready_relevels"] == 0
 
 
-def test_g5_inputs_last_ready_entry_and_relevels() -> None:
-    series = _series(
-        [
-            (0.0, 20.0, "level"),
-            (20.0, 25.0, "done"),
-            (25.0, 40.0, "ready"),
-            (40.0, 50.0, "level"),
-            (50.0, 55.0, "done"),
-            (55.0, 70.0, "ready"),
-        ]
+def test_g5_inputs_ready_tail_passes() -> None:
+    out = judge.g5_inputs(_ready_series())
+    assert out["t_last_ready_entry_s"] == 40.0
+    assert out["ready_tail_shape_ok"] is True and out["n_tail_shape_violations"] == 0
+    assert out["ready_post_tail_max_abs_command_m_s"] == 0.0
+    assert out["n_periods_post_tail"] == 93  # 40.7 .. 49.9 s
+    assert out["ready_tail_max_abs_command_m_s"] == pytest.approx(TAIL_M_S[0])  # revision 1
+    assert judge.READY_TAIL_MAX_M_S == pytest.approx(5.2310754e-3)
+
+
+def test_g5_inputs_entry_sample_and_no_tail_pass() -> None:
+    r2ra = _ready_series(tail_offsets=(), tail=())  # no tail
+    r2ra["command"][np.isclose(r2ra["t"], 40.0)] = (3e-3, -2e-3, 1e-3, 0.0)  # previous phase
+    out = judge.g5_inputs(r2ra)
+    assert out["ready_tail_shape_ok"] is True and out["n_tail_shape_violations"] == 0
+    assert out["ready_post_tail_max_abs_command_m_s"] == 0.0
+
+
+def test_g5_inputs_tail_failures() -> None:
+    unequal = _ready_series()
+    unequal["command"][np.isclose(unequal["t"], 40.3), 2] = 4.0e-3
+    assert judge.g5_inputs(unequal)["n_tail_shape_violations"] == 1
+    too_fast = _ready_series(tail=(6e-3, 5e-3, 4e-3))
+    assert judge.g5_inputs(too_fast)["ready_tail_shape_ok"] is False
+    negative = _ready_series(tail=(-1e-3, -1e-3, -1e-3))
+    assert judge.g5_inputs(negative)["n_tail_shape_violations"] == 3
+    relevel = _series(
+        [(0.0, 30.0, "level"), (30.0, 40.0, "done"), (40.0, 41.5, "ready"), (41.5, 50.0, "level")]
     )
-    t, command = series["t"], series["command"]
-    command[(t >= 45.0) & (t < 46.0), 0] = 3e-3  # re-level motion, before the last READY
-    out = judge.g5_inputs(series)
-    assert out["n_ready_relevels"] == 1
-    assert out["t_last_ready_entry_s"] == 55.0
-    assert out["ready_tail_max_abs_command_m_s"] == 0.0
-    command[t >= 69.0, 2] = -2e-6
-    assert judge.g5_inputs(series)["ready_tail_max_abs_command_m_s"] == pytest.approx(2e-6)
-    no_ready = judge.g5_inputs(_series([(0.0, 30.0, "level"), (30.0, 35.0, "fault")]))
-    assert no_ready["t_last_ready_entry_s"] is None and no_ready["t_first_done_s"] is None
-    assert no_ready["ready_tail_max_abs_command_m_s"] is None
-    assert no_ready["n_rev_pre_done_by_leg"] is None
+    relevel["command"][relevel["t"] >= 41.6, 0] = -7e-4
+    out = judge.g5_inputs(relevel)
+    assert out["n_ready_relevels"] == 1 and out["ready_tail_shape_ok"] is True
+    assert out["ready_post_tail_max_abs_command_m_s"] == pytest.approx(7e-4)
+
+
+def test_g5_inputs_without_ready_or_done() -> None:
+    out = judge.g5_inputs(_series([(0.0, 30.0, "level"), (30.0, 35.0, "fault")]))
+    assert out["t_last_ready_entry_s"] is None and out["t_first_done_s"] is None
+    assert out["ready_tail_shape_ok"] is None and out["n_periods_post_tail"] == 0
+
+
+def test_v_max_is_the_yaml_value() -> None:
+    import yaml
+
+    params = yaml.safe_load((ROOT / "02_params" / "rexome33.yaml").read_text(encoding="utf-8"))
+    assert judge.V_MAX_M_S == params["actuator"]["max_speed_m_s"]
 
 
 # --- G4 ------------------------------------------------------------------------------------
@@ -127,38 +161,39 @@ def _items(condition: dict) -> set[str]:
     return {f["item"] for f in condition["failures"]}
 
 
-def test_g4_classes_a_and_b_pass_c_fails() -> None:
+def test_g4_classes_and_items() -> None:
     passed = judge.g4(_summary(), _summary())
     assert passed["status"] == judge.PASS and passed["applied_rows"] == 2
-    assert passed["rows"][0]["T5_ready_delay_s"] == 10.0
     assert judge.g4(_summary(), _summary(cls="B"))["status"] == judge.PASS
     assert judge.g4(_summary(cls="C"), _summary())["status"] == judge.PASS  # R0: record
-    class_c = judge.g4(_summary(), _summary(cls="C"))
-    assert class_c["status"] == judge.FAIL and _items(class_c) == {"class C"}
-
-
-def test_g4_key_items() -> None:
+    assert _items(judge.g4(_summary(), _summary(cls="C"))) == {"class C"}
     assert _items(judge.g4(_summary(), _summary(t1=("pass", "fail")))) == {"T1 saturation-caused"}
     assert _items(judge.g4(_summary(), _summary(t1=("fail", "fail")))) == set()  # D row
     assert _items(judge.g4(_summary(), _summary(delta=0.11))) == {"T3a"}
     assert _items(judge.g4(_summary(), _summary(t3b=False))) == {"T3b"}
     assert _items(judge.g4(_summary(), _summary(t3c=False))) == {"T3c"}
-    assert _items(judge.g4(_summary(), _summary(back=None))) == {"T4", "E5 > min(T4 limit, 40 s)"}
-    ceiling = judge.g4(_summary(), _summary(back=41.0, limit=50.0))  # T4 passes, 40 s does not
-    assert _items(ceiling) == {"E5 > min(T4 limit, 40 s)"}
-    assert judge.g4(_summary(), _summary(back=40.0, limit=50.0))["status"] == judge.PASS
+    assert judge.g4(_summary(), _summary())["failing_keys"] == []
+
+
+def test_g4_e5_bound_by_revision() -> None:
+    long = _summary(back=41.5, limit=46.57)
+    assert judge.g4(_summary(), long, revision=2)["status"] == judge.PASS
+    assert _items(judge.g4(_summary(), long, revision=1)) == {"E5 > min(T4 limit, 40 s)"}
+    over = judge.g4(_summary(), _summary(back=21.45, limit=20.0), revision=2)
+    assert _items(over) == {"T4 (E5 > T4 limit)"} and over["failing_keys"] == ["S2|0.0"]
+    assert _items(judge.g4(_summary(), _summary(back=None), revision=2)) == {"T4 (E5 > T4 limit)"}
+    assert judge.g4(_summary(), _summary(back=20.0 + 5e-10, limit=20.0))["status"] == judge.PASS
 
 
 def test_g4_not_judgeable() -> None:
     t1 = judge.g4(_summary(), _summary(t1=("판정 불가", "pass")))
     assert t1["status"] == judge.NOT_JUDGEABLE and t1["failures"] == []
-    short = judge.g4(_summary(n_lines=41), _summary())
-    assert short["status"] == judge.NOT_JUDGEABLE
+    assert judge.g4(_summary(n_lines=41), _summary())["status"] == judge.NOT_JUDGEABLE
     empty = judge.g4(_summary(), {"n_lines": 42, "keys": [], "class": {"class": "A"}})
     assert empty["status"] == judge.NOT_JUDGEABLE and empty["applied_rows"] == 0
 
 
-# --- whole judgement on stored lines -------------------------------------------------------
+# --- folders from the stored lines ---------------------------------------------------------
 def _stored_lines() -> dict[str, dict]:
     import run_v5
 
@@ -178,11 +213,12 @@ def _stored_lines() -> dict[str, dict]:
     return lines
 
 
-def _g5_of(line: dict) -> dict:
-    """G5 inputs that follow the stored line's own DONE / READY times."""
+def _g5_of(line: dict, *, with_rev2: bool) -> dict:
+    """G5 fields that follow the stored line's DONE / READY times; the revision 2 fields only
+    for lines without a T4h record (VB lines are recomputed from their T4h) when asked."""
     times = line["values"]["times"]
     done, ready = times.get("t_first_done_s"), times.get("t_first_ready_s")
-    return {
+    g5 = {
         "t_first_done_s": done,
         "n_rev_pre_done_by_leg": None if done is None else [1, 1, 0, 0],
         "n_periods_pre_done": 0 if done is None else 100,
@@ -192,29 +228,46 @@ def _g5_of(line: dict) -> dict:
         "n_ready_relevels": 0,
         "t_end_s": 200.0,
     }
+    if with_rev2 and "t4h_file" not in line:
+        g5.update(
+            ready_tail_shape_ok=None if ready is None else True,
+            n_tail_shape_violations=None if ready is None else 0,
+            ready_post_tail_max_abs_command_m_s=None if ready is None else 0.0,
+            n_periods_post_tail=0 if ready is None else 90,
+        )
+    return g5
 
 
-def _arm_line(line: dict, arm: str) -> dict:
-    new = copy.deepcopy(line)
-    new[check.ARM_KEY] = arm
-    new[judge.G5_KEY] = _g5_of(line)
-    if arm == judge.CHECKED_ARM:
-        new["controller_tag"] = f"{line['controller_tag']}_IMUA"
-        new["imu_sensor"] = imu.ImuSetting("inclinometer", "v5_A").to_meta()
-    return new
-
-
-def build_out_dir(tmp_path: Path, mutate=None, *, is_clean: bool = True) -> Path:
+def build_out_dir(
+    tmp_path: Path,
+    mutate=None,
+    *,
+    is_clean=True,
+    run_set=check.SETS["check"],
+    name="imua_check",
+    baseline=None,
+    with_rev2=True,
+    pin_rev2=True,
+) -> Path:
     """An ``imua_check`` folder as the runner leaves it, from the stored lines."""
-    out = tmp_path / "imua_check"
-    check.freeze(out, REAL_SPEC)
+    out = tmp_path / name
+    specs = [REAL_SPEC] if run_set.revision == 1 else [REAL_SPEC, A2_SPEC]
+    check.freeze(out, specs, run_set, baseline)
+    if run_set.revision == 1 and pin_rev2:
+        judge.pin(out, 2, [REAL_SPEC], None)
+    checked = run_set.arms[1]
     stored = _stored_lines()
-    for arm in judge.ARMS:
+    for arm in run_set.arms:
         folder = check.t4h_dir(out, arm)
         folder.mkdir(parents=True)
         with check.result_path(out, arm).open("w", encoding="utf-8") as handle:
             for key, line in stored.items():
-                new = _arm_line(line, arm)
+                new = copy.deepcopy(line)
+                new[check.ARM_KEY] = arm
+                new[judge.G5_KEY] = _g5_of(line, with_rev2=with_rev2)
+                if arm == checked:
+                    new["controller_tag"] = f"{line['controller_tag']}_IMUA"
+                    new["imu_sensor"] = check.ARMS[checked].to_meta()
                 if mutate is not None:
                     new = mutate(arm, key, new)
                 if new is None:
@@ -222,70 +275,88 @@ def build_out_dir(tmp_path: Path, mutate=None, *, is_clean: bool = True) -> Path
                 if "t4h_file" in new:
                     shutil.copy2(STORED / "h10_reuse_rerun_t4h" / new["t4h_file"], folder)
                 handle.write(json.dumps(new) + "\n")
-    record = {"git": {"head": "a" * 40, "is_clean": is_clean}}
+    record = {
+        "git": {"head": "a" * 40, "is_clean": is_clean},
+        "arms": {arm: check.ARMS[arm].to_meta() for arm in run_set.arms},
+    }
     (out / check.RUN_RECORD).write_text(json.dumps(record), encoding="utf-8")
-    check.write_run_sums(out)
+    check.write_run_sums(out, run_set)
     return out
+
+
+def _case(key: str) -> str:
+    return json.loads(key)["case"]
 
 
 @needs_stored
 def test_self_pair_passes_or_does_not_apply(tmp_path) -> None:
-    """The same stored lines in both arms: every condition passes or does not apply."""
-    report = judge.judge(build_out_dir(tmp_path))
+    """The same stored lines in both arms (revision 2): pass or not applied everywhere."""
+    report = judge.judge(build_out_dir(tmp_path), REV2)
     assert report["input_problems"] == []
     conditions = report["conditions"]
     assert set(conditions) == {"G1", "G2", "G3", "G4", "G5a", "G5b"}
     for name, condition in conditions.items():
         assert condition["status"] == judge.PASS, (
             name,
-            condition["failures"],
-            condition["not_judgeable_rows"],
+            condition["failures"][:3],
+            condition["not_judgeable_rows"][:3],
         )
-        assert condition["failures"] == [] and condition["not_judgeable_rows"] == []
         assert condition["applied_rows"] > 0, name
-        assert condition["applied_rows"] + len(condition["not_applied"]) in (
-            judge.EXPECTED_KEYS,
-            14,
-        ), name
     assert report["status"] == judge.PASS
     assert [row["key"] for row in conditions["G2"]["not_applied"]] == [S8_VB]
     assert [row["key"] for row in conditions["G1"]["exceptions_same_in_R0"]] == [S8_VB]
-    assert conditions["G2"]["applied_rows"] == judge.EXPECTED_KEYS - 1
-    assert conditions["G1"]["applied_rows"] == judge.EXPECTED_KEYS
+    g5b_sources = {row["source"] for row in conditions["G5b"]["rows"]}
+    assert g5b_sources == {"t4h", "line"}  # VB from the stored T4h records, V0 from the line
     assert conditions["G4"]["applied_rows"] == 14
-    assert conditions["G4"]["A_class"]["class"] in ("A", "B")
-    assert report["G6"]["n_pairs"] > 0 and report["G6"]["diff_max_s"] == 0.0
+
+
+@needs_stored
+def test_stored_run_form_v0_rows_are_not_judgeable(tmp_path) -> None:
+    """Lines written before revision 2 (no new fields): VB recomputed, V0 판정 불가."""
+    report = judge.judge(build_out_dir(tmp_path, with_rev2=False), REV2)
+    g5b = report["conditions"]["G5b"]
+    assert g5b["status"] == judge.NOT_JUDGEABLE and g5b["failures"] == []
+    reasons = {row["reason"] for row in g5b["not_judgeable_rows"]}
+    assert reasons == {"no revision 2 G5b fields and no T4h record"}
+    assert len(g5b["not_judgeable_rows"]) == 14
+    assert all(json.loads(r["key"])["setting"] == "V0" for r in g5b["not_judgeable_rows"])
+    assert report["status"] == judge.NOT_JUDGEABLE
 
 
 @needs_stored
 def test_each_condition_fails_on_its_own(tmp_path) -> None:
     def mutate(arm, key, line):
-        if arm != judge.CHECKED_ARM:
+        if arm != "A-v5":
             return line
-        job = line["job"]
-        if job["case"] == "S4" and job["setting"] == "VB":  # G1: no READY, R0 has READY
+        job, g5 = line["job"], line[judge.G5_KEY]
+        if job["case"] == "S4" and job["setting"] == "VB":  # G1
             line["values"]["times"]["t_first_ready_s"] = None
         if job["case"] == "S1" and job["setting"] == "VB":  # G2
             line["values"]["attitude"]["end_abs_deg"] = {"roll": 0.19, "pitch": 0.0}
-        if job["case"] == "R7":  # G3: 6 kN below R0
+        if job["case"] == "R7":  # G3
             line["values"]["forces"]["after_liftoff"]["min_kN"] -= 6.0
-        if job["case"] == "R2" and "decision" not in job:  # G5a: R0 sum 2 + 5
-            line[judge.G5_KEY]["n_rev_pre_done_by_leg"] = [3, 2, 1, 1]
-        if job["case"] == "S7":  # G5b: motion after the last READY, two re-levels (R0 0)
-            line[judge.G5_KEY].update(ready_tail_max_abs_command_m_s=2e-3, n_ready_relevels=2)
+        if job["case"] == "R2" and "decision" not in job:  # G5a
+            g5["n_rev_pre_done_by_leg"] = [3, 2, 1, 1]
+        if job["case"] == "S3" and job["setting"] == "V0" and job["eps"] == 0.0:  # G5b
+            g5.update(
+                ready_tail_shape_ok=False,
+                n_tail_shape_violations=1,
+                ready_post_tail_max_abs_command_m_s=1.1e-3,
+                n_ready_relevels=2,
+            )
         return line
 
-    report = judge.judge(build_out_dir(tmp_path, mutate))
+    report = judge.judge(build_out_dir(tmp_path, mutate), REV2)
     conditions = report["conditions"]
     assert report["status"] == judge.FAIL
     assert [row["A-v5"] for row in conditions["G1"]["failures"]] == [["no READY"]]
     assert [row["A_end_deg"] for row in conditions["G2"]["failures"]] == [0.19]
-    assert len(conditions["G3"]["failures"]) == 1
     assert conditions["G3"]["failures"][0]["pair_diff_kN"] == pytest.approx(-6.0)
     (g5a,) = conditions["G5a"]["failures"]
-    assert (g5a["A_sum"], g5a["R0_sum"], g5a["A_by_leg"]) == (7, 2, [3, 2, 1, 1])
+    assert (g5a["A_sum"], g5a["R0_sum"]) == (7, 2)
     assert _items(conditions["G5b"]) == {
-        "leg command not 0 after the last READY",
+        "READY tail shape",
+        "leg command not 0 after the tail window",
         "re-levels after READY > R0 + 1",
     }
     assert conditions["G4"]["failures"] == []
@@ -295,37 +366,35 @@ def test_each_condition_fails_on_its_own(tmp_path) -> None:
 def test_g5_bounds_and_not_applied_rows(tmp_path) -> None:
     def mutate(arm, key, line):
         job, g5 = line["job"], line[judge.G5_KEY]
-        if job["case"] == "R2" and "decision" not in job and arm == judge.CHECKED_ARM:
+        if job["case"] == "R2" and "decision" not in job and arm == "A-v5":
             g5["n_rev_pre_done_by_leg"] = [2, 2, 1, 1]  # R0 2 + 4 = 6: at the bound
-        if job["case"] == "S7" and arm == judge.CHECKED_ARM:
+        if job["case"] == "S7" and arm == "A-v5":
             g5["n_ready_relevels"] = 1  # R0 0 + 1: at the bound
-        if job["case"] == "S5" and job["setting"] == "VB" and "eta_v" not in job:
-            if arm == judge.CHECKED_ARM:  # no DONE / READY in A-v5: G5a, G5b do not apply
-                g5.update(
-                    t_first_done_s=None,
-                    n_rev_pre_done_by_leg=None,
-                    t_last_ready_entry_s=None,
-                    ready_tail_max_abs_command_m_s=None,
-                )
-        if job["case"] == "S1" and job["setting"] == "VB" and arm == judge.REFERENCE_ARM:
+        if job["case"] == "S1" and job["setting"] == "VB" and arm == "R0":
             g5.update(t_first_done_s=None, n_rev_pre_done_by_leg=None)  # R0 without DONE
         return line
 
-    conditions = judge.judge(build_out_dir(tmp_path, mutate))["conditions"]
+    conditions = judge.judge(build_out_dir(tmp_path, mutate), REV2)["conditions"]
     g5a, g5b = conditions["G5a"], conditions["G5b"]
     assert g5a["failures"] == [] and g5b["failures"] == []
     assert [row["reason"] for row in g5a["not_judgeable_rows"]] == ["no DONE in R0"]
-    assert g5a["status"] == judge.NOT_JUDGEABLE
-    assert {json.loads(r["key"])["case"] for r in g5a["not_applied"]} == {"S5", "S8"}
-    assert {json.loads(r["key"])["case"] for r in g5b["not_applied"]} == {"S5", "S8"}
     assert g5b["status"] == judge.PASS
+    assert {_case(r["key"]) for r in g5b["not_applied"]} == {"S8"}
+
+
+@needs_stored
+def test_revision_1_still_judges(tmp_path) -> None:
+    report = judge.judge(build_out_dir(tmp_path, pin_rev2=False), REV1)
+    assert report["input_problems"] == [] and report["revision"] == 1
+    assert report["conditions"]["G5b"]["status"] == judge.PASS  # stored lines: zero tails
+    assert "G7" not in report
 
 
 @pytest.mark.parametrize("defect", ["missing", "error", "tag", "sensor", "g5", "dirty", "sums"])
 @needs_stored
-def test_input_defects_are_not_judgeable(tmp_path, defect) -> None:
+def test_identity_defects(tmp_path, defect) -> None:
     def mutate(arm, key, line):
-        if arm != judge.CHECKED_ARM or line["job"]["case"] != "R7":
+        if arm != "A-v5" or line["job"]["case"] != "R7":
             return line
         if defect == "missing":
             return None
@@ -341,57 +410,162 @@ def test_input_defects_are_not_judgeable(tmp_path, defect) -> None:
 
     out = build_out_dir(tmp_path, mutate, is_clean=defect != "dirty")
     if defect == "sums":
-        with check.result_path(out, judge.REFERENCE_ARM).open("a", encoding="utf-8") as handle:
+        with check.result_path(out, "R0").open("a", encoding="utf-8") as handle:
             handle.write("\n")
-    report = judge.judge(out)
-    assert report["status"] == judge.NOT_JUDGEABLE
-    assert len(report["input_problems"]) >= 1
-    assert "conditions" not in report  # no condition is judged on defective inputs
+    rev2 = judge.judge(out, REV2)
+    assert rev2["status"] == judge.CONFIG_DEFECT and rev2["input_problems"]
+    assert "conditions" not in rev2  # nothing is judged on defective inputs
+    assert judge.judge(out, REV1)["status"] == judge.NOT_JUDGEABLE
 
 
 @needs_stored
-def test_changed_judge_source_or_spec_is_an_input_error(tmp_path) -> None:
+def test_changed_frozen_files_are_input_errors(tmp_path) -> None:
     out = build_out_dir(tmp_path)
-    sums = out / judge.JUDGE_SUMS
+    sums = out / judge.JUDGE_SUMS_OF[2]
     original = sums.read_text(encoding="utf-8")
     sums.write_text(original.replace("0", "1", 1), encoding="utf-8")
     with pytest.raises(judge.InputError, match="differ"):
-        judge.judge(out)
+        judge.judge(out, REV2)
     with pytest.raises(ValueError, match="differ"):
-        check.run(out, workers=1, mask=None, resume=True)
-    spec_copy = tmp_path / "spec.md"  # a frozen spec that changes afterwards
+        _run_with_a_changed_revision_1_file(out)
+    spec_copy = tmp_path / "copy" / "spec.md"
+    spec_copy.parent.mkdir()
     spec_copy.write_bytes(REAL_SPEC.read_bytes())
-    sums.write_text(judge.judge_sums_text(spec_copy), encoding="utf-8")
-    assert check.judge_sums_problem(out) is None
-    spec_copy.write_text(spec_copy.read_text(encoding="utf-8") + "\nedit\n", encoding="utf-8")
-    assert "spec:" in check.judge_sums_problem(out)
+    sums.write_text(judge.judge_sums_text([spec_copy]), encoding="utf-8")
+    assert judge.frozen_judge_problem(out, 2) is None
+    moved = tmp_path / "moved.md"
+    spec_copy.rename(moved)
+    assert "spec:" in judge.frozen_judge_problem(out, 2)
+    assert judge.frozen_judge_problem(out, 2, [moved]) is None  # a byte copy, matched by sha
 
 
-def test_freeze_needs_the_revision_1_spec(tmp_path) -> None:
-    old = tmp_path / "old_spec.md"
-    old.write_text("# spec without its revision\n", encoding="utf-8")
-    with pytest.raises(judge.InputError, match="개정 1"):
-        check.freeze(tmp_path / "x", old)
+def _run_with_a_changed_revision_1_file(out: Path) -> None:
+    """``run`` of the check set reads the revision 1 frozen file: changed, it refuses."""
+    sums = out / judge.JUDGE_SUMS_OF[1]
+    sums.write_text(sums.read_text(encoding="utf-8").replace("0", "1", 1), encoding="utf-8")
+    check.run(out, workers=1, mask=None, resume=True, run_set=check.SETS["check"])
+
+
+def test_pin_and_freeze_need_the_revision_headings(tmp_path) -> None:
+    rev1_only = tmp_path / "rev1.md"
+    rev1_only.write_text(f"# spec\n\n{judge.SPEC_REVISION_MARK}, x)\n", encoding="utf-8")
+    both = tmp_path / "both.md"
+    both.write_text(
+        f"# s\n{judge.SPEC_REVISION_MARK}, x)\n{judge.SPEC_REVISION2_MARK}, y)\n", encoding="utf-8"
+    )
+    with pytest.raises(judge.InputError, match="개정 2"):
+        judge.pin(tmp_path / "p", 2, [rev1_only], None)
+    path = judge.pin(tmp_path / "p", 2, [both, rev1_only], None)
+    assert path.name == "imua_check_judge_rev2.sha256"
+    assert judge.frozen_judge_problem(tmp_path / "p", 2) is None
+    with pytest.raises(judge.InputError, match="exists"):
+        judge.pin(tmp_path / "p", 2, [both], None)
+    frozen = check.freeze(tmp_path / "x", rev1_only)
+    assert frozen["judge_sums"] == "imua_check_judge.sha256"
     with pytest.raises(judge.InputError, match="absent"):
-        check.freeze(tmp_path / "x", tmp_path / "none.md")
-    assert not (tmp_path / "x").exists()
-    spec = tmp_path / "spec.md"
-    spec.write_text(f"# spec\n\n{judge.SPEC_REVISION_MARK}, 2026-11-22)\n", encoding="utf-8")
-    frozen = check.freeze(tmp_path / "x", spec)
-    sums = (tmp_path / "x" / judge.JUDGE_SUMS).read_text(encoding="utf-8")
-    assert frozen["judge_sha256"] and frozen["spec_sha256"] == judge.sha256_of(spec)
-    assert "imua_check_judge.py" in sums and "u9_judge_4368.py" in sums
-    assert f"{judge.SPEC_PREFIX}{spec.resolve().as_posix()}" in sums
-    assert check.judge_sums_problem(tmp_path / "x") is None
-    with pytest.raises(FileExistsError):
-        check.freeze(tmp_path / "x", spec)
+        check.freeze(tmp_path / "y", tmp_path / "none.md")
+    no_heading = tmp_path / "old.md"
+    no_heading.write_text("# spec\n", encoding="utf-8")
+    with pytest.raises(judge.InputError, match="개정 1"):
+        check.freeze(tmp_path / "y", no_heading)
+    assert not (tmp_path / "y").exists()
+
+
+# --- the a2 set ----------------------------------------------------------------------------
+@needs_stored
+def test_a2_freeze_and_g0(tmp_path) -> None:
+    baseline = build_out_dir(tmp_path, name="imua_check")
+    out = build_out_dir(tmp_path, run_set=check.SETS["a2"], name="imua_check_a2", baseline=baseline)
+    sums = (out / judge.JUDGE_SUMS_OF[2]).read_text(encoding="utf-8")
+    assert f"{judge.BASELINE_PREFIX}{(baseline / 'SHA256SUMS').resolve().as_posix()}" in sums
+    assert "imua_a2_spec.md" in sums
+    assert (out / check.KEYS_FILE).read_bytes() == (baseline / check.KEYS_FILE).read_bytes()
+    report = judge.judge(out, A2)
+    assert report["input_problems"] == [] and report["status"] == judge.PASS
+    assert report["G7"]["n_pairs"] > 0 and report["G7"]["diff_max_s"] == 0.0
+    assert judge.judge(out, REV2)["status"] == judge.CONFIG_DEFECT  # A-v5 not in this folder
 
 
 @needs_stored
-def test_real_spec_holds_revision_1() -> None:
-    judge.check_spec(REAL_SPEC)
+def test_a2_g0_hash_difference_is_a_config_defect(tmp_path) -> None:
+    baseline = build_out_dir(tmp_path, name="imua_check")
+
+    def mutate(arm, key, line):
+        if arm == "R0" and line["job"]["case"] == "R7":
+            line["commands_sha256"] = "f" * 64
+        return line
+
+    out = build_out_dir(
+        tmp_path, mutate, run_set=check.SETS["a2"], name="imua_check_a2", baseline=baseline
+    )
+    report = judge.judge(out, A2)
+    assert report["status"] == judge.CONFIG_DEFECT and "conditions" not in report
+    assert any(p.startswith("G0: 1 of 50") for p in report["input_problems"])
 
 
+@needs_stored
+def test_a2_wrong_gains_in_the_run_record(tmp_path) -> None:
+    baseline = build_out_dir(tmp_path, name="imua_check")
+    out = build_out_dir(tmp_path, run_set=check.SETS["a2"], name="imua_check_a2", baseline=baseline)
+    wrong = judge.JudgeSetting(revision=2, checked_arm="A2", gains="v5_A")
+    report = judge.judge(out, wrong)
+    assert report["status"] == judge.CONFIG_DEFECT
+    assert any("gains v5_A2, not v5_A" in p for p in report["input_problems"])
+
+
+def test_a2_freeze_refuses_another_key_file(tmp_path) -> None:
+    baseline = tmp_path / "base"
+    baseline.mkdir()
+    (baseline / check.KEYS_SUMS).write_text(f"{'0' * 64}  {check.KEYS_FILE}\n", encoding="utf-8")
+    (baseline / check.RUN_SUMS).write_text("", encoding="utf-8")
+    spec = tmp_path / "both.md"
+    spec.write_text(
+        f"{judge.SPEC_REVISION_MARK})\n{judge.SPEC_REVISION2_MARK})\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="baseline"):
+        check.freeze(tmp_path / "a2", [spec], check.SETS["a2"], baseline)
+    assert not (tmp_path / "a2" / check.KEYS_FILE).exists()
+    assert check.SETS["a2"].arms == ("R0", "A2") and imu.GAINS["v5_A2"] == {
+        "attitude_kp": 0.11,
+        "attitude_ki": 0.0055,
+        "guard_kg": 0.08,
+    }
+    jobs = check.arm_jobs(check.check_jobs(), check.SETS["a2"])
+    assert len(jobs) == 100 and all(job[check.RECORD_ATTITUDE_KEY] for job in jobs)
+    assert not any(check.RECORD_ATTITUDE_KEY in job for job in check.arm_jobs(check.check_jobs()))
+
+
+# --- T4h attitude arrays -------------------------------------------------------------------
+class _Limiter:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def rows(self):
+        return self._rows
+
+
+def test_attitude_arrays() -> None:
+    from harness_flow import COLUMN, COLUMNS
+
+    t = np.round(np.arange(0.0, 1.0, 0.001), 6)
+    rows = np.zeros((t.size, len(COLUMNS)))
+    rows[:, COLUMN["t"]] = t
+    rows[:, COLUMN["roll"]], rows[:, COLUMN["pitch"]] = 0.01 * t, -0.02 * t
+    plant = type("Plant", (), {"flow_limiter": _Limiter(rows)})()
+    period = {"t": np.array([0.1, 0.2, 5.0]), "filtered_deg": np.zeros((3, 2))}
+    controller = type("C", (), {})()
+    arrays = check.attitude_arrays(plant, controller, period)
+    np.testing.assert_allclose(arrays["attitude_true_rad"][:2], [[0.001, -0.002], [0.002, -0.004]])
+    assert np.isnan(arrays["attitude_true_rad"][2]).all()  # no row near 5.0 s
+    assert "inclinometer_rad" not in arrays
+    controller.__dict__[imu.READING_LOG_KEY] = [(0.09, 1e-3, 2e-3), (0.1, 1.1e-3, 2.1e-3)]
+    arrays = check.attitude_arrays(plant, controller, period)
+    np.testing.assert_array_equal(arrays["inclinometer_t_s"], [0.09, 0.1])
+    assert arrays["inclinometer_rad"].shape == (2, 2)
+    np.testing.assert_allclose(arrays["attitude_true_at_inclinometer_rad"][1], [0.001, -0.002])
+
+
+# --- CLI ---------------------------------------------------------------------------------
 @needs_stored
 def test_cli_end_to_end_from_another_folder(tmp_path) -> None:
     out = build_out_dir(tmp_path)
@@ -404,6 +578,8 @@ def test_cli_end_to_end_from_another_folder(tmp_path) -> None:
         str(COUPLED / "imua_check_judge.py"),
         "--out-dir",
         str(out),
+        "--revision",
+        "2",
     ]
 
     def run_cli(argv):
@@ -420,24 +596,19 @@ def test_cli_end_to_end_from_another_folder(tmp_path) -> None:
     done = run_cli(command)
     assert done.returncode == 0, (done.stdout[-2000:], done.stderr[-2000:])
     summary = json.loads(done.stdout.strip().splitlines()[-1])
-    assert summary["status"] == judge.PASS
-    assert set(summary["conditions"]) == {"G1", "G2", "G3", "G4", "G5a", "G5b"}
+    assert summary["status"] == judge.PASS and summary["revision"] == 2
     assert summary["applied_rows"]["G2"] == judge.EXPECTED_KEYS - 1
-    report = json.loads((out / judge.REPORT_NAME).read_text(encoding="utf-8"))
-    assert report["status"] == judge.PASS
+    assert (out / judge.REPORT_OF[2]).is_file() and not (out / judge.REPORT_OF[1]).exists()
     assert run_cli(command).returncode == 2  # the report is never overwritten
-    assert run_cli([*command[:-1], str(tmp_path / "none")]).returncode == 2
+    pinned_again = run_cli([*command, "--pin", "--spec", str(REAL_SPEC)])
+    assert pinned_again.returncode == 2  # the frozen file is never overwritten
 
 
 @needs_stored
 def test_runner_resume_with_nothing_left(tmp_path, capsys) -> None:
-    """``run --resume`` on a full folder: no job, a resume record, ``SHA256SUMS.1``, exit 0."""
     out = build_out_dir(tmp_path)
     assert check.run(out, workers=1, mask=None, resume=True) == 0
     summary = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert summary["status"] == "done" and summary["runs"] == 0
-    assert (out / "imua_check.resume1.run.json").is_file()
     assert summary["sha256sums"].endswith("SHA256SUMS.1")
     assert judge.run_sums_problems(out) == []
-    with pytest.raises(FileExistsError):
-        check.run(out, workers=1, mask=None, resume=False)

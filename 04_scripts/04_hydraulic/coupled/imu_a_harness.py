@@ -29,7 +29,13 @@ Settings travel to spawned workers as environment variables (:data:`IMU_MODEL_EN
 (:func:`set_environment`) and every worker calls :func:`install_from_environment`.
 
 Gains (ASSUMPTION, control-expert 2026-11-22): ``study_Ag`` = IMU study arm A-g (Kp 0.10 s^-1,
-Ki 0.005 s^-2, K_g 0.08 s^-1), ``v5_A`` = the v5 paper preset (Ki 0.004 s^-2, the rest equal).
+Ki 0.005 s^-2, K_g 0.08 s^-1), ``v5_A`` = the v5 paper preset (Ki 0.004 s^-2, the rest equal),
+``v5_A2`` = the boundary preset after the A-v5 check (Kp 0.11 s^-1, Ki 0.0055 s^-2, K_g 0.08
+s^-1; ``imua_a2_spec.md``).
+
+Record only: the A-type controller keeps its inclinometer readings in ``imu_a_log`` (sample
+time, roll, pitch; cleared by ``reset``), which ``imua_check`` writes into the T4h record. The
+commands do not read it.
 """
 
 from __future__ import annotations
@@ -48,10 +54,13 @@ DEFAULT_GAINS = "v5_A"
 GAINS: dict[str, dict[str, float]] = {
     "study_Ag": {"attitude_kp": 0.10, "attitude_ki": 0.005, "guard_kg": 0.08},
     "v5_A": {"attitude_kp": 0.10, "attitude_ki": 0.004, "guard_kg": 0.08},
+    "v5_A2": {"attitude_kp": 0.11, "attitude_ki": 0.0055, "guard_kg": 0.08},
 }
 """C2 attitude PI and F_min guard gains of the A-type controller (s^-1, s^-2, s^-1)."""
 RECORD_KEY = "imu_sensor"
 """Result-line and controller-meta key of the A-type setting (absent for the full IMU)."""
+READING_LOG_KEY = "imu_a_log"
+"""Controller attribute with the inclinometer readings (record only)."""
 _INSTALLED: dict[str, Any] = {}
 
 
@@ -189,11 +198,23 @@ def make_controller_class(base, setting: ImuSetting):
         def reset(self):
             super().reset()
             self._imu_a_sensor.reset()
+            self.__dict__.pop(READING_LOG_KEY, None)
 
         def update(self, measurements):
-            return super().update(
-                attitude_measurements(self._imu_a_sensor, measurements, self._imu_a_sample_period_s)
+            delivered = attitude_measurements(
+                self._imu_a_sensor, measurements, self._imu_a_sample_period_s
             )
+            self._log_readings(delivered)
+            return super().update(delivered)
+
+        def _log_readings(self, delivered) -> None:
+            """Record only: (sample time, roll, pitch) of each inclinometer reading."""
+            readings = delivered.imu_attitude_samples_rad
+            last_index = len(readings) - 1
+            log = self.__dict__.setdefault(READING_LOG_KEY, [])
+            for index, (roll, pitch) in enumerate(readings):
+                sample_t_s = delivered.t_s - (last_index - index) * self._imu_a_sample_period_s
+                log.append((float(sample_t_s), float(roll), float(pitch)))
 
         def meta(self):
             return {**super().meta(), RECORD_KEY: setting.to_meta()}
@@ -249,7 +270,7 @@ def add_arguments(parser) -> None:
         "--imu-gains",
         choices=tuple(GAINS),
         default=None,
-        help="A-type gain preset (study_Ag: Ki 0.005; v5_A: Ki 0.004); "
+        help="A-type gain preset (study_Ag: Ki 0.005; v5_A: Ki 0.004; v5_A2: Kp 0.11, Ki 0.0055); "
         "required with --imu-model inclinometer, refused without it",
     )
 
@@ -263,5 +284,5 @@ def setting_from_arguments(parser, args) -> ImuSetting:
             parser.error("--imu-gains needs --imu-model inclinometer")
         return set_environment(FULL_MODEL, DEFAULT_GAINS)
     if args.imu_gains is None:
-        parser.error("--imu-model inclinometer needs --imu-gains (study_Ag or v5_A)")
+        parser.error(f"--imu-model inclinometer needs --imu-gains (one of {tuple(GAINS)})")
     return set_environment(args.imu_model, args.imu_gains)

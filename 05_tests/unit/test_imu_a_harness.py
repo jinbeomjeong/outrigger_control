@@ -345,6 +345,63 @@ def test_run_v5_imu_options_are_checked() -> None:
     os.environ.pop(imu.IMU_GAINS_ENV, None)
 
 
+def test_a2_vb_job_records_attitude_in_t4h(tmp_path) -> None:
+    """One VB job of the a2 set (arm A2) end to end: the T4h record holds the attitude and the
+    inclinometer readings; the line has the revision 2 G5b fields."""
+    script = tmp_path / "one_vb_job.py"
+    t4h = tmp_path / "t4h"
+    script.write_text(
+        "import json, sys\n"
+        f"sys.path.insert(0, {str(COUPLED)!r})\n"
+        "import numpy as np\n"
+        "import imua_check\n"
+        "job = {'case': 'R3', 'eps': 0.0, 'setting': 'VB', 'eta_v': 0.85, 'u9_metrics': True,"
+        f" 'imu_arm': 'A2', 'imua_record_attitude': True, 't4h_dir': {str(t4h)!r}}}\n"
+        "line = imua_check.run_arm_job(job)\n"
+        "out = {k: line.get(k) for k in ('error', 'controller_tag', 'imu_sensor', 't4h_file',"
+        " 'imua_check_g5')}\n"
+        "if line.get('t4h_file'):\n"
+        "    with np.load(imua_check.Path(job['t4h_dir']) / line['t4h_file']) as z:\n"
+        "        out['arrays'] = {k: list(z[k].shape) for k in z.files}\n"
+        "        true = np.isfinite(z['attitude_true_rad']).all(axis=1)\n"
+        "        incl = np.isfinite(z['attitude_true_at_inclinometer_rad']).all(axis=1)\n"
+        "        out['nan_true'] = int((~true).sum())\n"
+        "        out['true_nan_only_after'] = bool(true[:-1].all())\n"
+        "        out['nan_incl'] = int((~incl).sum())\n"
+        "print(json.dumps(out))\n",
+        encoding="utf-8",
+    )
+    done = subprocess.run(
+        [sys.executable, "-I", "-B", str(script)],
+        cwd=tmp_path,
+        env={**os.environ, **THREAD_ENV},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=900,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    out = json.loads(done.stdout.strip().splitlines()[-1])
+    assert out["error"] is None and out["controller_tag"].endswith("_IMUA")
+    assert out["imu_sensor"]["gains_preset"] == "v5_A2"
+    arrays = out["arrays"]
+    n_periods = arrays["t_s"][0]
+    assert arrays["attitude_true_rad"] == [n_periods, 2]
+    assert arrays["attitude_filtered_deg"] == [n_periods, 2]
+    assert arrays["inclinometer_rad"][1] == 2 and arrays["inclinometer_rad"][0] >= 10 * n_periods
+    assert arrays["inclinometer_t_s"][0] == arrays["inclinometer_rad"][0]
+    # the last controller period has no 1 ms row (as T4h true_force): NaN there only
+    assert out["nan_true"] <= 1 and out["true_nan_only_after"]
+    assert out["nan_incl"] <= 10
+    g5 = out["imua_check_g5"]
+    assert {
+        "ready_tail_shape_ok",
+        "n_tail_shape_violations",
+        "ready_post_tail_max_abs_command_m_s",
+        "n_periods_post_tail",
+    } <= set(g5)
+
+
 def test_one_u9_job_per_arm_end_to_end(tmp_path) -> None:
     """One U-9 V0 job through ``imua_check.run_arm_job`` in its own process per arm."""
     script = tmp_path / "one_job.py"
