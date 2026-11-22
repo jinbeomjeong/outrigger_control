@@ -16,6 +16,9 @@ spawned worker re-run this module's top level; the setting travels as the
 The ideal-measurement hook of ``imu_a_harness.install`` is not installed here (the suite already
 delivers attitude samples). Tags get ``_IMUA`` (``v5_options.with_switch_tags``). Without
 ``--imu-model inclinometer`` the wrapper refuses to run (use ``r79_L3L4_final.py`` itself).
+A ``run`` writes the setting (sensor, gains) to ``<out_json>.imu_a.json``, since the r79 meta has
+no IMU field (each row's ``sensors.attitude_sensor`` holds the sensor); a resume with another
+setting is refused (exit 2).
 
 Usage (repo root, the interpreter of the noise bundles; ``R79_V5_SETTING`` etc. as for
 ``r79_L3L4_final.py``):
@@ -30,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import json
 import sys
 from pathlib import Path
 
@@ -44,6 +48,7 @@ import imu_a_harness  # noqa: E402
 import r79_sensor_screen as screen  # noqa: E402
 
 R8_PERIOD_S = 0.1
+SETTING_RECORD_SUFFIX = ".imu_a.json"
 _RATE_NOISE: dict[str, float] = {}
 _ORIGINAL_REBUILD = screen._rebuild_controller
 
@@ -87,6 +92,29 @@ def install(setting: imu_a_harness.ImuSetting) -> bool:
     return True
 
 
+def setting_record_path(out_json: Path) -> Path:
+    """The A-type setting record next to the r79 output (its meta has no IMU setting)."""
+    return out_json.with_name(out_json.name + SETTING_RECORD_SUFFIX)
+
+
+def write_setting_record(out_json: Path, setting: imu_a_harness.ImuSetting) -> str | None:
+    """Write ``<out_json>.imu_a.json`` (sensor and gains); a resume must carry the same setting.
+
+    Returns:
+        None, or why the run is refused (a record of another setting is already there).
+    """
+    path = setting_record_path(out_json)
+    record = {imu_a_harness.RECORD_KEY: setting.to_meta()}
+    if path.exists():
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        if stored != record:
+            return f"{path.name} holds another A-type setting; use a new output path"
+        return None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+    return None
+
+
 # every process (the spawned workers re-run this top level as __mp_main__)
 SETTING = imu_a_harness.setting_from_environment()
 install(SETTING)
@@ -109,6 +137,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     setting = imu_a_harness.setting_from_arguments(parser, args)
+    if remaining[:1] == ["run"] and len(remaining) > 1:
+        problem = write_setting_record(Path(remaining[1]), setting)
+        if problem is not None:
+            print(problem, file=sys.stderr)
+            return 2
     install(setting)
     import r79_L3L4_final as final
 

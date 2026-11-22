@@ -289,6 +289,28 @@ def test_noise_wrapper_installs_only_with_a_setting() -> None:
         screen.SensorAdapter, screen._rebuild_controller = adapter, rebuild
 
 
+def test_noise_wrapper_setting_record_and_usage(tmp_path) -> None:
+    noise = importlib.import_module("imu_a_noise")
+    out = tmp_path / "run.json"
+    setting = imu.ImuSetting("inclinometer", "v5_A")
+    assert noise.write_setting_record(out, setting) is None
+    record = json.loads(noise.setting_record_path(out).read_text(encoding="utf-8"))
+    assert record[imu.RECORD_KEY]["gains_preset"] == "v5_A"
+    assert noise.write_setting_record(out, setting) is None  # a resume, same setting
+    other = imu.ImuSetting("inclinometer", "study_Ag")
+    assert "another" in noise.write_setting_record(out, other)
+    assert noise.main([]) == 2
+    assert noise.main([str(ROOT), "run", str(tmp_path / "x.json")]) == 2  # no inclinometer
+    assert (
+        noise.main(
+            [str(ROOT), "--imu-model", "inclinometer", "--imu-gains", "study_Ag", "run", str(out)]
+        )
+        == 2
+    )  # another setting than the record
+    os.environ.pop(imu.IMU_MODEL_ENV, None)
+    os.environ.pop(imu.IMU_GAINS_ENV, None)
+
+
 def test_check_jobs_and_frozen_key_file(tmp_path) -> None:
     check = importlib.import_module("imua_check")
     jobs = check.check_jobs()
