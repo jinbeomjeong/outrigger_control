@@ -8,17 +8,19 @@ D1' ``explained``) runs on 50 keys against an R0 pair of the same commit:
   VB eta_v 0.80 = 42) and ``run_v5.REQUIRED_STEADY_FOUR`` x VB at eps 0 (8) = 50;
 * sets (``--set``, :data:`SETS`):
   - ``check``: arms ``R0`` and ``A-v5`` (gains ``v5_A``), folder ``v5/imua_check/``, judge
-    revision 1 (``imua_check_spec.md`` revision 1);
+    profile ``rev1`` (``imua_check_spec.md`` revision 1);
   - ``a2``: arms ``R0`` and ``A2`` (gains ``v5_A2``, ``imua_a2_spec.md``), folder
-    ``v5/imua_check_a2/``, judge revision 2 with the ``check`` folder as the pinned baseline
-    (G0: the R0 hashes; G7), the same key file (its sha256 must equal the baseline's), and T4h
-    records that also hold the attitude and the inclinometer readings (record only).
+    ``v5/imua_check_a2/``, judge profile ``a2.r1`` (revision 2 + G4d of ``imua_a2_spec.md``
+    addition 1) with the ``check`` folder as the pinned baseline (G0: the R0 hashes; G7), the
+    same key file (its sha256 must equal the baseline's), and T4h records that also hold the
+    attitude and the inclinometer readings (record only).
   Every run is ``run_v5.run_one`` in its own spawned worker.
 
-Outputs (``--out-dir``, default the set's folder; nothing is overwritten):
-``freeze``: ``imua_check_keys.json`` (the 50 jobs), ``imua_check_keys.sha256`` and the judge's
-frozen file (revision 1 ``imua_check_judge.sha256``, revision 2 ``imua_check_judge_rev2.sha256``:
-the judge sources, the specifications and, for ``a2``, the baseline ``SHA256SUMS``; ``run``
+Outputs (``--out-dir``, default the set's folder; nothing is overwritten or removed):
+``freeze``: ``imua_check_keys.json`` (the 50 jobs) and ``imua_check_keys.sha256`` (kept when the
+folder holds them already) and the frozen file of the set's profile (``rev1``
+``imua_check_judge.sha256``, ``a2.r1`` ``imua_check_judge_a2.r1.sha256``: the judge sources, the
+specifications and, for ``a2``, the baseline ``SHA256SUMS``; ``run`` reads only this file and
 refuses to start when any of them changed);
 ``run``: ``imua_check_<arm>.jsonl`` (one ``run_v5`` line per run, plus ``imu_arm`` and
 ``imua_check_g5``, the G5 inputs of ``imua_check_judge.g5_inputs`` from the run's 10 Hz series),
@@ -42,7 +44,8 @@ Usage (repo root, dynamics-dev ``python.exe -I -B``, as the 436.8 harness runs):
       --mask 0x... [--out-dir D] [--resume]
 
 Then the judgement (once, after the run): ``imua_check_judge.py --out-dir D`` with the set's
-``--revision`` / ``--checked-arm`` / ``--gains``.
+``--profile`` / ``--checked-arm`` / ``--gains`` (``a2``: ``--profile a2.r1 --checked-arm A2
+--gains v5_A2``).
 
 Exit codes: 0 done (all 100 lines, ``SHA256SUMS`` written); 1 a run ended with an error line or
 lines are still missing; 2 input error (no or changed key file, judge sources / specifications /
@@ -107,31 +110,39 @@ SOURCES = (
 
 @dataclass(frozen=True)
 class RunSet:
-    """One confirmation set: its arms, folder, judge revision and baseline."""
+    """One confirmation set: its arms, folder, judge profile and baseline."""
 
     name: str
     arms: tuple[str, str]
     out_dir: Path
-    revision: int
+    profile: str
+    """``imua_check_judge.PROFILES`` key: the frozen file ``freeze`` writes and ``run`` checks."""
     baseline_dir: Path | None = None
     records_attitude: bool = False
 
     @property
+    def revision(self) -> int:
+        return check_judge.PROFILES[self.profile].revision
+
+    @property
     def judge_sums(self) -> str:
-        return check_judge.JUDGE_SUMS_OF[self.revision]
+        return check_judge.PROFILES[self.profile].sums_name
 
 
 SETS: dict[str, RunSet] = {
-    "check": RunSet("check", ("R0", "A-v5"), DEFAULT_OUT_DIR, revision=1),
+    "check": RunSet("check", ("R0", "A-v5"), DEFAULT_OUT_DIR, profile="rev1"),
     "a2": RunSet(
         "a2",
         ("R0", "A2"),
         V5_DIR / "imua_check_a2",
-        revision=2,
+        profile="a2.r1",
         baseline_dir=DEFAULT_OUT_DIR,
         records_attitude=True,
     ),
 }
+"""``a2`` uses profile ``a2.r1`` (``imua_check_judge_a2.r1.sha256``: revision 2 + G4d). The
+earlier ``imua_check_a2/imua_check_judge_rev2.sha256`` (frozen before addition 1) is kept as it
+is; neither ``run`` nor the judge reads it."""
 DEFAULT_SET = SETS["check"]
 
 
@@ -165,45 +176,59 @@ def _write_atomic(path: Path, text: str) -> None:
 def freeze(
     out_dir: Path, spec_path=None, run_set: RunSet = DEFAULT_SET, baseline_dir: Path | None = None
 ) -> dict:
-    """Write the key file, its sha256 and the judge's frozen file (refused when any exists).
+    """Write the key file, its sha256 and the set profile's frozen file.
+
+    A folder that already holds the frozen key file (both files, matching each other and the
+    current job list) keeps it and gets only the profile's frozen file; nothing existing is
+    overwritten or removed.
 
     Args:
         out_dir: The output folder.
-        spec_path: The specification(s): one path or a list, the main ``imua_check_spec.md``
-            first (default: the repo path, absent in a worktree; give the main checkout's).
-        run_set: The set (its judge revision decides the frozen file and the headings).
+        spec_path: The specification(s): one path or a list, in the profile's order
+            (``imua_check_spec.md`` first, then ``imua_a2_spec.md`` for ``a2``; default: the
+            repo path, absent in a worktree; give the main checkout's).
+        run_set: The set (its judge profile decides the frozen file and the headings).
         baseline_dir: The baseline run folder (default: the set's; ``a2``: ``v5/imua_check``).
 
     Raises:
-        FileExistsError: Frozen files already there.
-        ValueError: The key file would differ from the baseline's.
+        FileExistsError: The profile's frozen file exists, or only one key file does.
+        ValueError: The key file differs from the baseline's or from the job list.
         imua_check_judge.InputError: No specification, a missing heading, no baseline sums.
     """
     specs = _spec_list(spec_path)
-    check_judge.check_spec(specs[0], run_set.revision)
+    check_judge.check_profile_specs(run_set.profile, specs)
     baseline = run_set.baseline_dir if baseline_dir is None else Path(baseline_dir)
     if baseline is not None:
         for name in (KEYS_SUMS, RUN_SUMS):
             if not (baseline / name).is_file():
                 raise check_judge.InputError(f"baseline {baseline / name} absent")
-    paths = [out_dir / name for name in (KEYS_FILE, KEYS_SUMS, run_set.judge_sums)]
-    if any(path.exists() for path in paths):
-        raise FileExistsError(
-            f"frozen files already in {out_dir}: {[p.name for p in paths if p.exists()]}"
-        )
-    out_dir.mkdir(parents=True, exist_ok=True)
-    keys_path, sums_path, _ = paths
+    keys_path, sums_path, judge_file = (
+        out_dir / n for n in (KEYS_FILE, KEYS_SUMS, run_set.judge_sums)
+    )
+    if judge_file.exists():
+        raise FileExistsError(f"{judge_file} exists (a frozen file is never overwritten)")
+    if keys_path.exists() != sums_path.exists():
+        raise FileExistsError(f"only one of {KEYS_FILE} / {KEYS_SUMS} in {out_dir}")
     jobs = check_jobs()
-    keys_path.write_text(json.dumps({"jobs": jobs}, indent=1) + "\n", encoding="utf-8")
-    digest = _sha256(keys_path)
+    if keys_path.exists():
+        digest = frozen_jobs(out_dir)[1]  # kept as it is (checked against the job list)
+        is_new_keys = False
+    else:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        keys_path.write_text(json.dumps({"jobs": jobs}, indent=1) + "\n", encoding="utf-8")
+        digest, is_new_keys = _sha256(keys_path), True
     if baseline is not None:
         baseline_digest = (baseline / KEYS_SUMS).read_text(encoding="utf-8").split()[0]
         if baseline_digest != digest:
-            keys_path.unlink()
+            if is_new_keys:
+                keys_path.unlink()
             raise ValueError(f"{KEYS_FILE} sha256 {digest} != baseline {baseline_digest}")
-    sums_path.write_text(f"{digest}  {KEYS_FILE}\n", encoding="utf-8")
-    judge_path = check_judge.pin(out_dir, run_set.revision, specs, baseline)
+    if is_new_keys:
+        sums_path.write_text(f"{digest}  {KEYS_FILE}\n", encoding="utf-8")
+    judge_path = check_judge.pin(out_dir, run_set.profile, specs, baseline)
     return {
+        "profile": run_set.profile,
+        "keys_kept": not is_new_keys,
         "set": run_set.name,
         "keys": len(jobs),
         "sha256": digest,
@@ -225,7 +250,7 @@ def _spec_list(spec_path) -> list[Path]:
 
 def judge_sums_problem(out_dir: Path, run_set: RunSet = DEFAULT_SET) -> str | None:
     """Why the frozen judge sources / specifications / baseline no longer match (None: ok)."""
-    return check_judge.frozen_judge_problem(out_dir, run_set.revision)
+    return check_judge.frozen_judge_problem(out_dir, run_set.profile)
 
 
 def frozen_jobs(out_dir: Path) -> tuple[list[dict], str]:
@@ -490,6 +515,8 @@ def run(
 def write_run_sums(out_dir: Path, run_set: RunSet = DEFAULT_SET) -> Path:
     """``SHA256SUMS`` of the finished run (``SHA256SUMS.<k>`` when one is already there)."""
     files = [out_dir / KEYS_FILE, out_dir / KEYS_SUMS, out_dir / run_set.judge_sums]
+    # every other frozen file in the folder too (e.g. a2's earlier, unused rev2 file)
+    files += [p for p in sorted(out_dir.glob("imua_check_judge*.sha256")) if p not in files]
     files += [result_path(out_dir, arm) for arm in run_set.arms]
     files += sorted(out_dir.glob("imua_check*.run.json"))
     for arm in run_set.arms:
@@ -546,6 +573,9 @@ def _run_pool(out_dir: Path, todo: list[dict], workers: int) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # messages carry Korean headings (cp949 console)
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("freeze", "list", "run"):

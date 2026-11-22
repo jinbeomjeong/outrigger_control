@@ -48,7 +48,7 @@ THREAD_ENV = {"OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "MKL_THREADING_LAY
 S8_VB = json.dumps({"case": "S8", "eps": 0.0, "setting": "VB"}, sort_keys=True)
 REV2 = judge.JudgeSetting(revision=2)
 REV1 = judge.JudgeSetting(revision=1)
-A2 = judge.JudgeSetting(revision=2, checked_arm="A2", gains="v5_A2")
+A2 = judge.JudgeSetting(checked_arm="A2", gains="v5_A2", profile="a2.r1")
 TAIL_M_S = (5.2310754e-3, 5.2310754e-3, 4.538e-3)
 
 needs_stored = pytest.mark.skipif(
@@ -294,7 +294,8 @@ def test_self_pair_passes_or_does_not_apply(tmp_path) -> None:
     report = judge.judge(build_out_dir(tmp_path), REV2)
     assert report["input_problems"] == []
     conditions = report["conditions"]
-    assert set(conditions) == {"G1", "G2", "G3", "G4", "G5a", "G5b"}
+    assert set(conditions) == {"G1", "G2", "G3", "G4", "G5a", "G5b", "G4d"}
+    assert conditions.pop("G4d") == {"status": judge.NOT_IN_SPEC}  # A-v5 revision 2
     for name, condition in conditions.items():
         assert condition["status"] == judge.PASS, (
             name,
@@ -476,14 +477,19 @@ def test_pin_and_freeze_need_the_revision_headings(tmp_path) -> None:
 def test_a2_freeze_and_g0(tmp_path) -> None:
     baseline = build_out_dir(tmp_path, name="imua_check")
     out = build_out_dir(tmp_path, run_set=check.SETS["a2"], name="imua_check_a2", baseline=baseline)
-    sums = (out / judge.JUDGE_SUMS_OF[2]).read_text(encoding="utf-8")
+    sums = (out / judge.JUDGE_SUMS_OF["a2.r1"]).read_text(encoding="utf-8")
     assert f"{judge.BASELINE_PREFIX}{(baseline / 'SHA256SUMS').resolve().as_posix()}" in sums
     assert "imua_a2_spec.md" in sums
     assert (out / check.KEYS_FILE).read_bytes() == (baseline / check.KEYS_FILE).read_bytes()
     report = judge.judge(out, A2)
     assert report["input_problems"] == [] and report["status"] == judge.PASS
     assert report["G7"]["n_pairs"] > 0 and report["G7"]["diff_max_s"] == 0.0
-    assert judge.judge(out, REV2)["status"] == judge.CONFIG_DEFECT  # A-v5 not in this folder
+    assert report["conditions"]["G4d"]["status"] == judge.PASS  # same lines: no A-only D row
+    assert report["conditions"]["G4d"]["applied_rows"] == 28
+    wrong_arm = judge.JudgeSetting(checked_arm="A-v5", gains="v5_A", profile="a2.r1")
+    assert judge.judge(out, wrong_arm)["status"] == judge.CONFIG_DEFECT  # no A-v5 here
+    with pytest.raises(judge.InputError, match="absent"):
+        judge.judge(out, REV2)  # the a2 folder has no rev2 profile file
 
 
 @needs_stored
@@ -507,7 +513,7 @@ def test_a2_g0_hash_difference_is_a_config_defect(tmp_path) -> None:
 def test_a2_wrong_gains_in_the_run_record(tmp_path) -> None:
     baseline = build_out_dir(tmp_path, name="imua_check")
     out = build_out_dir(tmp_path, run_set=check.SETS["a2"], name="imua_check_a2", baseline=baseline)
-    wrong = judge.JudgeSetting(revision=2, checked_arm="A2", gains="v5_A")
+    wrong = judge.JudgeSetting(checked_arm="A2", gains="v5_A", profile="a2.r1")
     report = judge.judge(out, wrong)
     assert report["status"] == judge.CONFIG_DEFECT
     assert any("gains v5_A2, not v5_A" in p for p in report["input_problems"])
@@ -522,8 +528,10 @@ def test_a2_freeze_refuses_another_key_file(tmp_path) -> None:
     spec.write_text(
         f"{judge.SPEC_REVISION_MARK})\n{judge.SPEC_REVISION2_MARK})\n", encoding="utf-8"
     )
+    a2_spec = tmp_path / "a2.md"
+    a2_spec.write_text(f"{judge.A2_ADDITION1_MARK}, x)\n", encoding="utf-8")
     with pytest.raises(ValueError, match="baseline"):
-        check.freeze(tmp_path / "a2", [spec], check.SETS["a2"], baseline)
+        check.freeze(tmp_path / "a2", [spec, a2_spec], check.SETS["a2"], baseline)
     assert not (tmp_path / "a2" / check.KEYS_FILE).exists()
     assert check.SETS["a2"].arms == ("R0", "A2") and imu.GAINS["v5_A2"] == {
         "attitude_kp": 0.11,
@@ -598,10 +606,163 @@ def test_cli_end_to_end_from_another_folder(tmp_path) -> None:
     summary = json.loads(done.stdout.strip().splitlines()[-1])
     assert summary["status"] == judge.PASS and summary["revision"] == 2
     assert summary["applied_rows"]["G2"] == judge.EXPECTED_KEYS - 1
+    assert summary["conditions"]["G4d"] == judge.NOT_IN_SPEC
+    assert "G4d" not in summary["applied_rows"]
     assert (out / judge.REPORT_OF[2]).is_file() and not (out / judge.REPORT_OF[1]).exists()
     assert run_cli(command).returncode == 2  # the report is never overwritten
     pinned_again = run_cli([*command, "--pin", "--spec", str(REAL_SPEC)])
     assert pinned_again.returncode == 2  # the frozen file is never overwritten
+
+
+# --- G4d (imua_a2_spec.md addition 1) ------------------------------------------------------
+U9_KEYS = (
+    [("S2", e) for e in (0.0, 0.001, 0.002, 0.003)]
+    + [("S3", 0.0), ("S3", 0.002)]
+    + [("R3", e) for e in (0.0, 0.001, 0.002, 0.003)]
+    + [("S5", e) for e in (0.0, 0.001, 0.002, 0.003)]
+)
+
+
+def _t1_keys(changes: dict | None = None) -> list[dict]:
+    """14 ``per_key``-like entries, every T1 pass unless ``changes[(case, eps)]`` says."""
+    changes = changes or {}
+    entries = []
+    for case, eps in U9_KEYS:
+        t1 = {"VB0.85": "pass", "VB0.8": "pass", **changes.get((case, eps), {})}
+        entries.append({"case": case, "eps": eps, "T1": t1})
+    return entries
+
+
+def test_g4d_all_pass() -> None:
+    out = judge.g4d(_t1_keys(), _t1_keys())
+    assert (out["status"], out["applied_rows"], out["judged_rows"]) == (judge.PASS, 28, 28)
+    assert out["failures"] == [] and out["common_D_rows"] == []
+
+
+def test_g4d_a_only_d_rows_fail() -> None:
+    one = judge.g4d(_t1_keys(), _t1_keys({("S3", 0.0): {"VB0.85": "fail"}}))
+    assert one["status"] == judge.FAIL
+    assert [
+        (f["key"], f["setting"], f["A_T1"], f["R0_T1"], f["item"]) for f in one["failures"]
+    ] == [("S3|0.0", "VB0.85", "fail", "pass", judge.G4D_FAILURE)]
+    both = judge.g4d(_t1_keys(), _t1_keys({("S3", 0.0): {"VB0.85": "fail", "VB0.8": "fail"}}))
+    assert [(f["key"], f["setting"]) for f in both["failures"]] == [
+        ("S3|0.0", "VB0.85"),
+        ("S3|0.0", "VB0.8"),
+    ]
+
+
+def test_g4d_no_double_count_and_common_d_rows() -> None:
+    saturation = judge.g4d(_t1_keys(), _t1_keys({("S5", 0.0): {"VB0.8": "fail"}}))
+    assert saturation["status"] == judge.PASS and saturation["failures"] == []
+    assert any(r.get("note", "").startswith("saturation") for r in saturation["rows"])
+    common = judge.g4d(
+        _t1_keys({("S3", 0.002): {"VB0.85": "fail"}}), _t1_keys({("S3", 0.002): {"VB0.85": "fail"}})
+    )
+    assert common["status"] == judge.PASS
+    assert [(r["key"], r["setting"]) for r in common["common_D_rows"]] == [("S3|0.002", "VB0.85")]
+
+
+def test_g4d_not_judgeable_rows() -> None:
+    d_row = {("S3", 0.0): {"VB0.85": "fail"}}
+    r0_stop = judge.g4d(_t1_keys({("S3", 0.0): {"VB0.85": "stop"}}), _t1_keys(d_row))
+    assert r0_stop["status"] == judge.NOT_JUDGEABLE and r0_stop["judged_rows"] == 27
+    r0_missing = judge.g4d([e for e in _t1_keys() if e["case"] != "S3"], _t1_keys(d_row))
+    assert r0_missing["status"] == judge.NOT_JUDGEABLE and r0_missing["applied_rows"] == 28
+    a2_stop = judge.g4d(_t1_keys(), _t1_keys({("R3", 0.0): {"VB0.8": "stop"}}))
+    assert a2_stop["status"] == judge.NOT_JUDGEABLE
+    assert a2_stop["not_judgeable_rows"][0]["reason"] == "checked T1 stop"
+    mixed = judge.g4d(
+        _t1_keys({("S2", 0.0): {"VB0.85": "판정 불가"}}),
+        _t1_keys({("S2", 0.0): {"VB0.85": "fail"}, ("S3", 0.0): {"VB0.85": "fail"}}),
+    )
+    assert mixed["status"] == judge.FAIL and len(mixed["not_judgeable_rows"]) == 1
+    empty = judge.g4d([], [])
+    assert empty["status"] == judge.NOT_JUDGEABLE and empty["applied_rows"] == 0
+
+
+def test_a2_profile_needs_addition_1(tmp_path) -> None:
+    both = tmp_path / "check_spec.md"
+    both.write_text(
+        f"{judge.SPEC_REVISION_MARK})\n{judge.SPEC_REVISION2_MARK})\n", encoding="utf-8"
+    )
+    old_a2 = tmp_path / "imua_a2_spec.md"
+    old_a2.write_text("# a2 spec before addition 1\n", encoding="utf-8")
+    with pytest.raises(judge.InputError, match="추가 1"):
+        judge.pin(tmp_path / "p", "a2.r1", [both, old_a2], None)
+    with pytest.raises(judge.InputError, match="needs 2"):
+        judge.pin(tmp_path / "p", "a2.r1", [both], None)
+    new_a2 = tmp_path / "imua_a2_spec_new.md"
+    new_a2.write_text(f"# a2\n{judge.A2_ADDITION1_MARK}, x)\n", encoding="utf-8")
+    assert judge.pin(tmp_path / "p", "a2.r1", [both, new_a2], None).name == (
+        "imua_check_judge_a2.r1.sha256"
+    )
+    command = [
+        sys.executable,
+        "-I",
+        "-B",
+        str(COUPLED / "imua_check_judge.py"),
+        "--out-dir",
+        str(tmp_path / "q"),
+        "--pin",
+        "--profile",
+        "a2.r1",
+        "--spec",
+        str(both),
+        "--spec",
+        str(old_a2),
+    ]
+    done = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=300,
+        env={**os.environ, **THREAD_ENV},
+    )
+    assert done.returncode == 2 and "추가 1" in done.stderr
+
+
+@needs_stored
+def test_a2_freeze_keeps_an_earlier_frozen_folder(tmp_path) -> None:
+    """A folder frozen before addition 1 (keys + rev2 file) gets the a2.r1 file only."""
+    baseline = build_out_dir(tmp_path, name="imua_check")
+    out = tmp_path / "imua_check_a2"
+    judge.pin(out, "rev2", [REAL_SPEC, A2_SPEC], baseline)
+    shutil.copy2(baseline / check.KEYS_FILE, out / check.KEYS_FILE)
+    shutil.copy2(baseline / check.KEYS_SUMS, out / check.KEYS_SUMS)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    frozen = check.freeze(out, [REAL_SPEC, A2_SPEC], check.SETS["a2"], baseline)
+    assert frozen["keys_kept"] is True and frozen["judge_sums"] == "imua_check_judge_a2.r1.sha256"
+    assert {p.name: p.read_bytes() for p in out.iterdir() if p.name in before} == before
+    assert check.judge_sums_problem(out, check.SETS["a2"]) is None
+    with pytest.raises(FileExistsError):
+        check.freeze(out, [REAL_SPEC, A2_SPEC], check.SETS["a2"], baseline)
+
+
+@needs_stored
+def test_dry_a2_profile_on_an_a_v5_folder(tmp_path) -> None:
+    """The dry check of the a2.r1 profile with A-v5 in the A2 place (no frozen a2.r1 file)."""
+
+    def mutate(arm, key, line):
+        job = line["job"]
+        if arm == "A-v5" and job["case"] == "S3" and job.get("eta_v") == 0.85:
+            line["values"]["times"]["t_first_ready_s"] = 113.5  # J3: READY over 100 s
+        return line
+
+    out = build_out_dir(tmp_path, mutate)
+    setting = judge.JudgeSetting(checked_arm="A-v5", gains="v5_A", profile="a2.r1")
+    report = judge.judge(out, setting, dry=True)
+    assert report["dry"] is True and report["baseline"] is None and "G7" not in report
+    g4d = report["conditions"]["G4d"]
+    assert (g4d["status"], g4d["applied_rows"], g4d["judged_rows"]) == (judge.FAIL, 28, 28)
+    assert [(f["key"], f["setting"]) for f in g4d["failures"]] == [
+        ("S3|0.0", "VB0.85"),
+        ("S3|0.002", "VB0.85"),
+    ]
+    assert g4d["common_D_rows"] == [] and g4d["not_judgeable_rows"] == []
+    with pytest.raises(judge.InputError):
+        judge.judge(out, setting)  # not dry: the a2.r1 frozen file is absent
 
 
 @needs_stored

@@ -4,21 +4,33 @@ Specifications (control-expert, 2026-11-22; exploration gates, not sealed judgem
 ``06_analysis/02_control/imu_attitude_only/v5_gain/imua_check_spec.md`` with revision 1
 ("개정 1 (결과 전)") and revision 2 ("개정 2 (결과 뒤)", written after the A-v5 results;
 revision 1 is kept as ``imua_check_spec.rev1_ca5384ab.md``), and ``imua_a2_spec.md`` (the
-``v5_A2`` check, G0 and G7). The 50 keys run in two arms of one commit: ``R0`` (the full IMU)
-and the checked arm (``A-v5`` with gains ``v5_A``, or ``A2`` with ``v5_A2``). Every condition
-is judged on the checked line of a key against the R0 line of the same key; R0 values are
-records. Each condition reports ``applied_rows`` and ``not_applied``; a condition with 0 applied
-rows is 판정 불가.
+``v5_A2`` check, G0 and G7; its addition 1 "## 추가 1 (A-v5 결과 뒤, v5_A2 결과 전", written after
+the A-v5 results and before the v5_A2 results, adds G4d). The 50 keys run in two arms of one
+commit: ``R0`` (the full IMU) and the checked arm (``A-v5`` with gains ``v5_A``, or ``A2`` with
+``v5_A2``). Every condition is judged on the checked line of a key against the R0 line of the
+same key; R0 values are records. Each condition reports ``applied_rows`` and ``not_applied``; a
+condition with 0 judged rows is 판정 불가.
 
-Revisions (``--revision``, default 2):
+Profiles (``--profile``; ``--revision 1 / 2`` = ``rev1`` / ``rev2``, default ``rev2``):
 
-| revision | G4 E5 bound               | G5b                                   |
-|----------|---------------------------|---------------------------------------|
-| 1        | E5 <= min(T4 limit, 40 s) | |u| <= 1e-6 from the last READY entry |
-| 2        | E5 <= T4 limit (+1e-9)    | READY tail window, then |u| <= 1e-6   |
+| profile | G4 E5 bound               | G5b                                   | G4d          |
+|---------|---------------------------|---------------------------------------|--------------|
+| rev1    | E5 <= min(T4 limit, 40 s) | |u| <= 1e-6 from the last READY entry | not_in_spec  |
+| rev2    | E5 <= T4 limit (+1e-9)    | READY tail window, then |u| <= 1e-6   | not_in_spec  |
+| a2.r1   | as rev2                   | as rev2                               | judged       |
 
-Frozen file / report: revision 1 ``imua_check_judge.sha256`` / ``imua_check_judgement.json``,
-revision 2 ``imua_check_judge_rev2.sha256`` / ``imua_check_judgement_rev2.json``.
+| profile | frozen file                     | report                           | headings |
+|---------|---------------------------------|----------------------------------|----------|
+| rev1    | imua_check_judge.sha256         | imua_check_judgement.json        | 1        |
+| rev2    | imua_check_judge_rev2.sha256    | imua_check_judgement_rev2.json   | 1, 2     |
+| a2.r1   | imua_check_judge_a2.r1.sha256   | imua_check_judgement_a2.r1.json  | 1, 2; A1 |
+
+Headings: revision 1 / 2 of ``imua_check_spec.md`` (the first ``--spec``); A1 = addition 1 of
+``imua_a2_spec.md`` (the second ``--spec``).
+
+``rev2`` is the A-v5 re-judgement; ``a2.r1`` is the frozen form of the ``v5_A2`` run (the
+earlier ``imua_check_a2/imua_check_judge_rev2.sha256`` stays as it was and is not used).
+A ``not_in_spec`` G4d is written into the report and left out of the status.
 
   G0  (with a pinned baseline, the ``v5_A2`` check) identity: the run identity checks below
       and the R0 ``commands_sha256`` of all 50 keys equal to the baseline R0 lines
@@ -44,6 +56,21 @@ revision 2 ``imua_check_judge_rev2.sha256`` / ``imua_check_judgement_rev2.json``
       (b) in [t_R + 0.7 s, end] every |u| <= 1e-6 m/s; re-levels (READY -> LEVEL) <= R0 + 1.
       A line without the revision 2 fields is recomputed from its T4h record (``t_s``,
       ``phase``, ``command_m_s``); without one (V0) the row is 판정 불가.
+  G4d (profile ``a2.r1``) A-type-only D rows: the 28 rows (U-9 (case, eps) x eta_v 0.85 /
+      0.80) of the checked T1 (``per_key`` ``T1[setting]``) against the R0 T1 of the same row:
+
+      | checked T1 | saturation-caused | R0 T1 | row                        |
+      |------------|-------------------|-------|----------------------------|
+      | pass       | -                 | any   | pass                       |
+      | fail       | yes               | any   | pass (G4 (b) judges it)    |
+      | fail       | no (D row)        | pass  | **fail**                   |
+      | fail       | no (D row)        | fail  | pass, ``common_D_rows``    |
+      | fail       | no (D row)        | other | 판정 불가                  |
+      | other      | -                 | any   | 판정 불가                  |
+
+      Saturation-caused: eta_v 0.80 with the checked eta_v 0.85 passing (U-9 4.1).
+
+      A fail row fails G4d; else a 판정 불가 row (or 0 judged rows) makes it 판정 불가.
   G6  Record: the READY pair difference checked - R0 (median, max, per key) and the U-9 S5
       eta_v 0.80 READY > 100 s flags.
   G7  Record (with a pinned baseline): the READY difference checked - baseline A-v5 line
@@ -61,23 +88,27 @@ Status and exit codes (stdout last line: JSON with ``status``, counts and the re
 
 | status            | exit | meaning                                                       |
 |-------------------|------|---------------------------------------------------------------|
-| ``pass``          | 0    | every judged condition passes (G6, G7 recorded)               |
+| ``pass``          | 0    | every judged condition passes (G1 .. G5b, G4d in ``a2.r1``)   |
 | ``fail``          | 1    | a failure: back to control-expert before the bundle           |
 | ``config_defect`` | 1    | a G0 / identity defect (revision 2): nothing judged           |
 | ``not_judgeable`` | 1    | a 판정 불가 row, a condition with 0 rows (rev 1: an identity defect) |
 | (input error)     | 2    | missing / changed frozen files, an existing report or pin     |
 | (tool error)      | 3    | an unexpected exception of this tool                          |
 
-Precedence: fail > config_defect > not_judgeable > pass.
+Precedence: fail > config_defect > not_judgeable > pass (G6, G7 are records; a
+``not_in_spec`` G4d is not counted).
 
 Usage (repo root, dynamics-dev or python-dev ``python.exe -I -B``):
-  # pin the revision 2 judge for an existing run folder (refused when the file exists)
+  # pin a profile for an existing run folder (refused when its frozen file exists)
   python -I -B 04_scripts/04_hydraulic/coupled/imua_check_judge.py --out-dir <dir> --pin
-      --spec <imua_check_spec.md> [--spec <more specs>] [--baseline <imua_check dir>]
+      --profile rev2 --spec <imua_check_spec.md> [--spec <more specs>] [--baseline <dir>]
   # judge (a frozen spec moved away: give a byte copy with --spec, matched by sha256)
   python -I -B 04_scripts/04_hydraulic/coupled/imua_check_judge.py --out-dir <dir>
-      [--revision 2] [--checked-arm A-v5 --gains v5_A | --checked-arm A2 --gains v5_A2]
-      [--spec <copy>] [--report <json>]
+      [--profile rev2 --checked-arm A-v5 --gains v5_A | --profile a2.r1 --checked-arm A2
+      --gains v5_A2] [--spec <copy>] [--report <json>]
+  # dry tool check on stored results (no frozen judge file, no G0 / G7; --report required)
+  python -I -B 04_scripts/04_hydraulic/coupled/imua_check_judge.py --out-dir <imua_check>
+      --profile a2.r1 --checked-arm A-v5 --gains v5_A --dry --report <json>
   Revision 1 cannot be re-run with this file: its frozen ``imua_check_judge.sha256`` pins the
   judge of commit bd06d56f (the original judgement file is the record).
 """
@@ -109,16 +140,62 @@ KEYS_SUMS = "imua_check_keys.sha256"
 RUN_SUMS = "SHA256SUMS"
 RUN_RECORD_GLOB = "imua_check*.run.json"
 G5_KEY = "imua_check_g5"
-JUDGE_SUMS_OF = {1: "imua_check_judge.sha256", 2: "imua_check_judge_rev2.sha256"}
-REPORT_OF = {1: "imua_check_judgement.json", 2: "imua_check_judgement_rev2.json"}
-JUDGE_SUMS = JUDGE_SUMS_OF[1]
-"""Revision 1 frozen file (kept for the ``check`` set as it was run)."""
 
 SPEC_RELATIVE = Path("06_analysis/02_control/imu_attitude_only/v5_gain/imua_check_spec.md")
 SPEC_REVISION_MARK = "## 개정 1 (결과 전"
 SPEC_REVISION2_MARK = "## 개정 2 (결과 뒤"
+A2_ADDITION1_MARK = "## 추가 1 (A-v5 결과 뒤, v5_A2 결과 전"
 SPEC_MARKS_OF = {1: (SPEC_REVISION_MARK,), 2: (SPEC_REVISION_MARK, SPEC_REVISION2_MARK)}
 """Headings the first frozen specification must hold for each revision."""
+
+
+@dataclass(frozen=True)
+class Profile:
+    """One frozen judgement form: rules revision, frozen file, report and spec headings."""
+
+    name: str
+    revision: int
+    sums_name: str
+    report_name: str
+    spec_marks: tuple[tuple[str, ...], ...]
+    """Headings per frozen specification, in ``--spec`` order (more specs need none)."""
+    has_g4d: bool = False
+
+
+PROFILES: dict[str, Profile] = {
+    "rev1": Profile(
+        "rev1", 1, "imua_check_judge.sha256", "imua_check_judgement.json", (SPEC_MARKS_OF[1],)
+    ),
+    "rev2": Profile(
+        "rev2",
+        2,
+        "imua_check_judge_rev2.sha256",
+        "imua_check_judgement_rev2.json",
+        (SPEC_MARKS_OF[2],),
+    ),
+    "a2.r1": Profile(
+        "a2.r1",
+        2,
+        "imua_check_judge_a2.r1.sha256",
+        "imua_check_judgement_a2.r1.json",
+        (SPEC_MARKS_OF[2], (A2_ADDITION1_MARK,)),
+        has_g4d=True,
+    ),
+}
+"""``rev1``: the A-v5 run as judged first; ``rev2``: revision 2 (A-v5 re-judgement); ``a2.r1``:
+revision 2 + G4d (``imua_a2_spec.md`` addition 1), the frozen form of the ``v5_A2`` run."""
+PROFILE_OF_REVISION = {1: "rev1", 2: "rev2"}
+JUDGE_SUMS_OF = {
+    **{k: p.sums_name for k, p in PROFILES.items()},
+    **{r: PROFILES[n].sums_name for r, n in PROFILE_OF_REVISION.items()},
+}
+REPORT_OF = {
+    **{k: p.report_name for k, p in PROFILES.items()},
+    **{r: PROFILES[n].report_name for r, n in PROFILE_OF_REVISION.items()},
+}
+JUDGE_SUMS = JUDGE_SUMS_OF[1]
+"""Revision 1 frozen file (kept for the ``check`` set as it was run)."""
+NOT_IN_SPEC = "not_in_spec"
 SPEC_PREFIX = "spec:"
 BASELINE_PREFIX = "baseline:"
 """Name prefixes in the frozen file (absolute paths): specifications, baseline SHA256SUMS."""
@@ -179,17 +256,35 @@ class InputError(Exception):
     """Missing or changed frozen inputs (exit 2)."""
 
 
+def profile_of(key) -> Profile:
+    """The profile of a name (``rev1``, ``rev2``, ``a2.r1``), a revision number or a profile.
+
+    Raises:
+        InputError: An unknown key.
+    """
+    if isinstance(key, Profile):
+        return key
+    name = PROFILE_OF_REVISION.get(key, key)
+    if name not in PROFILES:
+        raise InputError(f"profile {key!r}: one of {tuple(PROFILES)} (or revision 1 / 2)")
+    return PROFILES[name]
+
+
 @dataclass(frozen=True)
 class JudgeSetting:
-    """What one judgement reads: the revision and the checked arm with its gains."""
+    """What one judgement reads: the profile (revision) and the checked arm with its gains.
+
+    ``profile`` None takes the plain profile of ``revision``; a profile sets the revision."""
 
     revision: int = 2
     checked_arm: str = DEFAULT_CHECKED_ARM
     gains: str = DEFAULT_GAINS
+    profile: str | None = None
 
     def __post_init__(self) -> None:
-        if self.revision not in JUDGE_SUMS_OF:
-            raise InputError(f"revision {self.revision}: one of {tuple(JUDGE_SUMS_OF)}")
+        profile = profile_of(self.revision if self.profile is None else self.profile)
+        object.__setattr__(self, "profile", profile.name)
+        object.__setattr__(self, "revision", profile.revision)
         if self.checked_arm == REFERENCE_ARM:
             raise InputError("the checked arm cannot be R0")
 
@@ -198,12 +293,16 @@ class JudgeSetting:
         return REFERENCE_ARM, self.checked_arm
 
     @property
+    def form(self) -> Profile:
+        return PROFILES[self.profile]
+
+    @property
     def sums_name(self) -> str:
-        return JUDGE_SUMS_OF[self.revision]
+        return self.form.sums_name
 
     @property
     def report_name(self) -> str:
-        return REPORT_OF[self.revision]
+        return self.form.report_name
 
 
 # --- G5 inputs (computed in the run worker, or from a T4h record) ---------------------------
@@ -320,12 +419,37 @@ def check_spec(spec_path: Path, revision: int = 1) -> None:
     Raises:
         InputError: No file, or a heading missing.
     """
+    check_marks(spec_path, SPEC_MARKS_OF[revision])
+
+
+def check_marks(spec_path: Path, marks: tuple[str, ...]) -> None:
+    """A specification to freeze must exist and hold ``marks``.
+
+    Raises:
+        InputError: No file, or a heading missing.
+    """
     if not Path(spec_path).is_file():
         raise InputError(f"specification {spec_path} absent (give --spec)")
     text = Path(spec_path).read_text(encoding="utf-8")
-    missing = [mark for mark in SPEC_MARKS_OF[revision] if mark not in text]
+    missing = [mark for mark in marks if mark not in text]
     if missing:
         raise InputError(f"{spec_path} has no {missing} section")
+
+
+def check_profile_specs(profile, specs: list[Path]) -> None:
+    """The specifications of a profile, in order: each holds its headings, extras exist.
+
+    Raises:
+        InputError: Too few specifications, a missing file or heading.
+    """
+    form = profile_of(profile)
+    if len(specs) < len(form.spec_marks):
+        raise InputError(
+            f"profile {form.name} needs {len(form.spec_marks)} --spec files "
+            "(imua_check_spec.md first, then imua_a2_spec.md)"
+        )
+    for index, spec in enumerate(specs):
+        check_marks(spec, form.spec_marks[index] if index < len(form.spec_marks) else ())
 
 
 def judge_sums_text(spec_paths, baseline_sums: Path | None = None) -> str:
@@ -367,20 +491,20 @@ def frozen_spec_path(judge_sums: Path) -> Path | None:
     return specs[0][0] if specs else None
 
 
-def frozen_baseline(out_dir: Path, revision: int) -> Path | None:
+def frozen_baseline(out_dir: Path, revision=1) -> Path | None:
     """The baseline run folder pinned in the frozen file (None: no baseline)."""
-    entries = _prefixed(_parse_sums(out_dir / JUDGE_SUMS_OF[revision]), BASELINE_PREFIX)
+    entries = _prefixed(_parse_sums(out_dir / profile_of(revision).sums_name), BASELINE_PREFIX)
     return entries[0][0].parent if entries else None
 
 
 def frozen_judge_problem(
-    out_dir: Path, revision: int = 1, spec_copies: list[Path] | tuple[Path, ...] = ()
+    out_dir: Path, revision=1, spec_copies: list[Path] | tuple[Path, ...] = ()
 ) -> str | None:
     """Why the frozen judge sources / specifications / baseline no longer match (None: they do).
 
-    A frozen specification that moved or changed may be given as a byte copy in
-    ``spec_copies`` (matched by its sha256)."""
-    path = out_dir / JUDGE_SUMS_OF[revision]
+    ``revision``: a profile name or revision number. A frozen specification that moved or
+    changed may be given as a byte copy in ``spec_copies`` (matched by its sha256)."""
+    path = out_dir / profile_of(revision).sums_name
     if not path.is_file():
         return f"{path.name} absent (imua_check.py freeze / imua_check_judge.py --pin)"
     frozen = _parse_sums(path)
@@ -403,22 +527,19 @@ def frozen_judge_problem(
     return None
 
 
-def pin(out_dir: Path, revision: int, specs: list[Path], baseline_dir: Path | None) -> Path:
-    """Write the frozen file of ``revision`` (refused when it exists).
+def pin(out_dir: Path, revision, specs: list[Path], baseline_dir: Path | None) -> Path:
+    """Write the frozen file of the profile ``revision`` (name or number; never overwritten).
 
     Raises:
-        InputError: An existing frozen file, a specification without the revision's headings,
+        InputError: An existing frozen file, a specification without the profile's headings,
             or a baseline without ``SHA256SUMS``.
     """
-    path = out_dir / JUDGE_SUMS_OF[revision]
+    path = out_dir / profile_of(revision).sums_name
     if path.exists():
         raise InputError(f"{path} exists (a frozen file is never overwritten)")
     if not specs:
         raise InputError("--spec is required")
-    check_spec(specs[0], revision)
-    for spec in specs[1:]:
-        if not Path(spec).is_file():
-            raise InputError(f"specification {spec} absent")
+    check_profile_specs(revision, [Path(s) for s in specs])
     baseline_sums = None
     if baseline_dir is not None:
         baseline_sums = Path(baseline_dir) / RUN_SUMS
@@ -429,8 +550,10 @@ def pin(out_dir: Path, revision: int, specs: list[Path], baseline_dir: Path | No
     return path
 
 
-def check_frozen(out_dir: Path, revision: int = 1, spec_copies=()) -> dict:
+def check_frozen(out_dir: Path, revision=1, spec_copies=(), *, dry: bool = False) -> dict:
     """The key file, judge sources, specifications and baseline against their frozen files.
+
+    ``dry``: no frozen judge file is read (a dry judgement records the current sources).
 
     Raises:
         InputError: A missing frozen file or another sha256.
@@ -441,14 +564,21 @@ def check_frozen(out_dir: Path, revision: int = 1, spec_copies=()) -> dict:
             raise InputError(f"{path.name} not in {out_dir} (imua_check.py freeze)")
     if _parse_sums(keys_sums).get(KEYS_FILE) != sha256_of(keys_path):
         raise InputError(f"{KEYS_FILE} differs from {KEYS_SUMS}")
+    jobs = json.loads(keys_path.read_text(encoding="utf-8"))["jobs"]
+    if dry:
+        current = {judge_source_name(p): sha256_of(p) for p in JUDGE_SOURCES}
+        return {
+            "jobs": jobs,
+            "keys_sha256": sha256_of(keys_path),
+            "judge_sums": {"dry (not frozen)": current},
+        }
     problem = frozen_judge_problem(out_dir, revision, spec_copies)
     if problem is not None:
         raise InputError(problem)
-    jobs = json.loads(keys_path.read_text(encoding="utf-8"))["jobs"]
     return {
         "jobs": jobs,
         "keys_sha256": sha256_of(keys_path),
-        "judge_sums": _parse_sums(out_dir / JUDGE_SUMS_OF[revision]),
+        "judge_sums": _parse_sums(out_dir / profile_of(revision).sums_name),
     }
 
 
@@ -804,6 +934,53 @@ def _ready_delay(entry: dict) -> float | None:
     return None if None in (low, high) else low - high
 
 
+G4D_SETTINGS = ("VB0.85", "VB0.8")
+G4D_FAILURE = "A-only D row (T1 fail, R0 pass)"
+
+
+def _is_saturation_caused(t1: dict, setting: str) -> bool:
+    """G4 (b) / U-9 4.1: eta_v 0.80 fails while eta_v 0.85 of the same arm passes."""
+    return setting == "VB0.8" and t1.get("VB0.85") == "pass"
+
+
+def g4d(reference_keys: list[dict], checked_keys: list[dict], checked_class=None) -> dict:
+    """G4d (``imua_a2_spec.md`` addition 1): T1 failures of the checked arm that are D rows
+    (not saturation-caused) while R0 passes the same (key, setting).
+
+    Args:
+        reference_keys: ``u9_judge_4368.per_key`` entries of R0.
+        checked_keys: Those of the checked arm.
+        checked_class: The checked arm's U-9 class (record only).
+
+    Returns:
+        The condition: 28 applied rows ((case, eps) x eta_v 0.85 / 0.80), ``failures`` (key,
+        setting, ``A_T1``, ``R0_T1``, item), ``common_D_rows`` (D rows in both arms, passed),
+        ``not_judgeable_rows`` (a checked or R0 T1 other than pass / fail, or a missing key).
+    """
+    reference = {_u9_key_name(e): (e.get("T1") or {}) for e in reference_keys}
+    checked = {_u9_key_name(e): (e.get("T1") or {}) for e in checked_keys}
+    rows, fails, undecided, common = [], [], [], []
+    for key in sorted({*reference, *checked}):
+        for setting in G4D_SETTINGS:
+            mine = (checked.get(key) or {}).get(setting)
+            theirs = (reference.get(key) or {}).get(setting)
+            row = {"key": key, "setting": setting, "A_T1": mine, "R0_T1": theirs}
+            rows.append(row)
+            if mine == "pass":
+                continue
+            if mine != "fail":
+                undecided.append({**row, "reason": f"checked T1 {mine}"})
+            elif _is_saturation_caused(checked.get(key) or {}, setting):
+                row["note"] = "saturation-caused: G4 (b)"
+            elif theirs == "pass":
+                fails.append({**row, "item": G4D_FAILURE})
+            elif theirs == "fail":
+                common.append(row)
+            else:
+                undecided.append({**row, "reason": f"D row, R0 T1 {theirs}"})
+    return _condition(rows, fails, undecided, [], common_D_rows=common, A_class=checked_class)
+
+
 def g5a(pairs: Pairs, checked_arm: str = DEFAULT_CHECKED_ARM) -> dict:
     """Reversals before the first DONE, four-leg sum <= R0 sum + 4."""
     rows, fails, undecided, not_applied = [], [], [], []
@@ -969,15 +1146,20 @@ def _identity(
     return problems, heads, arms
 
 
-def judge(out_dir: Path, setting: JudgeSetting | None = None, spec_copies=()) -> dict:
-    """The whole judgement of one ``imua_check`` output folder."""
+def judge(
+    out_dir: Path, setting: JudgeSetting | None = None, spec_copies=(), *, dry: bool = False
+) -> dict:
+    """The whole judgement of one ``imua_check`` output folder.
+
+    ``dry``: a check of the tool on stored results (no frozen judge file read, no G0 / G7);
+    never the judgement of a run."""
     import run_v5
 
     setting = setting or JudgeSetting()
-    frozen = check_frozen(out_dir, setting.revision, spec_copies)
+    frozen = check_frozen(out_dir, setting.profile, spec_copies, dry=dry)
     keys = [run_v5.job_key(job) for job in frozen["jobs"]]
     problems, heads, arms = _identity(out_dir, setting, keys)
-    baseline_dir = frozen_baseline(out_dir, setting.revision)
+    baseline_dir = None if dry else frozen_baseline(out_dir, setting.profile)
     baseline_checked = None
     if baseline_dir is not None and not problems:
         baseline_issues, baseline_checked = baseline_problems(
@@ -986,6 +1168,8 @@ def judge(out_dir: Path, setting: JudgeSetting | None = None, spec_copies=()) ->
         problems += baseline_issues
     report: dict[str, Any] = {
         "out_dir": str(out_dir),
+        "profile": setting.profile,
+        "dry": dry,
         "revision": setting.revision,
         "checked_arm": setting.checked_arm,
         "gains": setting.gains,
@@ -1016,11 +1200,19 @@ def judge(out_dir: Path, setting: JudgeSetting | None = None, spec_copies=()) ->
         "G5a": g5a(pairs, checked),
         "G5b": g5b(pairs, checked, setting.revision),
     }
+    if setting.form.has_g4d:
+        conditions["G4d"] = g4d(
+            summaries[REFERENCE_ARM]["keys"],
+            summaries[checked]["keys"],
+            summaries[checked]["class"]["class"],
+        )
+    else:
+        conditions["G4d"] = {"status": NOT_IN_SPEC}  # not a condition of this profile
     report["conditions"] = conditions
     report["G6"] = g6(pairs, checked)
     if baseline_checked is not None:
         report["G7"] = _ready_differences(pairs, checked, baseline_checked, "baseline_A-v5")
-    states = [condition["status"] for condition in conditions.values()]
+    states = [c["status"] for c in conditions.values() if c["status"] != NOT_IN_SPEC]
     report["status"] = (
         FAIL if FAIL in states else NOT_JUDGEABLE if NOT_JUDGEABLE in states else PASS
     )
@@ -1029,12 +1221,15 @@ def judge(out_dir: Path, setting: JudgeSetting | None = None, spec_copies=()) ->
 
 def _summary_line(report: dict, report_path: Path) -> dict:
     conditions = report.get("conditions") or {}
+    judged = {name: c for name, c in conditions.items() if c["status"] != NOT_IN_SPEC}
     return {
         "status": report["status"],
+        "profile": report["profile"],
+        "dry": report["dry"],
         "revision": report["revision"],
         "conditions": {name: c["status"] for name, c in conditions.items()},
-        "applied_rows": {name: c["applied_rows"] for name, c in conditions.items()},
-        "judged_rows": {name: c["judged_rows"] for name, c in conditions.items()},
+        "applied_rows": {name: c["applied_rows"] for name, c in judged.items()},
+        "judged_rows": {name: c["judged_rows"] for name, c in judged.items()},
         "input_problems": len(report["input_problems"]),
         "lines": report["lines"],
         "report": str(report_path),
@@ -1044,7 +1239,24 @@ def _summary_line(report: dict, report_path: Path) -> dict:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--revision", type=int, choices=tuple(JUDGE_SUMS_OF), default=2)
+    parser.add_argument(
+        "--revision",
+        type=int,
+        choices=tuple(PROFILE_OF_REVISION),
+        default=2,
+        help="profile rev1 / rev2 (ignored with --profile)",
+    )
+    parser.add_argument(
+        "--profile",
+        choices=tuple(PROFILES),
+        default=None,
+        help="the frozen form: rev1, rev2, a2.r1 (revision 2 + G4d)",
+    )
+    parser.add_argument(
+        "--dry",
+        action="store_true",
+        help="tool check on stored results: no frozen judge file, no G0 / G7, needs --report",
+    )
     parser.add_argument("--checked-arm", default=DEFAULT_CHECKED_ARM)
     parser.add_argument("--gains", default=DEFAULT_GAINS)
     parser.add_argument(
@@ -1068,26 +1280,31 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # messages carry Korean headings (cp949 console)
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     args = _parser().parse_args(argv)
     try:
-        setting = JudgeSetting(args.revision, args.checked_arm, args.gains)
+        setting = JudgeSetting(args.revision, args.checked_arm, args.gains, args.profile)
         if args.pin:
-            path = pin(args.out_dir, args.revision, args.spec, args.baseline)
+            path = pin(args.out_dir, setting.profile, args.spec, args.baseline)
             print(
                 json.dumps(
                     {
                         "status": "pinned",
-                        "revision": args.revision,
+                        "profile": setting.profile,
                         "path": str(path),
                         "sha256": sha256_of(path),
                     }
                 )
             )
             return 0
+        if args.dry and args.report is None:
+            raise InputError("--dry needs --report (a dry check never takes a judgement name)")
         report_path = args.report or args.out_dir / setting.report_name
         if report_path.exists():
             raise InputError(f"{report_path} exists (a judgement is never overwritten)")
-        report = judge(args.out_dir, setting, args.spec)
+        report = judge(args.out_dir, setting, args.spec, dry=args.dry)
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(json.dumps(report, indent=1, default=str) + "\n", encoding="utf-8")
         print(json.dumps(_summary_line(report, report_path)))
