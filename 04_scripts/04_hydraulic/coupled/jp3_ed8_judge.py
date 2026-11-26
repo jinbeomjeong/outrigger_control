@@ -20,7 +20,10 @@ Sub-commands (every one writes ``--out``, a new path, never overwritten):
               the C-G cell; C-G the V0 opportunity lines against V0, FAULT 0, J-P3. The units
               (base pass, treatment fail, layer of 6.3) are merged once over the census
               (6.2) and counted per stage and layer (allowance 0; an empty layer is
-              ``not_applicable``). Records: merged-unit members, L-2 waiver lines, the
+              ``not_applicable``). Records (never read by a status; ``census`` and
+              ``heldout`` also carry the stats Q-2 cells ``records.jx`` with the J11
+              opportunity reasons and the R2 witness sums, ``stage5`` the Q-3
+              ``aa_shape_record``): merged-unit members, L-2 waiver lines, the
               deadlock signature, the selection-used / other cells (``--selection-keys``,
               pinned sha256, made by ``ed8_selection_keys.py``; matched by setting and plain
               job, the file's expected counts asserted: 0 or another count = setting_defect).
@@ -32,8 +35,10 @@ Sub-commands (every one writes ``--out``, a new path, never overwritten):
               ``V0_ABSENT_KEYS``; a problem = setting_defect); only without identity or
               completeness problems: the first alias against the stored V0 grid runs of the
               slot's cluster, layers, A/A pairs judged with the C-J (i) items (the candidate V0
-              as the treatment, the condition V0 as the base), and the ``ho_k_selection``
-              record (``status`` frozen / stop / not_judgeable).
+              as the treatment, the condition V0 as the base; J11 scoped by the candidate's
+              own setting V0 = "입력 없음", a record - control-expert NB-1 decision 1.4;
+              ``aa_item_scope``, ``aa_j11_states``), and the ``ho_k_selection`` record
+              (``status`` frozen / stop / not_judgeable).
 ``heldout``   Spec 7.3 (the stage 5 first aliases left out, then the second alias), 7.5,
               7.6 on the stage 8 VBN lines with the frozen
               ``ho_k_selection.json`` (sha256 given) and the census rows (their hashes):
@@ -138,9 +143,17 @@ V0_CONTROLLER_TAG = "final_C4G2_LAS_K1"
 controller (spec 3.6 "기존 설정 그대로")."""
 V0_ABSENT_KEYS = ("lsb_components", "lsb_settings", "lsb_record", "probe_d6_settings",
                   "probe_d6_record", "probe_stiffness_record", "ib_block_record", "ed8_settings",
-                  "ed8_record")
+                  "ed8_record", "lock_window_alignment")
 """Keys a V0 line has not (absent or None): an edition 6 / 7 / 8 controller or record switch
-mixed in otherwise."""
+mixed in otherwise; ``lock_window_alignment`` (control-expert NB-1 decision N-A) is the
+premise of the A/A J11 reading (:data:`AA_OWN_SETTING_ITEMS`)."""
+AA_OWN_SETTING_ITEMS = {"J11": "V0"}
+"""Control-expert NB-1 decision 2026-11-27 1.4: in the stage 5 A/A pairs J11 is scoped by the
+line's own setting (V0, a record setting: no ``lock_window_alignment`` block = "입력 없음", a
+record), the table label ``VB`` stays for J1 .. J10, SA-4 and R15."""
+AA_ITEM_SCOPE = {"items": "C-J (i) J1..J11", "own_setting_items": dict(AA_OWN_SETTING_ITEMS),
+                 "structural_no_input": ["J9", "J11"],
+                 "basis": "control_nb1_decision.md 1.4"}
 ED8_SETTINGS_EXPECTED = {
     "probe_k1_scale_settings": {"scale_mid_min_piston_travel_m": 5e-05},
     "r8": {"stiffness_warning_range": [0.8, 3.6],
@@ -295,29 +308,54 @@ def is_base_pass(v0_metric: Mapping) -> bool:
     return True
 
 
-def unit_item_verdicts(treatment: list[dict], references: list[dict]) -> dict:
+def unit_item_verdicts(treatment: list[dict], references: list[dict], *,
+                       own_setting_items: Mapping[str, str] | None = None) -> dict:
     """The C-J (i) items of every treatment metric (label :data:`TREATMENT_LABEL`) against the
     reference metric of the same (row, phase) (label :data:`V0_LABEL`): J1 .. J11 with the
     edition 7 J7 and reading (1), S8 SA-4 and the R15 worsening (both R15 phases).
 
+    ``own_setting_items`` (item -> setting; only ``{"J11": ...}`` is read, the stage 5 A/A
+    pairs, :data:`AA_OWN_SETTING_ITEMS`): the table's J11 items are dropped and J11 is made
+    again per treatment metric with that setting (``judge_stage1_4368.j11_items``); a ``stop``
+    fails, ``not_judgeable`` is not judgeable, a ``record`` goes to ``own_setting_records``.
+    None: the census and G' reading, unchanged.
+
     Returns:
-        ``units``: ``(row, phase)`` -> ``failed_items`` / ``not_judgeable_items``;
-        ``no_reference``: the (row, phase) without a reference; ``r15``: the worsening entry.
+        ``units``: ``(row, phase)`` -> ``failed_items`` / ``not_judgeable_items`` /
+        ``own_setting_records``; ``no_reference``: the (row, phase) without a reference;
+        ``r15``: the worsening entry.
     """
     import jp3_ed6_judge as ed6
     import jp3_ed7_judge as ed7
     import jp3_j9main_judge as base
     import judge_stage1_4368 as path1
 
+    own = dict(own_setting_items or {})
+    unknown = sorted(set(own) - {"J11"})
+    if unknown:
+        raise ValueError(f"own_setting_items other than J11: {unknown}")
     rows_by = path1._by_setting(list(treatment) + list(references))
     table = base._full_items(rows_by, (TREATMENT_LABEL,), V0_LABEL)
     ed7.replace_j7(table, rows_by, V0_LABEL)
     ed6.apply_reading_1(table, rows_by, V0_LABEL)
+    if own:
+        table[TREATMENT_LABEL]["items"] = [item for item in table[TREATMENT_LABEL]["items"]
+                                           if item["item"] not in own]
+        for metric in treatment:
+            table[TREATMENT_LABEL]["items"] += [
+                {"row": metric["row"], "phase": metric["phase"], **item}
+                for item in path1.j11_items({**metric, "setting": own["J11"]})]
     s8 = ed6.s8_items(rows_by, (TREATMENT_LABEL,))
     r15 = base.r15_worsening(rows_by)
     units: dict[tuple[str, str], dict] = {
-        (m["row"], str(m["phase"])): {"failed_items": [], "not_judgeable_items": []}
+        (m["row"], str(m["phase"])): {"failed_items": [], "not_judgeable_items": [],
+                                      "own_setting_records": []}
         for m in treatment}
+    for item in table[TREATMENT_LABEL]["items"]:
+        unit = units.get((item["row"], str(item["phase"])))
+        if unit is not None and own and item["item"] in own and item["kind"] == "record":
+            unit["own_setting_records"].append({"item": item["item"], "state": "record",
+                                                "detail": item["detail"]})
     entries = list(table[TREATMENT_LABEL]["items"]) + s8["failures"] + s8["stops"]
     for item in entries:
         unit = units.get((item["row"], str(item["phase"])))
@@ -431,7 +469,7 @@ def _unit(stage: str, setting: str, job: Mapping, row: Mapping | None, *, base_p
     return {"id": f"{stage} {setting} {metric_row} {phase}", "stage": stage, "setting": setting,
             "row": metric_row, "phase": phase, "commands_sha256": commands,
             "base_pass": base_pass, "treatment_fail": treatment_fail, "layer": layer,
-            "job": dict(job)}
+            "job": dict(job), "line": None if commands is None else row}
 
 
 def _basis() -> dict:
@@ -659,6 +697,172 @@ def cg_stage(pairs: list[tuple[dict, dict | None]], folders: tuple[Path, ...],
     return {"units": units, "J-P3": jp3, "basis": basis, "rows": rows}
 
 
+# ------------------------------------------------------------------------------ records (stats)
+JX_ITEMS = frozenset({"J9", "J11"})
+"""Stats NB-1 Q-2 (user decision 2026-11-27, a record only): the treatment-arm absolute items
+the stage 5 A/A floor cannot have (control-expert NB-1 decision 2.1, follow-up 1)."""
+JX_RULE = ("stats_nb1.md Q-2 (record, never a judgement; the status and k never change by "
+           "it): merged units after the second alias, per layer")
+FALLBACK_REASON_EVENT = "INFO_ROD_PRESSURE_FAULT_REASON"
+FALLBACK_REASONS = ("D1", "D1_stuck", "D2", "D3", "D4", "D6")
+"""Control-expert NB-1 follow-up 2.3: the reason tokens of a rod sensor fallback."""
+LEG_NAMES = ("FL", "FR", "RL", "RR")
+
+
+def _item_names(texts: Iterable[str]) -> set[str]:
+    """The item names of ``ed7._item_text`` texts (``"J9 fail: ..."`` -> ``J9``)."""
+    return {str(text).split(" ", 1)[0] for text in texts}
+
+
+def fallback_reasons(line: Mapping, legs: Iterable[str]) -> set[str]:
+    """The reason tokens of the fallback legs of one line (``INFO_ROD_PRESSURE_FAULT_REASON:
+    <leg>:<reason>`` events; a token outside :data:`FALLBACK_REASONS` or a leg without the
+    event is ``unknown``)."""
+    by_leg: dict[str, str] = {}
+    for event in line.get("events") or []:
+        parts = str(event[1] if len(event) > 1 else "").split(":")
+        if parts[0] == FALLBACK_REASON_EVENT and len(parts) >= 3:
+            token = parts[2].strip().split(" ", 1)[0]
+            by_leg.setdefault(parts[1], token if token in FALLBACK_REASONS else "unknown")
+    return {by_leg.get(leg, "unknown") for leg in legs}
+
+
+def witness_sums(lines: Iterable[Mapping]) -> dict:
+    """R2 witness record (follow-up 2.3): per leg the sums of ``probe_d6_record``
+    ``not_opened_rounds`` and ``would_warn`` over the lines, and the lines without a record
+    or with another form (counted apart, never as 0)."""
+    out = {"not_opened_rounds": dict.fromkeys(LEG_NAMES, 0),
+           "would_warn": dict.fromkeys(LEG_NAMES, 0), "lines_with_record": 0,
+           "lines_without_record": 0, "lines_other_form": 0}
+    for line in lines:
+        record = line.get("probe_d6_record")
+        if record is None:
+            out["lines_without_record"] += 1
+            continue
+        rounds = record.get("not_opened_rounds") if isinstance(record, Mapping) else None
+        warns = record.get("would_warn") if isinstance(record, Mapping) else None
+        if not (isinstance(rounds, list) and isinstance(warns, list)
+                and len(rounds) == len(warns) == len(LEG_NAMES)):
+            out["lines_other_form"] += 1
+            continue
+        out["lines_with_record"] += 1
+        for leg, opened, warned in zip(LEG_NAMES, rounds, warns, strict=True):
+            out["not_opened_rounds"][leg] += int(opened)
+            out["would_warn"][leg] += bool(warned)
+    return out
+
+
+def jx_line_counts(lines: Iterable[Mapping]) -> dict:
+    """``j9_judged_lines`` (a J9 input: ``m2_clipped_steps_post_lift`` present),
+    ``j11_opportunity_lines`` (fallback legs in ``lock_window_alignment``) with their reason
+    tokens (``j11_opportunity_by_reason``: a line counts once per reason of its fallback
+    legs), ``j11_not_judgeable_lines`` (J11 of a stop setting not judgeable) and the R2
+    witness sums (:func:`witness_sums`) of treatment lines."""
+    import judge4368_common as common
+
+    lines = list(lines)
+    counts = {"j9_judged_lines": 0, "j11_opportunity_lines": 0, "j11_not_judgeable_lines": 0,
+              "j11_opportunity_by_reason": dict.fromkeys((*FALLBACK_REASONS, "unknown"), 0)}
+    for line in lines:
+        hydraulics = line.get("hydraulics_record") or {}
+        counts["j9_judged_lines"] += hydraulics.get("m2_clipped_steps_post_lift") is not None
+        block = line.get("lock_window_alignment")
+        legs = common.fallback_legs_of(block) if isinstance(block, dict) else []
+        if legs:
+            counts["j11_opportunity_lines"] += 1
+            for reason in fallback_reasons(line, legs):
+                counts["j11_opportunity_by_reason"][reason] += 1
+        state = common.assess_j11(block, TREATMENT_LABEL)["state"]
+        counts["j11_not_judgeable_lines"] += state == common.NOT_JUDGEABLE
+    counts["probe_d6_witness"] = witness_sums(lines)
+    return counts
+
+
+def jx_record(merged: Iterable[Mapping], unit_info: Mapping[str, Mapping], cell_of) -> dict:
+    """Stats Q-2 cells: per ``cell_of(merged unit)`` the merged units whose failing members'
+    failed items are a non-empty subset of {J9, J11} (``jx_only_units``) or hold J9 / J11
+    (``jx_any_units``), and :func:`jx_line_counts` over the members' lines.
+
+    ``unit_info``: unit id -> ``failed_items``, ``base_pass``, ``treatment_fail``, ``line``.
+    """
+    cells: dict[str, dict] = {}
+    for unit in merged:
+        cell = cells.setdefault(cell_of(unit), {"jx_only_units": 0, "jx_any_units": 0,
+                                                "_lines": []})
+        members = [unit_info[uid] for uid in unit["members"] if uid in unit_info]
+        cell["_lines"] += [member["line"] for member in members if member.get("line")]
+        if not unit["failure"]:
+            continue
+        names = set().union(*(_item_names(member["failed_items"]) for member in members
+                              if member["base_pass"] and member["treatment_fail"]))
+        cell["jx_only_units"] += bool(names) and names <= JX_ITEMS
+        cell["jx_any_units"] += bool(names & JX_ITEMS)
+    return {key: {"jx_only_units": cell["jx_only_units"], "jx_any_units": cell["jx_any_units"],
+                  **jx_line_counts(cell["_lines"])}
+            for key, cell in sorted(cells.items())}
+
+
+def jx_statement(failures: int, jx_only: int, k: int) -> dict:
+    """The record sentence "F - jx_only_units <= k 여부" (판정 아님)."""
+    return {"F": failures, "jx_only_units": jx_only, "k": k,
+            "F_minus_jx_only_within_k": failures - jx_only <= k,
+            "note": "record only (판정 아님): the judgement and k are unchanged"}
+
+
+SHAPE_FIELDS = ("depth_m", "ramp_s")
+DEFAULT_RE1BF_SHAPE = (0.030, 0.05)
+"""``r67.EVENTS["RE1bF"]`` (depth, ramp): the effective shape of a twin without one."""
+SHAPE_SEVERITY = {"harsher": "depth_c >= depth_o and ramp_c <= ramp_o, one of them strict",
+                  "milder": "depth_c <= depth_o and ramp_c >= ramp_o, one of them strict",
+                  "same": "equal shapes", "not_comparable": "any other pair"}
+"""Control-expert NB-1 follow-up 3.3 (a record, never a judgement): the dominance order of the
+candidate shape (c) against the condition shape (o)."""
+
+
+def shape_severity(candidate: tuple[float, float], condition: tuple[float, float]) -> str:
+    """:data:`SHAPE_SEVERITY` of one A/A pair."""
+    depth_c, ramp_c = candidate
+    depth_o, ramp_o = condition
+    if candidate == condition:
+        return "same"
+    if depth_c >= depth_o and ramp_c <= ramp_o:
+        return "harsher"
+    if depth_c <= depth_o and ramp_c >= ramp_o:
+        return "milder"
+    return "not_comparable"
+
+
+def effective_shape(job: Mapping) -> tuple[float, float]:
+    """The twin's (``depth_m``, ``ramp_s``), else the RE1bF default
+    (:data:`DEFAULT_RE1BF_SHAPE`)."""
+    twin = job.get("twin") or {}
+    if any(twin.get(name) is None for name in SHAPE_FIELDS):
+        return DEFAULT_RE1BF_SHAPE
+    return float(twin["depth_m"]), float(twin["ramp_s"])
+
+
+def aa_shape_record(lines: Iterable[Mapping], slots: Iterable[Mapping],
+                    selection: Mapping) -> dict:
+    """Stats Q-3 record (user decision 2026-11-27): the decided A/A pairs (state ``pair`` of
+    a slot whose condition passes) whose candidate's event shape differs from the
+    condition's, by :func:`shape_severity`, with their A/A failures."""
+    base_pass = {slot["slot"]: slot["base_pass"] for slot in slots}
+    out = {name: {"pairs": 0, "failures": 0}
+           for name in ("harsher", "milder", "not_comparable")}
+    for line in lines:
+        pair = (selection.get("aa_pairs") or {}).get(line["slot"])
+        if not pair or pair["state"] != "pair" or not base_pass.get(line["slot"]):
+            continue
+        severity = shape_severity(effective_shape(line["aa_order"][pair["tries"] - 1]),
+                                  effective_shape(line["v0_pair"]["job"]))
+        if severity == "same":
+            continue
+        out[severity]["pairs"] += 1
+        out[severity]["failures"] += bool(pair["aa_fail"])
+    return {"rule": "stats_nb1.md Q-3, control_nb1_followup.md 3.3 (record)",
+            "severity": dict(SHAPE_SEVERITY), **out}
+
+
 # ------------------------------------------------------------------------------ census
 def waiver_lines(rows: Iterable[Mapping]) -> list[dict]:
     """Record: the lines whose L-2 waiver passed a completion test (``ed8_record``)."""
@@ -700,6 +904,16 @@ def selection_units_checked(units: list[Mapping], document: Mapping) -> list[str
         raise SettingDefect(f"selection keys: {len(found)} units {by_stage}, expected "
                             f"{expected.get('unit_matches')} {expected.get('by_stage')}")
     return found
+
+
+def census_selection(units: list[Mapping], document: Mapping) -> tuple[list[str], str | None]:
+    """The selection-used units and, when :func:`selection_units_checked` refuses them, the
+    defect text (audit M'-1: the defect joins the census basis beside the computed counts, so
+    a counted failure still makes the census ``failed``)."""
+    try:
+        return selection_units_checked(units, document), None
+    except SettingDefect as exc:
+        return selection_unit_ids(units, document["jobs"]), str(exc)
 
 
 def census_outcome(stages: Mapping[str, dict], selection_ids: Iterable[str]) -> dict:
@@ -747,8 +961,10 @@ def judge_census(args: argparse.Namespace) -> dict:
               "C-D": cd_stage(by_stage["C-D"], folders, grid_keys, grid),
               "C-G": cg_stage(by_stage["C-G"], folders, grid)}
     all_units = [unit for stage in stages.values() for unit in stage["units"]]
-    selection_ids = selection_units_checked(all_units, selection)
+    selection_ids, selection_defect = census_selection(all_units, selection)
     outcome = census_outcome(stages, selection_ids)
+    if selection_defect is not None:
+        outcome["basis"]["setting_defects"].append(selection_defect)
     good_rows = [row for row in rows if "error" not in row]
     identity = identity_defects(good_rows)
     if identity:
@@ -766,15 +982,43 @@ def judge_census(args: argparse.Namespace) -> dict:
                                       if not str(entry.get("census_role")).startswith("unit:")],
               "identity_defects": identity,
               "records": {"waiver_lines": waiver_lines(good_rows),
-                          "deadlock": ed7.line_records(good_rows, folders)}}
+                          "deadlock": ed7.line_records(good_rows, folders),
+                          "jx": census_jx(outcome, all_units)}}
     report["status_basis"] = outcome["basis"]
     report["status"] = rules.status_of(outcome["basis"])
     return report
 
 
+def unit_info_of(units: Iterable[Mapping]) -> dict[str, dict]:
+    """Unit id -> the fields :func:`jx_record` reads (a grid unit fails on its V0
+    comparison, never on a J item)."""
+    out = {}
+    for unit in units:
+        failed = unit.get("failed_items")
+        if failed is None:
+            failed = ["V0-comparison fail"] if unit["treatment_fail"] else []
+        out[unit["id"]] = {"failed_items": failed, "base_pass": unit["base_pass"],
+                           "treatment_fail": unit["treatment_fail"], "line": unit.get("line")}
+    return out
+
+
+def census_jx(outcome: Mapping, units: Iterable[Mapping]) -> dict:
+    """Stats Q-2 cells of the census (count cell and layer) and the record sentence per cell
+    (k = the census allowance 0); a record, the census status never reads it."""
+    cells = jx_record(outcome["merge"]["merged"], unit_info_of(units),
+                      lambda unit: f"{unit['count_cell']} {unit['layer']}")
+    for key, cell in cells.items():
+        stage, layer = key.split(" ")
+        failures = outcome["cells"]["cells"][stage][layer]["failures"]
+        cell["statement"] = jx_statement(failures, cell["jx_only_units"],
+                                         rules.CENSUS_ALLOWED_FAILURES)
+    return {"rule": JX_RULE, "cells": cells}
+
+
 def _stage_report(stage: Mapping) -> dict:
     out = {key: value for key, value in stage.items() if key not in ("rows", "units")}
-    out["units"] = [{k: v for k, v in unit.items() if k != "job"} for unit in stage["units"]]
+    out["units"] = [{k: v for k, v in unit.items() if k not in ("job", "line")}
+                    for unit in stage["units"]]
     return out
 
 
@@ -798,23 +1042,44 @@ def stored_cluster_hashes(grid_keys: Mapping, grid: GridStore) -> dict[str, set[
     return out
 
 
-def aa_item_fail(base_row: Mapping, candidate_row: Mapping, folders: tuple[Path, ...]) -> bool:
-    """7.4: the candidate V0 judged as the treatment against the condition V0 with the C-J (i)
-    items (the candidate takes the condition's row and phase).
+def aa_pair_verdict(base_row: Mapping, candidate_row: Mapping,
+                    folders: tuple[Path, ...]) -> dict:
+    """7.4 with the control-expert NB-1 reading: the candidate V0 judged as the treatment
+    against the condition V0 with the C-J (i) items (the candidate takes the condition's row
+    and phase), J11 scoped by the candidate's own setting (:data:`AA_OWN_SETTING_ITEMS`).
+
+    Returns:
+        ``fail`` (bool) and ``j11_state`` (the J11 record of the candidate, "입력 없음" expected;
+        None when J11 made no record).
 
     Raises:
-        NotJudgeable: A not-judgeable item or no reference.
+        SettingDefect: The candidate is not a V0 line without options, or the two lines have
+            other groups (decision N-B; never reached on the sealed keys).
+        NotJudgeable: A not-judgeable item (J7 event list cut, ...) or no reference.
     """
     import jp3_ed7_judge as ed7
 
+    setting = (candidate_row.get("job") or {}).get("setting")
+    if setting != V0_SETTING or candidate_row.get("hydraulic_options") is not None:
+        raise SettingDefect(f"A/A candidate setting {setting!r} / options: not a V0 line")
     reference = ed7.metric_of(dict(base_row), folders, V0_LABEL)
     treatment = ed7.metric_of(dict(candidate_row), folders, TREATMENT_LABEL)
+    if treatment["group"] != reference["group"]:
+        raise SettingDefect("A/A pair groups differ")
     treatment["row"], treatment["phase"] = reference["row"], reference["phase"]
-    verdicts = unit_item_verdicts([treatment], [reference])
+    verdicts = unit_item_verdicts([treatment], [reference],
+                                  own_setting_items=AA_OWN_SETTING_ITEMS)
     unit = verdicts["units"][(reference["row"], str(reference["phase"]))]
     if unit["not_judgeable_items"] or verdicts["no_reference"]:
         raise NotJudgeable(f"A/A pair not judgeable: {unit['not_judgeable_items'][:2]}")
-    return bool(unit["failed_items"])
+    records = [record["detail"] for record in unit["own_setting_records"]
+               if record["item"] == "J11"]
+    return {"fail": bool(unit["failed_items"]), "j11_state": records[0] if records else None}
+
+
+def aa_item_fail(base_row: Mapping, candidate_row: Mapping, folders: tuple[Path, ...]) -> bool:
+    """:func:`aa_pair_verdict` as the pass / fail of the pair."""
+    return aa_pair_verdict(base_row, candidate_row, folders)["fail"]
 
 
 def slot_inputs(line: Mapping, rows_by: Mapping[str, dict], folders: tuple[Path, ...],
@@ -825,8 +1090,9 @@ def slot_inputs(line: Mapping, rows_by: Mapping[str, dict], folders: tuple[Path,
     (``reapproach_starts``), never a runner value. The candidates are the lines run, in key
     order, up to the first one missing; ``aa_order_length`` lets the rules refuse a slot whose
     needed tries were not run (stats Q2-c). Only the decided candidate is judged (the first of
-    the slot's layer); a candidate run beyond it gets no ``aa_fail`` (ignored, recorded by the
-    rules). A missing condition V0 line is not judgeable."""
+    the slot's layer, :func:`aa_pair_verdict`, its J11 record in ``aa_j11_state``); a
+    candidate run beyond it gets no ``aa_fail`` (ignored, recorded by the rules). A missing
+    condition V0 line is not judgeable."""
     import ed8_key_lists as keys
     import jp3_ed7_judge as ed7
     import run_v5
@@ -848,15 +1114,28 @@ def slot_inputs(line: Mapping, rows_by: Mapping[str, dict], folders: tuple[Path,
         same = found.get("commands_sha256") == condition.get("commands_sha256")
         candidate_layer = layer_of(job, keys.main_line_starts(found))
         may_pair = candidate_layer == layer or rules.AA_MATCH_LAYERS == "merged"
-        aa_fail = None
+        verdict = {"fail": None, "j11_state": None}
         if may_pair and not is_decided:
             is_decided = not (same and rules.AA_SAME_HASH_TRIES_NEXT)
             if not same:
-                aa_fail = aa_item_fail(condition, found, folders)
-        candidates.append({"layer": candidate_layer, "hash_equal": same, "aa_fail": aa_fail})
+                verdict = aa_pair_verdict(condition, found, folders)
+        candidates.append({"layer": candidate_layer, "hash_equal": same,
+                           "aa_fail": verdict["fail"], "aa_j11_state": verdict["j11_state"]})
     return {"slot": line["slot"], "first_alias": is_alias, "layer": layer,
             "base_pass": is_base_pass(base_metric), "aa_candidates": candidates,
             "aa_order_length": len(line["aa_order"])}
+
+
+def aa_j11_states(slots: Iterable[Mapping]) -> dict[str, int]:
+    """Stage 5 record: the J11 states of the judged A/A pairs (expected all "입력 없음")."""
+    counts: dict[str, int] = {}
+    for slot in slots:
+        for candidate in slot["aa_candidates"]:
+            if candidate["aa_fail"] is None:
+                continue
+            state = str(candidate.get("aa_j11_state"))
+            counts[state] = counts.get(state, 0) + 1
+    return counts
 
 
 def judge_stage5(args: argparse.Namespace) -> dict:
@@ -887,7 +1166,10 @@ def judge_stage5(args: argparse.Namespace) -> dict:
     grid = GridStore(args.grid_root)
     hashes = stored_cluster_hashes(json.loads(Path(args.grid_keys).read_text("utf-8")), grid)
     slots = [slot_inputs(line, rows_by, folders, hashes) for line in document["lines"]]
-    return {**report, **rules.stage5_selection(slots), "status_basis": basis}
+    selection = rules.stage5_selection(slots)
+    return {**report, **selection, "status_basis": basis,
+            "aa_item_scope": AA_ITEM_SCOPE, "aa_j11_states": aa_j11_states(slots),
+            "aa_shape_record": aa_shape_record(document["lines"], slots, selection)}
 
 
 STAGE5_BATCHES = ("ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3")
@@ -953,7 +1235,8 @@ def judge_heldout(args: argparse.Namespace) -> dict:
         units.append({"id": line["slot"], "slot": line["slot"],
                       "commands_sha256": row.get("commands_sha256"),
                       "base_pass": is_base_pass(reference),
-                      "treatment_fail": bool(unit["failed_items"])})
+                      "treatment_fail": bool(unit["failed_items"]),
+                      "failed_items": unit["failed_items"], "line": row})
         missing = ed6.missing_keys(dict(row), ed6.GRID_REQUIRED_KEYS)
         reasons = None if missing else ed6.fault_reasons(dict(row))
         faults.append({"slot": line["slot"], "fault_reasons": reasons})
@@ -972,7 +1255,20 @@ def judge_heldout(args: argparse.Namespace) -> dict:
     return {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.6 (held-out G'), path 1, T8",
             "inputs": {"keys": keys_input, "selection": selection_input, **steps},
             **judged, "J-P3": jp3, "identity_defects": identity, "faults": faults,
+            "records": {"jx": heldout_jx(judged, units)},
             "status_basis": basis, "status": rules.status_of(basis)}
+
+
+def heldout_jx(judged: Mapping, units: Iterable[Mapping]) -> dict:
+    """Stats Q-2 cells of G' per layer (merged units after the first and the second alias)
+    and the record sentence "F - jx_only_units <= k" per layer (k the recomputed layer k);
+    a record, the G' status never reads it."""
+    cells = jx_record(judged["merged_units"], unit_info_of(units), lambda unit: unit["layer"])
+    for layer, cell in cells.items():
+        values = judged["layers"][layer]
+        cell["statement"] = jx_statement(values["failures"], cell["jx_only_units"],
+                                         values["k"])
+    return {"rule": JX_RULE, "cells": cells}
 
 
 # ------------------------------------------------------------------------------ P8-2, l1ref

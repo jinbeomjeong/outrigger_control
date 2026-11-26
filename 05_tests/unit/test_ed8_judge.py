@@ -223,15 +223,18 @@ def r12(offset: float, setting: str = "V0", leg: str = "FL", event: str = "RE1bF
 
 @pytest.fixture()
 def stubbed(monkeypatch):
+    """The layer and pair-order logic of ``slot_inputs`` alone (the metric reading and the A/A
+    pair verdict stubbed); the real A/A reading is ``test_ed8_t8pp.py`` (no stub)."""
     calls: list[str] = []
-    monkeypatch.setattr(ed7, "metric_of", lambda row, folders, label: {"row": "r", "phase": "p"})
+    monkeypatch.setattr(ed7, "metric_of",
+                        lambda row, folders, label: {"row": "r", "phase": "p", "group": "g"})
     monkeypatch.setattr(ed8, "is_base_pass", lambda metric: True)
 
-    def fake_aa(base_row, candidate_row, folders):
+    def fake_pair(base_row, candidate_row, folders):
         calls.append(candidate_row["commands_sha256"])
-        return candidate_row["commands_sha256"] == "fail"
+        return {"fail": candidate_row["commands_sha256"] == "fail", "j11_state": "입력 없음"}
 
-    monkeypatch.setattr(ed8, "aa_item_fail", fake_aa)
+    monkeypatch.setattr(ed8, "aa_pair_verdict", fake_pair)
     return calls
 
 

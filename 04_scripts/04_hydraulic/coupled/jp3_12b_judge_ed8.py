@@ -231,6 +231,8 @@ def _decision_problems(decision: dict, selection_sha: str, files: dict[str, Path
     problems = []
     if decision.get("status") != "decided":
         problems.append(f"decision status {decision.get('status')!r} is not decided")
+    if not isinstance(decision.get("blocks_used"), list):  # audit R'-4
+        problems.append("decision without the blocks_used list")
     shas = ((decision.get("ed7_record") or {}).get("inputs_sha256") or {})
     if shas.get("selection") != selection_sha:
         problems.append("selection.json is not the decision's")

@@ -24,8 +24,10 @@ a clean end identity at that head, every output inside the step folder) and writ
 ``p815``   P8-15: arms ``a8`` / ``a8_l2_off``. A pair whose on-arm line never used the L-2
            waiver (``ed8_record.twist_waiver``: ``n_waiver_done`` 0 and ``n_waiver_periods``
            0) must have the same ``commands_sha256``; fewer than 20 such pairs: not judgeable.
-           A pair whose on-arm line has no ``ed8_record`` (the four r79 keys) is left out
-           and listed as record failure (1) (``record_failures``; user decision 2026-11-26).
+           A pair whose on-arm line has no ``ed8_record`` (the four r79 keys) or a missing
+           count is left out and listed as record failure (1) (``record_failures``; user
+           decision 2026-11-26); a count present but not an integer is a setting defect
+           (user decision 2026-11-27).
 ``t8``     P8-1: ``run_v5 ed8_t8`` (22 jobs x VBN, VBN0): a pair without
            ``WARN_ROD_PRESSURE_FALLBACK`` on both lines has the same ``commands_sha256``.
 
@@ -328,15 +330,24 @@ def has_no_extension(on: Mapping, lookup: Callable[[Mapping, str], object]) -> b
     return not any(run["short_run_extended"] for run in runs)
 
 
-def has_no_waiver(on: Mapping, lookup: Callable[[Mapping, str], object]) -> bool | None:
-    """P8-15: the on-arm line never used the L-2 waiver (None: no waiver record)."""
+MALFORMED = "malformed"
+"""A selector result: the record is there but its value is not of the recorded type (user
+decision 2026-11-27, audit M'-2: a setting defect, never "unread")."""
+
+
+def has_no_waiver(on: Mapping, lookup: Callable[[Mapping, str], object]) -> bool | str | None:
+    """P8-15: the on-arm line never used the L-2 waiver. None: the waiver record or a count is
+    missing (``None`` or absent: left out, record failure (1)); :data:`MALFORMED`: a count that
+    is present but not an integer (a setting defect)."""
     record = lookup(on, ED8_RECORD_KEY)
     waiver = record.get("twist_waiver") if isinstance(record, Mapping) else None
     if not isinstance(waiver, Mapping):
         return None
     counts = [waiver.get(name) for name in WAIVER_USE_COUNTS]
-    if any(isinstance(count, bool) or not isinstance(count, int) for count in counts):
+    if any(count is None for count in counts):
         return None
+    if any(isinstance(count, bool) or not isinstance(count, int) for count in counts):
+        return MALFORMED
     return all(count == 0 for count in counts)
 
 
@@ -352,12 +363,15 @@ def judge_arm_pairs(part: str, rows: list[dict],
     basis = _basis()
     problems: list[str] = []
     pairs = probe_pairs(rows, arms, problems)
-    selected, unread, differing, hashless = 0, [], [], []
+    selected, unread, differing, hashless, malformed = 0, [], [], [], []
     for on, off in pairs:
         name = f"{(on.get(PROBE_BLOCK) or {}).get('plant')} {row_identity(on.get('job') or {})}"
         chosen = PAIR_SELECTORS[part](on, off, lookup)
         if chosen is None:
             unread.append(name)
+            continue
+        if chosen == MALFORMED:
+            malformed.append(name)
             continue
         if not chosen:
             continue
@@ -370,6 +384,9 @@ def judge_arm_pairs(part: str, rows: list[dict],
     if differing:
         basis["failures"].append(f"{part}: judged pairs with other commands: {len(differing)}")
     basis["setting_defects"] += [f"pairing: {len(problems)} keys"] if problems else []
+    if malformed:
+        basis["setting_defects"].append(f"{part}: record counts that are not integers: "
+                                        f"{len(malformed)} pairs")
     record_failures = []
     if unread and part in UNREAD_PAIRS_LEFT_OUT:
         record_failures.append(f"(1) 3.8 record key missing: {len(unread)} pairs left out of "
@@ -383,6 +400,7 @@ def judge_arm_pairs(part: str, rows: list[dict],
     return _finish({"rule": f"spec v8 12 {RULE_OF_PART[part]}",
                     "arms": list(arms), "pairs": len(pairs), "judged_pairs": selected,
                     "differing": differing, "unread": unread, "hashless": hashless,
+                    "malformed": malformed,
                     "pairing_problems": problems, "record_failures": record_failures}, basis)
 
 

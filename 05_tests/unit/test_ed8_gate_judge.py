@@ -182,17 +182,28 @@ def test_p815_waiver_used_lines_are_not_judged() -> None:
     assert report["judged_pairs"] == 20 and report["status"] == "pass"
 
 
-def test_p815_waiver_count_that_is_not_an_integer_is_unread() -> None:
-    # B-1 (가): an unread record is never read as "no waiver"; the pair is left out
+@pytest.mark.parametrize("value", [1.0, "0", True])
+def test_p815_waiver_count_that_is_not_an_integer_is_a_setting_defect(value) -> None:
+    # user decision 2026-11-27 (audit M'-2): present but not an integer = setting defect
     rows = pair_rows("p815", 21)
-    rows[0][gate.ED8_RECORD_KEY]["twist_waiver"] = {"n_waiver_done": None,
+    rows[0][gate.ED8_RECORD_KEY]["twist_waiver"] = {"n_waiver_done": value,
                                                     "n_waiver_periods": 0}
+    report = gate.judge_arm_pairs("p815", rows, no_meta)
+    assert report["status"] == "setting_defect" and len(report["malformed"]) == 1
+    assert report["unread"] == [] and report["record_failures"] == []
+
+
+@pytest.mark.parametrize("waiver", [{"n_waiver_done": None, "n_waiver_periods": 0},
+                                    {"n_waiver_periods": 0}])
+def test_p815_waiver_count_missing_is_left_out(waiver) -> None:
+    # B-1 (가) / M'-2: a missing count is never read as "no waiver"; the pair is left out
+    rows = pair_rows("p815", 21)
+    rows[0][gate.ED8_RECORD_KEY]["twist_waiver"] = dict(waiver)
     report = gate.judge_arm_pairs("p815", rows, no_meta)
     assert report["judged_pairs"] == 20 and len(report["unread"]) == 1
     assert report["record_failures"] and report["status"] == "pass"
     rows = pair_rows("p815", 20)
-    rows[0][gate.ED8_RECORD_KEY]["twist_waiver"] = {"n_waiver_done": None,
-                                                    "n_waiver_periods": 0}
+    rows[0][gate.ED8_RECORD_KEY]["twist_waiver"] = dict(waiver)
     assert gate.judge_arm_pairs("p815", rows, no_meta)["status"] == "not_judgeable"
 
 
