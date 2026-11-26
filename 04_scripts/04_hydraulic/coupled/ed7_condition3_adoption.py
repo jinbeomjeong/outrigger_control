@@ -35,10 +35,12 @@ reading            fixed value (other value, ``--interp-grid`` record only)
 ``n_rev``          ``sum``: all legs, all lines (``line_max``: the largest per-line sum)
 =================  ==========================================================================
 
-The outcome is ``a2``, ``a3``, ``a4``, ``both_qualify`` (arms 3 and 4 both qualify: the spec
-revision 5 decides; ``undecided`` until then) or ``not_judgeable``. With ``--interp-grid`` the
-report also carries the 32 reading combinations (``interp_grid``, a record that never changes
-the status).
+The outcome is ``a2``, ``a3``, ``a4`` or ``not_judgeable``. When arms 3 and 4 both qualify,
+spec 4.2 (revision 5, "팔 3·4가 모두 채택 조건을 만족할 때"; judge commit T, 5.2 item 9) applies
+the same three criteria between them: the one that meets them all against the other is
+adopted, else arm 2 stays (``both_qualify.kept_base_arm``, published). With
+``--interp-grid`` the report also carries the 32 reading combinations (``interp_grid``, a record
+that never changes the status).
 
 The report also carries the Q7-C4 facts of every probe line (both parts, every arm): the
 ``WARN_PROBE_RETRACT_NOT_OPENED`` lines and legs, whether the rounds that raised it were
@@ -56,11 +58,11 @@ exit    status                 meaning
 2       ``incomplete``         report written; a planned job missing, repeated, unplanned or
                                an error line
 2       ``not_judgeable``      report written; the fixed reading could not be judged
-2       ``undecided``          report written; arms 3 and 4 both qualify
 2       ``input_error``        no report: missing input, another sha256, an existing ``--out``
 3       ``tool_error``         an unexpected failure
 ======  =====================  ==========================================================
-(status order: setting_defect > incomplete > not_judgeable > undecided > decided)
+(status order: setting_defect > incomplete > not_judgeable > decided; the former
+``undecided`` of two qualifying arms is replaced by the spec 4.2 rule)
 
 Usage (dynamics-dev, checkout root):
   python -I -B 04_scripts/04_hydraulic/coupled/ed7_condition3_adoption.py
@@ -437,13 +439,37 @@ def reading_outcome(evidence: Mapping[str, ArmEvidence], reading: Reading) -> di
                                     failed_units(evidence[arm], reading), base_failed)
                    for arm in CANDIDATE_ARMS}
     adopted = [arm for arm, result in comparisons.items() if result["adopted"]]
+    between = None
     if any(result["adopted"] is None for result in comparisons.values()):
         outcome = "not_judgeable"
     elif len(adopted) > 1:
-        outcome = "both_qualify"
+        between = between_candidates(evidence, reading, indicators)
+        outcome = between["outcome"]
     else:
         outcome = adopted[0] if adopted else BASE_ARM
-    return {"reading": asdict(reading), "outcome": outcome, "indicators": indicators,
+    result = {"reading": asdict(reading), "outcome": outcome, "indicators": indicators,
+              "comparisons": comparisons}
+    if between is not None:
+        result["both_qualify"] = between
+    return result
+
+
+def between_candidates(evidence: Mapping[str, ArmEvidence], reading: Reading,
+                       indicators: Mapping[str, dict]) -> dict:
+    """Spec 4.2 "팔 3·4가 모두 채택 조건을 만족할 때" (revision 5, control proposal): the same
+    three criteria between arms 3 and 4 - an arm with strictly fewer failed units, no unit
+    failing that passes in the other arm and every twist indicator at most the other's is
+    adopted; when neither is, arm 2 stays (``kept_base_arm``, a public fact). A criterion that
+    cannot be compared counts as not met."""
+    failed = {arm: failed_units(evidence[arm], reading) for arm in CANDIDATE_ARMS}
+    first, second = CANDIDATE_ARMS
+    pairs = {first: second, second: first}
+    comparisons = {arm: compare_arm(indicators[arm], indicators[other], failed[arm],
+                                    failed[other])
+                   for arm, other in pairs.items()}
+    winners = [arm for arm, result in comparisons.items() if result["adopted"] is True]
+    outcome = winners[0] if len(winners) == 1 else BASE_ARM
+    return {"outcome": outcome, "kept_base_arm": outcome == BASE_ARM,
             "comparisons": comparisons}
 
 
@@ -454,10 +480,8 @@ def adoption(evidence: Mapping[str, ArmEvidence], with_grid: bool = False) -> di
     outcome = fixed["outcome"]
     if outcome in COMPARED_ARMS:
         status, conclusion = "decided", outcome
-    elif outcome == "not_judgeable":
+    else:  # not_judgeable (two qualifying arms are resolved by between_candidates)
         status, conclusion = "not_judgeable", None
-    else:  # both_qualify: the spec revision 5 decides
-        status, conclusion = "undecided", None
     decision = {"status": status, "conclusion": conclusion, "fixed_reading": fixed}
     if with_grid:
         results = [dict(reading_outcome(evidence, reading), name=reading.name)

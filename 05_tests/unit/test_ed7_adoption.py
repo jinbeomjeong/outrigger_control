@@ -206,11 +206,41 @@ def test_a_worse_twist_indicator_keeps_arm_2(indicator, worse) -> None:
     assert decision["conclusion"] == "a2" and decision["status"] == "decided"
 
 
-def test_both_candidates_qualifying_is_not_decided() -> None:
-    """Spec revision 5 (control-expert) decides; until then ``undecided``."""
+def test_both_candidates_qualifying_and_equal_keep_arm_2() -> None:
+    """Spec 4.2 (revision 5, judge commit T item 9): arms 3 and 4 both qualify and neither meets
+    the three criteria against the other (same failures, same twist) - arm 2 stays, decided,
+    and the fact is in the record."""
     decision = _decision({"a2": A2_FAILS, "a3": {}, "a4": {}})
-    assert decision["fixed_reading"]["outcome"] == "both_qualify"
-    assert decision["status"] == "undecided" and decision["conclusion"] is None
+    fixed = decision["fixed_reading"]
+    assert fixed["comparisons"]["a3"]["adopted"] and fixed["comparisons"]["a4"]["adopted"]
+    assert fixed["outcome"] == "a2" and fixed["both_qualify"]["kept_base_arm"] is True
+    assert decision["status"] == "decided" and decision["conclusion"] == "a2"
+    between = fixed["both_qualify"]["comparisons"]
+    assert between["a3"]["criteria"]["fewer_failed_units"] is False
+    assert between["a4"]["criteria"]["fewer_failed_units"] is False
+
+
+def test_both_candidates_qualifying_the_better_one_is_adopted() -> None:
+    """Arm 4 keeps one of the arm 2 failures, arm 3 none: arm 3 has strictly fewer failed
+    units, no unit failing that passes in arm 4 and no worse twist - arm 3."""
+    decision = _decision({"a2": A2_FAILS, "a3": {}, "a4": {"M": A2_FAILS["M"]}})
+    fixed = decision["fixed_reading"]
+    assert fixed["outcome"] == "a3" and fixed["both_qualify"]["kept_base_arm"] is False
+    assert decision["status"] == "decided" and decision["conclusion"] == "a3"
+
+
+def test_both_candidates_qualifying_with_crossing_failures_keep_arm_2() -> None:
+    """Arm 3 is better on failures but worse on a twist indicator than arm 4, arm 4 the other
+    way round: neither is adopted against the other."""
+    evidence = _evidence({"a2": A2_FAILS, "a3": {}, "a4": {"M": A2_FAILS["M"]}},
+                         grew_by_arm={"a2": (True, True), "a3": (True, False),
+                                      "a4": (False, False)})
+    decision = adoption.adoption(evidence)
+    fixed = decision["fixed_reading"]
+    assert fixed["comparisons"]["a3"]["adopted"] and fixed["comparisons"]["a4"]["adopted"]
+    assert fixed["both_qualify"]["comparisons"]["a3"]["criteria"]["twist_not_worse"] is False
+    assert fixed["both_qualify"]["comparisons"]["a4"]["criteria"]["fewer_failed_units"] is False
+    assert fixed["outcome"] == "a2" and decision["status"] == "decided"
 
 
 def test_the_grid_is_a_record_and_never_the_status() -> None:

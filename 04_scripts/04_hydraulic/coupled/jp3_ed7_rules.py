@@ -24,6 +24,19 @@ spec 4 step 4); the edition 6 / 436.8 functions stay as they are for the replays
   with a single failed phase fail together when they are more than ``k``.
 * :func:`is_u832_cluster` - the three U832 grid clusters left out of the confirmation verdict
   (spec 6.3, user decision; run and recorded).
+
+Judge commit T (spec 5.2 items 5 / 6 / 7, records of the dynamics Q7-D3 review):
+
+* :func:`grid_run_index` - the stored V0 grid run index of a G1 ``v0_pair`` (``run_id`` is a
+  string in the sealed key file; user decision 8 reads it as an int).
+* :func:`fixed_failed_units` / :func:`cluster_judgement_with_fixed` - the fixed table's failed
+  probe units added to the (setting, row) cluster rule (a passing fixed unit adds nothing).
+* :func:`reproduction_differences` - the two-way reproduction comparison against the fixed table
+  (a missing unit on either side and every differing field is a difference).
+* :func:`confirmation_judgement` - the G1 count plus the D VBM fixed failures against ``k`` = 3.
+* :func:`twist_branch_records` - per line: shots with ``|D_before|`` above the limit, shots within
+  10 s after the event, ``twist_over_limit`` entries that started inside a shot window
+  ``[start, end + 1 s]`` (records only; a missing block is None, never 0).
 """
 from __future__ import annotations
 
@@ -203,3 +216,155 @@ def cluster_judgement(units: Iterable[Mapping], k: int = SENSITIVITY_CLUSTER_K,
 def is_u832_cluster(level: str, leg: str, fs_kN: float, event: str, timing: str) -> bool:
     return ((level, leg, float(fs_kN)) in U832_CLUSTERS and event == U832_EVENT
             and timing == U832_TIMING)
+
+
+def grid_run_index(pair: Mapping) -> int:
+    """The stored V0 grid run index of a G1 ``v0_pair`` (user decision 8: the sealed key file
+    writes ``run_id`` as a string such as ``"5"``; an int is accepted as well).
+
+    Raises:
+        ValueError: ``run_id`` missing, a bool, negative or not an integer string.
+    """
+    value = pair.get("run_id")
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"v0_pair run_id {value!r} is not a run index")
+    if isinstance(value, int):
+        index = value
+    elif isinstance(value, str) and value.strip().isdigit():
+        index = int(value.strip())
+    else:
+        raise ValueError(f"v0_pair run_id {value!r} is not a run index")
+    if index < 0:
+        raise ValueError(f"v0_pair run_id {value!r} is negative")
+    return index
+
+
+# ------------------------------------------------------------------------------ fixed table
+UNIT_VERDICT_FAIL = "fail"
+"""The fixed table ``verdict`` of a failed probe unit (P7-9)."""
+
+
+def fixed_failed_units(units: Iterable[Mapping]) -> set[tuple[str, str, str]]:
+    """``(setting, row, phase)`` of the fixed table's failed sensitivity units (spec 6.2
+    "probe 본 단위": only failures are used)."""
+    return {(str(unit["setting"]), str(unit["row"]), str(unit["phase"])) for unit in units
+            if unit["verdict"] == UNIT_VERDICT_FAIL}
+
+
+def cluster_judgement_with_fixed(units: Iterable[Mapping],
+                                  fixed_failures: Iterable[tuple[str, str, str]],
+                                  k: int = SENSITIVITY_CLUSTER_K) -> dict:
+    """Spec 6.2 cluster rule over the judged settings: the unobserved unit results
+    ``{"setting", "row", "phase", "failed"}`` plus the fixed table's failed units (setting,
+    row, phase). A (setting, row) fails with two or more failed phases (both sources
+    together); the single-phase (setting, row) are counted over all judged settings at once and
+    fail together when they are more than ``k``. A passing fixed unit adds nothing.
+    No unobserved unit at all is ``not_judgeable`` (never a pass)."""
+    failed_phases: dict[tuple[str, str], set[str]] = defaultdict(set)
+    counted = 0
+    for unit in units:
+        counted += 1
+        if unit["failed"]:
+            failed_phases[(unit["setting"], unit["row"])].add(str(unit["phase"]))
+    fixed = sorted(set(fixed_failures))
+    for setting, row, phase in fixed:
+        failed_phases[(setting, row)].add(str(phase))
+    multi = sorted(f"{setting} {row}" for (setting, row), phases in failed_phases.items()
+                   if len(phases) >= 2)
+    single = sorted(f"{setting} {row}" for (setting, row), phases in failed_phases.items()
+                    if len(phases) == 1)
+    is_failed = bool(multi) or len(single) > k
+    if is_failed:
+        status = "fail"
+    else:
+        status = "pass" if counted else "not_judgeable"
+    return {"status": status, "unobserved_units": counted,
+            "fixed_failed_units": [list(unit) for unit in fixed],
+            "multi_phase_clusters": multi, "single_phase_clusters": single, "k": k}
+
+
+def reproduction_differences(fixed: Mapping[str, Mapping], rerun: Mapping[str, Mapping],
+                             fields: Sequence[str]) -> list[dict]:
+    """Spec 6.1 "재현 불일치" (both ways): every unit of either side must be on the other
+    with the same ``fields`` (a missing field differs from a present one; None is a value)."""
+    differences = []
+    for unit in sorted(set(fixed) | set(rerun)):
+        if unit not in rerun:
+            differences.append({"unit": unit, "difference": "missing in the rerun"})
+            continue
+        if unit not in fixed:
+            differences.append({"unit": unit, "difference": "not in the fixed table"})
+            continue
+        for name in fields:
+            missing = object()
+            old, new = fixed[unit].get(name, missing), rerun[unit].get(name, missing)
+            if old is missing or new is missing or old != new:
+                differences.append({"unit": unit, "field": name,
+                                    "fixed": None if old is missing else old,
+                                    "rerun": None if new is missing else new,
+                                    "missing_field": old is missing or new is missing})
+    return differences
+
+
+def confirmation_judgement(opportunity_failures: Sequence[str],
+                           d_fixed_failures: Sequence[str], opportunities: int,
+                           k: int = CONFIRMATION_K) -> dict:
+    """Spec 6.3 G1 count: the opportunity lines' pass -> fail lines plus the D VBM fixed table
+    failures, failed above ``k``; no opportunity line is ``not_judgeable``."""
+    total = len(opportunity_failures) + len(d_fixed_failures)
+    if total > k:
+        status = "fail"
+    else:
+        status = "pass" if opportunities else "not_judgeable"
+    return {"status": status, "g1_opportunities": opportunities,
+            "g1_opportunity_failures": list(opportunity_failures),
+            "d_fixed_vbm_failures": list(d_fixed_failures), "total": total, "k": k}
+
+
+# ------------------------------------------------------------------------------ Q7-D3 records
+TWIST_LIMIT_N = 15e3
+"""Spec 3.1: the condition (다) ``|D|`` limit (relax ``max_twist_N``, R8 preset 15 kN) when a
+line's ``twist_over_limit.limit_N`` is missing."""
+EVENT_WINDOW_S = 10.0
+SHOT_RECORD_AFTER_S = 1.0
+"""The shot window ``[start, end + 1 s]`` of the ``delta_D_N`` record (dynamics Q7-D3 6)."""
+
+
+def twist_branch_records(record: Mapping) -> dict | None:
+    """Q7-D3 records of one line (dynamics ``handback_q7d3.md`` 3 W1 .. W3; never judged):
+    shots with ``|twist_before_N|`` above the limit, shots that started within
+    ``[t_event, t_event + 10 s]`` (None for a line without an event time), and the
+    ``twist_over_limit`` episodes whose start lies in a shot window ``[start, end + 1 s]`` (an
+    open shot, ``end_t_s`` None, has an open window). None without the ``blind`` block or one
+    of the keys it is read from (a missing count is never 0)."""
+    blind = (record.get("lsb_record") or {}).get("blind")
+    if not isinstance(blind, Mapping) or "shots" not in blind:
+        return None
+    over = blind.get("twist_over_limit")
+    if not isinstance(over, Mapping) or "episodes" not in over:
+        return None
+    shots = blind["shots"]
+    if any(not isinstance(shot, Mapping) or "start_t_s" not in shot
+           or "twist_before_N" not in shot or "end_t_s" not in shot for shot in shots):
+        return None
+    limit_N = over.get("limit_N")
+    limit_N = TWIST_LIMIT_N if limit_N is None else float(limit_N)
+    before_over = sum(shot["twist_before_N"] is not None
+                      and math.isfinite(float(shot["twist_before_N"]))
+                      and abs(float(shot["twist_before_N"])) > limit_N for shot in shots)
+    t_event = record.get("t_event_s")
+    after_event = None
+    if t_event is not None and math.isfinite(float(t_event)):
+        after_event = sum(float(t_event) <= float(shot["start_t_s"])
+                          <= float(t_event) + EVENT_WINDOW_S for shot in shots)
+    windows = [(float(shot["start_t_s"]),
+                math.inf if shot["end_t_s"] is None
+                else float(shot["end_t_s"]) + SHOT_RECORD_AFTER_S) for shot in shots]
+    in_window = sum(any(start <= float(episode["start_t_s"]) <= end for start, end in windows)
+                    for episode in over["episodes"])
+    return {"limit_N": limit_N, "shots": len(shots),
+            "shots_twist_before_over_limit": before_over,
+            "shots_within_10s_after_event": after_event,
+            "twist_over_limit_entries": len(over["episodes"]),
+            "twist_over_limit_entries_in_shot_window": in_window,
+            "open_shot_windows": sum(shot["end_t_s"] is None for shot in shots)}

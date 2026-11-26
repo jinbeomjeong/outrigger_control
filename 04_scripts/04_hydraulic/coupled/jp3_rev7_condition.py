@@ -28,8 +28,9 @@ counts every line state; ``head_only_lines`` the head-only lines per plant kind.
 Usage (python-dev or dynamics-dev, checkout root):
   python -I -B 04_scripts/04_hydraulic/coupled/jp3_rev7_condition.py --rows <run.jsonl>
       --out <report.json> [--t4h-dir <folder>]
-The T4h records default to ``<rows stem>_t4h/``. The stdout's last line is JSON with
-``status``, the counts and the report path.
+The T4h records default to ``<rows stem>_t4h/``. The report carries this checkout's
+``code_identity`` (HEAD, ``is_clean``; judge commit T, spec v7 5.2 item 8). The stdout's last
+line is JSON with ``status``, the counts and the report path.
 
 ======  ===================  ============================================================
 exit    status               meaning
@@ -46,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import traceback
 from collections import Counter
@@ -296,6 +298,24 @@ def read_arrays(path: Path) -> dict | None:
     return None if record is None else record.arrays
 
 
+def code_identity() -> dict:
+    """This checkout's HEAD and ``is_clean`` (spec v7 5.2 item 8, audit M-6); a git failure is
+    kept apart (``head`` / ``is_clean`` None), never read as clean."""
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+                              timeout=120, check=False)
+
+    try:
+        head, status = git("rev-parse", "HEAD"), git("status", "--porcelain")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"checkout": str(ROOT), "head": None, "is_clean": None, "git_error": str(exc)}
+    if head.returncode or status.returncode or not head.stdout.strip():
+        return {"checkout": str(ROOT), "head": None, "is_clean": None,
+                "git_error": (head.stderr or status.stderr).strip()[:300]}
+    return {"checkout": str(ROOT), "head": head.stdout.strip(),
+            "is_clean": not status.stdout.strip()}
+
+
 def build_report(rows_path: Path, t4h_dir: Path) -> dict:
     if not rows_path.is_file():
         raise InputError(f"--rows {rows_path} not found")
@@ -318,7 +338,7 @@ def build_report(rows_path: Path, t4h_dir: Path) -> dict:
                                               record.array_names))
     return {"rule": "jp3_remedy_spec_v7.md 3.5 / 6.1 (③ rev 7 judged set)",
             "rows_file": str(rows_path), "t4h_dir": str(t4h_dir),
-            "summary": summarize(entries), "lines": entries}
+            "code_identity": code_identity(), "summary": summarize(entries), "lines": entries}
 
 
 def main(argv: list[str] | None = None) -> int:

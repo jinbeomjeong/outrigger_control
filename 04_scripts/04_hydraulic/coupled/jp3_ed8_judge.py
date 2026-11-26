@@ -1,0 +1,930 @@
+"""436.9 edition 8 path 1 judges at the judge commit T8 (``jp3_remedy_spec_v8_rules.md``,
+sha256 35f9eba8...: 5, 6, 7, 9, 10, 12 P8-2; l1ref).
+
+The run commit C8 (56849248) runs the lines; this tool, at T8 (a child of C8 that changes only
+judge tools of ``04_scripts`` and ``05_tests``), judges them. The counting rules are in
+``jp3_ed8_rules.py``; the per-line readings (436.8 path 1 metrics, the J items with the
+edition 6 readings (1) .. (3) and the edition 7 J7, the V0 grid comparison, FAULT, J-P3 and
+the ③ rev 7 condition) are the edition 7 judge's (``jp3_ed7_judge.py``, brought from the
+edition 7 judge commit 60ebb4a4) with the edition 8 tags.
+
+Sub-commands (every one writes ``--out``, a new path, never overwritten):
+
+``census``    Spec 5 on ``census_keys_ed8.json`` (1043 lines, pinned sha256) and the
+              ``run_v5 ed8_keys`` lines of the census step:
+              C-J (i) VBN against V0 (J1 .. J11, readings (1) .. (3), J7 of edition 7, no
+              stiffness exception), (ii) LSN against VBN (L-a, L-b, L-c, L-e: line counts, not
+              merged), (iii) J-P3; C-S the four judged settings against V0 (stiffness
+              exception, R15 reading (b)), the six record settings reported; C-D J-P3a (line
+              and condition reads) and FAULT on 24 lines, the VBN lines against V0 counted in
+              the C-G cell; C-G the V0 opportunity lines against V0, FAULT 0, J-P3. The units
+              (base pass, treatment fail, layer of 6.3) are merged once over the census
+              (6.2) and counted per stage and layer (allowance 0; an empty layer is
+              ``not_applicable``). Records: merged-unit members, L-2 waiver lines, the
+              deadlock signature, the selection-used / other cells (``--selection-keys``).
+``stage5``    Spec 7.3 / 7.4 / 7.5 on the stage 5 V0 lines (``ed8_heldout_v0`` and, when
+              run, ``ed8_heldout_aa2`` / ``aa3``): first alias against the stored V0 grid runs
+              of the slot's cluster, layers, A/A pairs judged with the C-J (i) items (the
+              candidate V0 as the treatment, the condition V0 as the base), and the
+              ``ho_k_selection`` record (``status`` frozen / stop / not_judgeable).
+``heldout``   Spec 7.3 second alias, 7.5, 7.6 on the stage 8 VBN lines with the frozen
+              ``ho_k_selection.json`` (sha256 given) and the census rows (their hashes):
+              per-layer failures <= k (C-J (i) items), FAULT 0 and J-P3 on every line.
+``cases``     P8-2: ``ed8_cases`` (E and F x VBN, LSN1 .. LSN4): identity, J-P3 judged rows
+              10, no J-P3 breach, no ③ rev 7 condition breach.
+``l1ref``     The four L1 reference runs (``L1_VBN0``, ``L1_VBN``, ``L1a_VBN0``,
+              ``L1a_VBN``): the edition 7 ``l1ref`` reading with the edition 8 tags.
+
+======  ==================  ====================================================================
+exit    status              meaning
+======  ==================  ====================================================================
+0       ``pass``            no failure, no setting defect, no not-judgeable reason
+                            (``frozen`` for ``stage5``)
+1       ``failed``          a counted failure (the other reasons kept); ``stop`` for ``stage5``
+2       ``setting_defect``  no failure; an identity defect, a pinned input or step record that
+                            is not the sealed one, a layer input missing (6.3)
+2       ``not_judgeable``   no failure, no defect; a missing line / pair / record key, 0 judged
+                            rows or units, an existing ``--out``
+3       ``error``           a tool error (every unexpected exception)
+======  ==================  ====================================================================
+Status order (spec 10): failed > setting_defect > not_judgeable > pass.
+
+Usage (dynamics-dev ``python.exe -I -B``, the judge worktree root; ``--out`` outside the judge
+worktree and every run step folder):
+  python -I -B 04_scripts/04_hydraulic/coupled/jp3_ed8_judge.py census --keys
+      <keys_seal_41e107e9/census_keys_ed8.json> --rows <census_a1/census.jsonl> --step-done
+      <j9_runs/<C8>/census.done> --v0 <v5/main.jsonl> --grid-keys <confirm_b_grid192.json>
+      --grid-root <main checkout> --selection-keys <selection_keys.json> --out <report.json>
+  python -I -B ... stage5 --keys <heldout_g_ed8.json> --v0-rows <ho_v0_a1/ed8_heldout_v0.jsonl>
+      [--v0-rows <aa2 jsonl> ...] --step-done <ho_v0.done> [--step-done ...] --grid-keys <..>
+      --grid-root <..> --out <ho_k_selection.json>
+  python -I -B ... heldout --keys <heldout_g_ed8.json> --rows <heldout_a1/heldout.jsonl>
+      --step-done <heldout.done> --v0-rows <ed8_heldout_v0.jsonl> --v0-step-done <ho_v0.done>
+      --selection <ho_k_selection.json> --selection-sha256 <sha> --census-rows <census.jsonl>
+      --census-step-done <census.done> --out <report.json>
+  python -I -B ... cases --rows <impl_cases_a1/ed8_cases.jsonl> --step-done <..> --out ..
+  python -I -B ... l1ref --rows <L1_VBN0.json> ... --step-done <l1ref.done> --out ..
+The stdout's last line is JSON with ``status`` and the report path (no judged values).
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import sys
+import traceback
+from collections.abc import Iterable, Iterator, Mapping
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+for _path in (HERE, ROOT / "03_src"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
+import jp3_ed8_gate_judge as gate  # noqa: E402
+import jp3_ed8_rules as rules  # noqa: E402
+
+EXIT_OF_STATUS = {**gate.EXIT_OF_STATUS, "frozen": gate.EXIT_PASS, "stop": gate.EXIT_FAILED}
+ED8_TAG = "final_C4G2_P3X_LAS_K1_LSB_ED8"
+ED8_P3_OFF_TAG = "final_C4G2_LAS_K1_LSB_ED8"
+"""Spec 3.6 / Y8-2: the ③-on judged tag and the ③-off tag (VBN0, VBKN0)."""
+CJ_LABEL = {"VBN": "VB", **{f"LSN{n}": f"LS{n}" for n in "1234"}}
+"""C-J: the 436.8 table labels of the edition 8 j9_main settings (VBN against V0, LSN
+against VBN)."""
+V0_LABEL = "V0"
+TREATMENT_LABEL = "VB"
+PINNED_SHA256 = {
+    "census_keys": "278b332f694405d5f9be432467e294b64492d5ffd638a76986e819460c88c535",
+    "heldout_keys": "a18b5818734f1b10840c903fb9e4b5c140f619705048344f9ea48d16d3142ee5",
+    "v0": "9ad749907c34c9e9efb77579a8ab6e3b1f86cdc32d36162c0029005ca545b29e",
+    "grid_keys": "4e80e69bd2233b994853ae3f60ed0749f2c39c7dbb6390bc012b016efa5cf85b",
+}
+"""Spec 5.1 / 7.2 and the header table: the inputs only the judge reads (another sha256 is a
+setting defect)."""
+CASE_ROWS = 10
+R15_ROW = "R15"
+R15_WORSENING_ITEM = "J2"
+BASE_FAIL_STATES = ("fail",)
+"""Spec 6.1 "기준 통과" of a C-J / C-S / G' unit (an interpretation kept in one place): the V0
+line of the unit has no own J-item failure of these states (``jp3_j9main_judge.
+own_item_failures``; FLAG / record / undetermined do not fail the base). The R15 J2 failure of
+V0 is the worsening rule's (reading (b)) and never fails the base."""
+FAILING_KINDS = ("fail", "stop")
+
+
+class NotJudgeable(gate.NotJudgeable):
+    """An input defect (exit 2, ``not_judgeable``)."""
+
+
+class SettingDefect(gate.SettingDefect):
+    """An input or record that is not the sealed / recorded one (exit 2)."""
+
+
+# ------------------------------------------------------------------------------ edition 7 reuse
+@contextlib.contextmanager
+def ed8_identity() -> Iterator[None]:
+    """The edition 7 identity reading with the edition 8 tags (restored after; the ③ rev 7
+    record identity, ``rule_revision`` 7 and edition 10902ffd, is unchanged in edition 8)."""
+    import jp3_ed7_judge as ed7
+
+    saved = (ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG)
+    ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG = ED8_TAG, ED8_P3_OFF_TAG
+    try:
+        yield
+    finally:
+        ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG = saved
+
+
+def identity_defects(rows: Iterable[Mapping]) -> list[dict]:
+    """Spec 9 / 10 identity of every line against its ``run_v5`` setting (edition 8 tags)."""
+    import jp3_ed7_judge as ed7
+
+    with ed8_identity():
+        return ed7.identity_defects(list(rows))
+
+
+def jp3_of(rows: list[dict], folders: tuple[Path, ...]) -> dict:
+    """J-P3 (path 1, line by line, never merged) and the ③ rev 7 condition of the lines with
+    their basis lists (0 judged rows or no condition read: not judgeable)."""
+    import jp3_ed7_judge as ed7
+
+    jp3 = ed7.jp3_of_rows(rows, folders)
+    condition = ed7.condition_judgement(rows, folders)
+    failures, defects, unjudged = ed7.jp3_basis(jp3, None)
+    cond_failures, cond_defects, cond_unjudged = ed7.condition_basis(condition)
+    return {"J-P3": jp3, "J-P3_judged_rows": ed7.jp3_judged_rows(jp3),
+            "rev7_condition": condition,
+            "basis": {"failures": failures + cond_failures,
+                      "setting_defects": defects + cond_defects,
+                      "not_judgeable": unjudged + cond_unjudged}}
+
+
+# ------------------------------------------------------------------------------ base and items
+def is_base_pass(v0_metric: Mapping) -> bool:
+    """Spec 6.1 "기준 통과" (:data:`BASE_FAIL_STATES`)."""
+    import jp3_j9main_judge as base
+
+    for entry in base.own_item_failures(dict(v0_metric)):
+        if v0_metric.get("row") == R15_ROW and entry["item"] == R15_WORSENING_ITEM:
+            continue
+        if entry["state"] in BASE_FAIL_STATES:
+            return False
+    return True
+
+
+def unit_item_verdicts(treatment: list[dict], references: list[dict]) -> dict:
+    """The C-J (i) items of every treatment metric (label :data:`TREATMENT_LABEL`) against the
+    reference metric of the same (row, phase) (label :data:`V0_LABEL`): J1 .. J11 with the
+    edition 7 J7 and reading (1), S8 SA-4 and the R15 worsening (both R15 phases).
+
+    Returns:
+        ``units``: ``(row, phase)`` -> ``failed_items`` / ``not_judgeable_items``;
+        ``no_reference``: the (row, phase) without a reference; ``r15``: the worsening entry.
+    """
+    import jp3_ed6_judge as ed6
+    import jp3_ed7_judge as ed7
+    import jp3_j9main_judge as base
+    import judge_stage1_4368 as path1
+
+    rows_by = path1._by_setting(list(treatment) + list(references))
+    table = base._full_items(rows_by, (TREATMENT_LABEL,), V0_LABEL)
+    ed7.replace_j7(table, rows_by, V0_LABEL)
+    ed6.apply_reading_1(table, rows_by, V0_LABEL)
+    s8 = ed6.s8_items(rows_by, (TREATMENT_LABEL,))
+    r15 = base.r15_worsening(rows_by)
+    units: dict[tuple[str, str], dict] = {
+        (m["row"], str(m["phase"])): {"failed_items": [], "not_judgeable_items": []}
+        for m in treatment}
+    entries = list(table[TREATMENT_LABEL]["items"]) + s8["failures"] + s8["stops"]
+    for item in entries:
+        unit = units.get((item["row"], str(item["phase"])))
+        if unit is not None and item["kind"] in FAILING_KINDS:
+            unit["failed_items"].append(ed7._item_text(item))
+    for item in list(table[TREATMENT_LABEL]["items"]) + s8["not_judgeable"]:
+        unit = units.get((item["row"], str(item["phase"])))
+        if unit is not None and item["kind"] == "not_judgeable":
+            unit["not_judgeable_items"].append(ed7._item_text(item))
+    for (row, _), unit in units.items():
+        if row != R15_ROW:
+            continue
+        if r15["failures"]:
+            unit["failed_items"].append("R15 worsening (J2, reading (b))")
+        elif r15["state"] in base.R15_UNJUDGEABLE_STATES:
+            unit["not_judgeable_items"].append(f"R15 worsening: {r15['state']}")
+    return {"units": units, "no_reference": table[TREATMENT_LABEL]["no_reference"],
+            "r15": r15}
+
+
+# ------------------------------------------------------------------------------ inputs
+def pinned(path: Path, name: str) -> dict:
+    return gate.pinned_input(path, PINNED_SHA256[name], name)
+
+
+def sealed_lines(path: Path, name: str) -> tuple[dict, dict]:
+    """A sealed key file (pinned sha256, ``expected_lines`` lines) and its input record."""
+    record = pinned(path, name)
+    document = json.loads(Path(path).read_text(encoding="utf-8"))
+    if len(document["lines"]) != document["expected_lines"]:
+        raise SettingDefect(f"{Path(path).name}: {len(document['lines'])} lines, "
+                            f"{document['expected_lines']} expected")
+    return document, record
+
+
+def match_rows(key_jobs: list[dict], rows: list[dict]) -> tuple[list, list[str]]:
+    """One result line per key job (``run_v5.job_key``); an error line is kept (its unit has no
+    hash, 6.2 (f)); a missing, repeated or extra line is a problem (not judgeable)."""
+    import run_v5
+
+    by_key: dict[str, list[dict]] = {}
+    for row in rows:
+        by_key.setdefault(run_v5.job_key(row.get("job") or {}), []).append(row)
+    matched, problems, wanted = [], [], set()
+    for job in key_jobs:
+        key = run_v5.job_key(job)
+        wanted.add(key)
+        found = by_key.get(key) or []
+        if len(found) != 1:
+            problems.append(f"{key}: {len(found)} result lines")
+            matched.append(None)
+            continue
+        matched.append(found[0])
+    extra = sum(len(lines) for key, lines in by_key.items() if key not in wanted)
+    if extra:
+        problems.append(f"{extra} result lines without a key line")
+    return matched, problems
+
+
+def v0_rows_by_job(v0_path: Path) -> dict[str, dict]:
+    """The stored V0 main lines by plain job key (setting, mask, ``t4h_dir`` left out)."""
+    import ed8_key_lists as keys
+    import jp3_j9main_judge as base
+
+    rows = base.stored_v0_rows(v0_path, PINNED_SHA256["v0"])
+    return {keys.plain_job_key(row["job"]): row for row in rows}
+
+
+class GridStore:
+    """The stored V0 grid files of the key pairs (read once each, under ``--grid-root``)."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = Path(root)
+        self._documents: dict[str, dict] = {}
+
+    def document(self, name: str) -> dict:
+        if name not in self._documents:
+            path = self.root / name
+            if not path.is_file():
+                raise NotJudgeable(f"stored grid file missing: {name}")
+            self._documents[name] = json.loads(path.read_text(encoding="utf-8"))
+        return self._documents[name]
+
+    def starts(self, pair: Mapping) -> list | None:
+        import ed8_key_lists as keys
+
+        try:
+            return keys.grid_run_starts(self.document(pair["file"]), dict(pair))
+        except keys.LayerInputError as exc:
+            raise SettingDefect(f"layer input: {exc}") from exc
+
+
+def layer_of(job: Mapping, starts: list | None) -> str:
+    """Spec 6.3 layer (``ed8_key_lists.stratum_of``); an unreadable input is a setting
+    defect."""
+    import ed8_key_lists as keys
+
+    try:
+        return keys.stratum_of(dict(job), starts)
+    except keys.LayerInputError as exc:
+        raise SettingDefect(f"layer input: {exc}") from exc
+
+
+# ------------------------------------------------------------------------------ census stages
+def _unit(stage: str, setting: str, job: Mapping, row: Mapping | None, *, base_pass: bool,
+          treatment_fail: bool, layer: str, metric_row: str) -> dict:
+    import jp3_ed7_judge as ed7
+
+    phase = ed7.phase_of(job)
+    commands = None if row is None or "error" in row else row.get("commands_sha256")
+    return {"id": f"{stage} {setting} {metric_row} {phase}", "stage": stage, "setting": setting,
+            "row": metric_row, "phase": phase, "commands_sha256": commands,
+            "base_pass": base_pass, "treatment_fail": treatment_fail, "layer": layer,
+            "job": dict(job)}
+
+
+def _basis() -> dict:
+    return {"failures": [], "setting_defects": [], "not_judgeable": []}
+
+
+def _extend(basis: dict, other: Mapping, prefix: str) -> None:
+    for name in ("failures", "setting_defects", "not_judgeable"):
+        basis[name] += [f"{prefix}: {text}" for text in other[name]]
+
+
+def cj_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict],
+             folders: tuple[Path, ...]) -> dict:
+    """C-J (5.2): the VBN units (i), the LSN line counts (ii) and J-P3 (iii)."""
+    import ed8_key_lists as keys
+    import jp3_ed6_judge as ed6
+    import jp3_ed7_judge as ed7
+    import jp3_j9main_judge as base
+    import judge_stage1_4368 as path1
+
+    basis = _basis()
+    rows = [row for _, row in pairs if row is not None and "error" not in row]
+    metrics = [ed7.metric_of(row, folders, CJ_LABEL[row["job"]["setting"]]) for row in rows]
+    v0_rows = [v0_by_job.get(keys.plain_job_key(line["job"])) for line, _ in pairs]
+    if any(row is None for row in v0_rows):
+        basis["not_judgeable"].append(f"C-J: {v0_rows.count(None)} lines without a V0 line")
+    v0_unique = {keys.plain_job_key(row["job"]): row for row in v0_rows if row is not None}
+    v0_metrics = [ed7.metric_of(row, folders, V0_LABEL) for row in v0_unique.values()]
+    rows_by = path1._by_setting(metrics + v0_metrics)
+    j_vs_v0 = base._full_items(rows_by, (TREATMENT_LABEL,), V0_LABEL)
+    ls_vs_vb = base._full_items(rows_by, path1.LS_SETTINGS, TREATMENT_LABEL)
+    ed7.replace_j7(ls_vs_vb, rows_by, TREATMENT_LABEL)
+    ed6.apply_reading_1(ls_vs_vb, rows_by, TREATMENT_LABEL)
+    ed7.replace_j7(j_vs_v0, rows_by, V0_LABEL)
+    ed6.apply_reading_1(j_vs_v0, rows_by, V0_LABEL)
+    groups = ed7._j9main_items(j_vs_v0, ls_vs_vb, rows_by)
+    l_counts = {"L-a": len(groups["L-a"]), "L-b": len(groups["L-b"]),
+                "L-c": len(groups["L-c"]), "L-e": len(groups["L-e"])}
+    basis["failures"] += [f"C-J (ii) {name}: {count}" for name, count in l_counts.items()
+                          if count]
+    ls_unjudged = [item for item in groups["not_judgeable_items"]
+                   if item.get("setting") in path1.LS_SETTINGS]
+    if ls_unjudged:
+        basis["not_judgeable"].append(f"C-J (ii) not-judgeable items: {len(ls_unjudged)}")
+    vb = [m for m in metrics if m["setting"] == TREATMENT_LABEL]
+    verdicts = unit_item_verdicts(vb, v0_metrics)
+    units = []
+    v0_metric_of = {(m["row"], str(m["phase"])): m for m in v0_metrics}
+    for (line, row), v0_row in zip(pairs, v0_rows, strict=True):
+        if line["job"]["setting"] != "VBN":
+            continue
+        units.append(_cj_unit(line, row, v0_row, folders, verdicts, v0_metric_of, basis))
+    jp3 = jp3_of(rows, folders)
+    _extend(basis, jp3["basis"], "C-J (iii)")
+    return {"units": units, "L": groups, "L_counts": l_counts, "J-P3": jp3, "basis": basis,
+            "rows": rows}
+
+
+def _cj_unit(line, row, v0_row, folders, verdicts, v0_metric_of, basis) -> dict:
+    import ed8_key_lists as keys
+    import jp3_ed7_judge as ed7
+
+    layer = layer_of(line["job"], None if v0_row is None else keys.main_line_starts(v0_row))
+    if row is None or "error" in row:
+        return _unit("C-J", "VBN", line["job"], row, base_pass=False, treatment_fail=False,
+                     layer=layer, metric_row=str(line["job"].get("case")))
+    metric = ed7.metric_of(row, folders, TREATMENT_LABEL)
+    key = (metric["row"], str(metric["phase"]))
+    unit = verdicts["units"].get(key) or {"failed_items": [],
+                                          "not_judgeable_items": ["no unit verdict"]}
+    no_reference = {(str(row_name), str(phase)) for row_name, phase in verdicts["no_reference"]}
+    if unit["not_judgeable_items"] or key in no_reference:
+        basis["not_judgeable"].append(f"C-J (i) {key}: not judgeable")
+    v0_metric = v0_metric_of.get(key)
+    base_pass = v0_metric is not None and is_base_pass(v0_metric)
+    return {**_unit("C-J", "VBN", line["job"], row, base_pass=base_pass,
+                    treatment_fail=bool(unit["failed_items"]), layer=layer,
+                    metric_row=metric["row"]), "failed_items": unit["failed_items"]}
+
+
+def cs_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict],
+             folders: tuple[Path, ...]) -> dict:
+    """C-S (5.2): the 184 judged units against V0 (the edition 7 sensitivity readings: J7
+    stiffness exception on the ten settings, R15 reading (b)); the record settings
+    reported. J-P3 of the judged lines."""
+    import ed8_key_lists as keys
+    import jp3_ed7_judge as ed7
+    import run_v5
+
+    basis = _basis()
+    rows = [row for _, row in pairs if row is not None and "error" not in row]
+    own = [ed7.metric_of(row, folders, row["job"]["setting"]) for row in rows]
+    v0_rows = {}
+    for line, _ in pairs:
+        found = v0_by_job.get(keys.plain_job_key(line["v0_pair"]["job"]))
+        if found is None:
+            basis["not_judgeable"].append(f"C-S: no V0 line for {line['job']}")
+            continue
+        v0_rows[keys.plain_job_key(found["job"])] = found
+    v0_metrics = [ed7.metric_of(row, folders, V0_LABEL) for row in v0_rows.values()]
+    settings = (*run_v5.ED8_SENSITIVITY_SETTINGS, *run_v5.ED8_SENSITIVITY_RECORD_SETTINGS)
+    judged = ed7.unit_table(own, v0_metrics, settings)
+    if any(part["no_reference"] for part in judged["table"].values()):
+        basis["not_judgeable"].append("C-S: a line without its V0 pair")
+    verdicts = ed7.unit_verdicts(own, judged)
+    v0_metric_of = {(m["row"], str(m["phase"])): m for m in v0_metrics}
+    units, records = [], []
+    for line, row in pairs:
+        setting = line["job"]["setting"]
+        v0_row = v0_by_job.get(keys.plain_job_key(line["v0_pair"]["job"]))
+        layer = layer_of(line["job"],
+                         None if v0_row is None else keys.main_line_starts(v0_row))
+        if row is None or "error" in row:
+            if line["role"] == "judged_vs_V0":
+                units.append(_unit("C-S", setting, line["job"], row, base_pass=False,
+                                   treatment_fail=False, layer=layer,
+                                   metric_row=str(line["job"].get("case"))))
+            continue
+        metric = ed7.metric_of(row, folders, setting)
+        key = (metric["row"], str(metric["phase"]))
+        verdict = verdicts[(setting, *key)]
+        if line["role"] != "judged_vs_V0":
+            records.append({"setting": setting, "row": key[0], "phase": key[1],
+                            "verdict": verdict["verdict"]})
+            continue
+        if verdict["verdict"] == ed7.VERDICT_MISSING:
+            basis["not_judgeable"].append(f"C-S {setting} {key}: not judgeable")
+        v0_metric = v0_metric_of.get(key)
+        units.append({**_unit("C-S", setting, line["job"], row,
+                              base_pass=v0_metric is not None and is_base_pass(v0_metric),
+                              treatment_fail=verdict["verdict"] == ed7.VERDICT_FAIL,
+                              layer=layer, metric_row=metric["row"]),
+                      "failed_items": verdict["failed_items"]})
+    judged_rows = [row for line, row in pairs
+                   if line["role"] == "judged_vs_V0" and row is not None and "error" not in row]
+    jp3 = jp3_of(judged_rows, folders)
+    _extend(basis, jp3["basis"], "C-S")
+    return {"units": units, "record_settings": records, "J-P3": jp3, "basis": basis,
+            "j7_stiffness_exempt": judged["j7_exempt"], "rows": rows}
+
+
+def grid_line_values(line: Mapping, row: Mapping | None, root: Path) -> dict:
+    """The V0 grid comparison (edition 7 6.3) and FAULT of one C-D / C-G line."""
+    import jp3_ed6_judge as ed6
+    import jp3_ed7_judge as ed7
+
+    if row is None or "error" in row:
+        return {"v0_verdict": ed7.VERDICT_MISSING, "fault_reasons": None}
+    values = ed7.v0_grid_comparison(row, line["v0_pair"], root)
+    missing = ed6.missing_keys(dict(row), ed6.GRID_REQUIRED_KEYS)
+    values["fault_reasons"] = None if missing else ed6.fault_reasons(dict(row))
+    values["fault_missing_keys"] = missing
+    return values
+
+
+def grid_unit(stage: str, line: Mapping, row: Mapping | None, values: Mapping,
+              grid: GridStore, basis: dict) -> dict:
+    import jp3_ed7_judge as ed7
+
+    layer = layer_of(line["job"], grid.starts(line["v0_pair"]))
+    if values["v0_verdict"] == ed7.VERDICT_MISSING and row is not None and "error" not in row:
+        basis["not_judgeable"].append(f"{stage} V0 comparison not made: "
+                                      f"{values.get('v0_reason')}")
+    return _unit(stage, line["job"]["setting"], line["job"], row,
+                 base_pass=bool(values.get("v0_opportunity")),
+                 treatment_fail=values["v0_verdict"] == ed7.VERDICT_FAIL, layer=layer,
+                 metric_row=line["job"].get("case", "?"))
+
+
+def fault_basis(stage: str, values: Iterable[Mapping], basis: dict) -> list[dict]:
+    """FAULT 0 (spec 5.2): a line with FAULT reasons fails, a line without the keys is not
+    judgeable (never "no FAULT")."""
+    faults = []
+    for value in values:
+        if value["fault_reasons"] is None:
+            basis["not_judgeable"].append(f"{stage}: a line without the FAULT keys")
+        elif value["fault_reasons"]:
+            faults.append(dict(value))
+    if faults:
+        basis["failures"].append(f"{stage} FAULT lines: {len(faults)}")
+    return faults
+
+
+def cd_stage(pairs: list[tuple[dict, dict | None]], folders: tuple[Path, ...],
+             grid_keys: Mapping, grid: GridStore) -> dict:
+    """C-D (5.2): 24 lines J-P3a (line and condition reads) and FAULT; the VBN lines against
+    V0 become units (counted in the C-G cell); VBNslow lines are records."""
+    import jp3_ed7_judge as ed7
+
+    basis = _basis()
+    rows = [row for _, row in pairs if row is not None and "error" not in row]
+    if len(rows) != len(pairs):
+        basis["not_judgeable"].append(f"C-D: {len(pairs) - len(rows)} lines missing or error")
+    d_values = ed7.d_lines_of(rows, folders, dict(grid_keys), grid.root)
+    for value in d_values.values():
+        reads = [value.get("condition_breach_reads"), value.get("line_jp3a_breach_reads")]
+        if any(read is None for read in reads):
+            basis["not_judgeable"].append("C-D: a line without J-P3a reads")
+        elif any(reads):
+            basis["failures"].append("C-D J-P3a breach")
+    fault_basis("C-D", d_values.values(), basis)
+    units = []
+    for line, row in pairs:
+        if line["job"]["setting"] != "VBN":
+            continue
+        values = d_values.get(str((row or {}).get("t4h_file"))) or {
+            "v0_verdict": ed7.VERDICT_MISSING}
+        units.append(grid_unit("C-D", line, row, values, grid, basis))
+    jp3 = jp3_of(rows, folders)
+    _extend(basis, jp3["basis"], "C-D")
+    return {"units": units, "lines": d_values, "J-P3": jp3, "basis": basis, "rows": rows}
+
+
+def cg_stage(pairs: list[tuple[dict, dict | None]], folders: tuple[Path, ...],
+             grid: GridStore) -> dict:
+    """C-G (5.2): the V0 opportunity lines against V0 (U832 counted), FAULT 0 on all, J-P3."""
+    basis = _basis()
+    values = [grid_line_values(line, row, grid.root) for line, row in pairs]
+    fault_basis("C-G", values, basis)
+    units = [grid_unit("C-G", line, row, value, grid, basis)
+             for (line, row), value in zip(pairs, values, strict=True)]
+    rows = [row for _, row in pairs if row is not None and "error" not in row]
+    jp3 = jp3_of(rows, folders)
+    _extend(basis, jp3["basis"], "C-G")
+    return {"units": units, "J-P3": jp3, "basis": basis, "rows": rows}
+
+
+# ------------------------------------------------------------------------------ census
+def waiver_lines(rows: Iterable[Mapping]) -> list[dict]:
+    """Record: the lines whose L-2 waiver passed a completion test (``ed8_record``)."""
+    out = []
+    for row in rows:
+        waiver = ((row.get(gate.ED8_RECORD_KEY) or {}).get("twist_waiver") or {})
+        if waiver.get("n_waiver_done") or waiver.get("n_waiver_periods"):
+            out.append({"job": row.get("job"), "n_waiver_done": waiver.get("n_waiver_done"),
+                        "n_waiver_periods": waiver.get("n_waiver_periods")})
+    return out
+
+
+def selection_unit_ids(units: Iterable[Mapping], selection_jobs: Iterable[Mapping]) -> list[str]:
+    """The census units whose job (without setting) is a selection-used key (13 13)."""
+    import ed8_key_lists as keys
+
+    wanted = {keys.plain_job_key({k: v for k, v in job.items() if k != "setting"})
+              for job in selection_jobs}
+    out = []
+    for unit in units:
+        job = {k: v for k, v in unit["job"].items() if k != "setting"}
+        if keys.plain_job_key(job) in wanted:
+            out.append(unit["id"])
+    return out
+
+
+def census_outcome(stages: Mapping[str, dict], selection_ids: Iterable[str]) -> dict:
+    """Merging (6.2), the count cells (5.2) and the status basis of the census."""
+    units = [unit for stage in rules.STAGES for unit in stages[stage]["units"]]
+    merge = rules.merge_units(units)
+    cells = rules.census_cells(merge)
+    basis = _basis()
+    for stage in rules.STAGES:
+        _extend(basis, stages[stage]["basis"], stage)
+    for stage, state in cells["stage_status"].items():
+        if state == "failed":
+            failing = {layer: cell["failures"] for layer, cell in cells["cells"][stage].items()}
+            basis["failures"].append(f"{stage} merged failures {failing}")
+        elif state == "not_judgeable":
+            basis["not_judgeable"].append(f"{stage}: no opportunity or an error unit")
+    return {"merge": merge, "cells": cells,
+            "selection_cells": rules.selection_used_cells(merge, selection_ids),
+            "basis": basis}
+
+
+def judge_census(args: argparse.Namespace) -> dict:
+    """``census`` (module docstring)."""
+    import jp3_ed7_judge as ed7
+
+    document, keys_input = sealed_lines(args.keys, "census_keys")
+    grid_input = pinned(args.grid_keys, "grid_keys")
+    v0_input = pinned(args.v0, "v0")
+    step = gate.checked_step(args.step_done, [args.rows])
+    selection = json.loads(Path(args.selection_keys).read_text(encoding="utf-8"))
+    rows = gate.read_rows(args.rows)
+    matched, problems = match_rows([line["job"] for line in document["lines"]], rows)
+    if problems:
+        raise NotJudgeable(f"census lines: {problems[:3]} ({len(problems)} problems)")
+    folders = ed7.t4h_folders_of(args.rows, [row for row in rows if "error" not in row])
+    v0_by_job = v0_rows_by_job(args.v0)
+    grid = GridStore(args.grid_root)
+    grid_keys = json.loads(Path(args.grid_keys).read_text(encoding="utf-8"))
+    by_stage: dict[str, list] = {stage: [] for stage in rules.STAGES}
+    for line, row in zip(document["lines"], matched, strict=True):
+        by_stage[line["stage"]].append((line, row))
+    stages = {"C-J": cj_stage(by_stage["C-J"], v0_by_job, folders),
+              "C-S": cs_stage(by_stage["C-S"], v0_by_job, folders),
+              "C-D": cd_stage(by_stage["C-D"], folders, grid_keys, grid),
+              "C-G": cg_stage(by_stage["C-G"], folders, grid)}
+    all_units = [unit for stage in stages.values() for unit in stage["units"]]
+    outcome = census_outcome(stages, selection_unit_ids(all_units, selection["jobs"]))
+    good_rows = [row for row in rows if "error" not in row]
+    identity = identity_defects(good_rows)
+    if identity:
+        outcome["basis"]["setting_defects"].insert(0, f"identity: {len(identity)} lines")
+    report = {"rule": "jp3_remedy_spec_v8_rules.md 5, 6, 9, 10 (census), path 1, T8",
+              "inputs": {"keys": keys_input, "rows": step, "v0": v0_input,
+                         "grid_keys": grid_input,
+                         "selection_keys": {"path": str(args.selection_keys),
+                                            "sha256": gate.file_sha256(args.selection_keys)}},
+              "stages": {name: _stage_report(stage) for name, stage in stages.items()},
+              "merged_units": outcome["merge"]["merged"],
+              "error_units": outcome["merge"]["error_units"],
+              "cells": outcome["cells"], "selection_cells": outcome["selection_cells"],
+              "identity_defects": identity,
+              "records": {"waiver_lines": waiver_lines(good_rows),
+                          "deadlock": ed7.line_records(good_rows, folders)}}
+    report["status_basis"] = outcome["basis"]
+    report["status"] = rules.status_of(outcome["basis"])
+    return report
+
+
+def _stage_report(stage: Mapping) -> dict:
+    out = {key: value for key, value in stage.items() if key not in ("rows", "units")}
+    out["units"] = [{k: v for k, v in unit.items() if k != "job"} for unit in stage["units"]]
+    return out
+
+
+# ------------------------------------------------------------------------------ G' stage 5
+def stored_cluster_hashes(grid_keys: Mapping, grid: GridStore) -> dict[str, set[str]]:
+    """Cluster key -> the command hashes of every stored V0 grid run of that cluster (7.3
+    first alias: "저장 V0의 같은 군집 본 위상 run")."""
+    import ed8_key_lists as keys
+
+    out: dict[str, set[str]] = {}
+    for line in grid_keys["lines"]:
+        cluster = keys._cluster_of(line["job"])
+        stored = grid.document(line["v0_pair"]["file"])
+        for result in stored["results"]:
+            if result.get("key") != line["v0_pair"]["key"]:
+                continue
+            runs = result.get("runs") or []
+            for run in runs.values() if isinstance(runs, dict) else runs:
+                if run.get("commands_sha256"):
+                    out.setdefault(cluster.key, set()).add(run["commands_sha256"])
+    return out
+
+
+def aa_item_fail(base_row: Mapping, candidate_row: Mapping, folders: tuple[Path, ...]) -> bool:
+    """7.4: the candidate V0 judged as the treatment against the condition V0 with the C-J (i)
+    items (the candidate takes the condition's row and phase).
+
+    Raises:
+        NotJudgeable: A not-judgeable item or no reference.
+    """
+    import jp3_ed7_judge as ed7
+
+    reference = ed7.metric_of(dict(base_row), folders, V0_LABEL)
+    treatment = ed7.metric_of(dict(candidate_row), folders, TREATMENT_LABEL)
+    treatment["row"], treatment["phase"] = reference["row"], reference["phase"]
+    verdicts = unit_item_verdicts([treatment], [reference])
+    unit = verdicts["units"][(reference["row"], str(reference["phase"]))]
+    if unit["not_judgeable_items"] or verdicts["no_reference"]:
+        raise NotJudgeable(f"A/A pair not judgeable: {unit['not_judgeable_items'][:2]}")
+    return bool(unit["failed_items"])
+
+
+def slot_inputs(line: Mapping, rows_by: Mapping[str, dict], folders: tuple[Path, ...],
+                cluster_hashes: Mapping[str, set[str]]) -> dict:
+    """One stage 5 slot for ``jp3_ed8_rules.stage5_selection``.
+
+    The candidate layers are this tool's 6.3 reading of each candidate V0 line
+    (``reapproach_starts``), never a runner value. The candidates are the lines run, in key
+    order, up to the first one missing; ``aa_order_length`` lets the rules refuse a slot whose
+    needed tries were not run (stats Q2-c). Only the decided candidate is judged (the first of
+    the slot's layer); a candidate run beyond it gets no ``aa_fail`` (ignored, recorded by the
+    rules). A missing condition V0 line is not judgeable."""
+    import ed8_key_lists as keys
+    import jp3_ed7_judge as ed7
+    import run_v5
+
+    condition = rows_by.get(run_v5.job_key(line["v0_pair"]["job"]))
+    if condition is None or "error" in condition:
+        raise NotJudgeable(f"slot {line['slot']}: no condition V0 line")
+    layer = layer_of(line["job"], keys.main_line_starts(condition))
+    cluster = keys._cluster_of(line["v0_pair"]["job"]).key
+    is_alias = condition.get("commands_sha256") in cluster_hashes.get(cluster, set())
+    base_metric = ed7.metric_of(dict(condition), folders, V0_LABEL)
+    candidates, is_decided = [], False
+    for job in line["aa_order"][:rules.AA_MAX_TRIES]:
+        found = rows_by.get(run_v5.job_key(job))
+        if found is None:
+            break  # the runner did not run it (the rules check the needed tries)
+        if "error" in found:
+            raise NotJudgeable(f"slot {line['slot']}: an A/A candidate line is an error line")
+        same = found.get("commands_sha256") == condition.get("commands_sha256")
+        candidate_layer = layer_of(job, keys.main_line_starts(found))
+        may_pair = candidate_layer == layer or rules.AA_MATCH_LAYERS == "merged"
+        aa_fail = None
+        if may_pair and not is_decided:
+            is_decided = not (same and rules.AA_SAME_HASH_TRIES_NEXT)
+            if not same:
+                aa_fail = aa_item_fail(condition, found, folders)
+        candidates.append({"layer": candidate_layer, "hash_equal": same, "aa_fail": aa_fail})
+    return {"slot": line["slot"], "first_alias": is_alias, "layer": layer,
+            "base_pass": is_base_pass(base_metric), "aa_candidates": candidates,
+            "aa_order_length": len(line["aa_order"])}
+
+
+def judge_stage5(args: argparse.Namespace) -> dict:
+    """``stage5`` (module docstring)."""
+    import jp3_ed7_judge as ed7
+    import run_v5
+
+    document, keys_input = sealed_lines(args.keys, "heldout_keys")
+    grid_input = pinned(args.grid_keys, "grid_keys")
+    if len(args.step_done) != len(args.v0_rows):
+        raise NotJudgeable("one --step-done per --v0-rows")
+    steps = [gate.checked_step(done, [rows]) for done, rows in
+             zip(args.step_done, args.v0_rows, strict=True)]
+    rows = [row for path in args.v0_rows for row in gate.read_rows(path)]
+    rows_by = {run_v5.job_key(row["job"]): row for row in rows}
+    folders = tuple(folder for path in args.v0_rows
+                    for folder in ed7.t4h_folders_of(path, gate.read_rows(path)))
+    grid = GridStore(args.grid_root)
+    hashes = stored_cluster_hashes(json.loads(Path(args.grid_keys).read_text("utf-8")), grid)
+    slots = [slot_inputs(line, rows_by, folders, hashes) for line in document["lines"]]
+    selection = rules.stage5_selection(slots)
+    report = {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8",
+              "inputs": {"keys": keys_input, "grid_keys": grid_input, "v0_rows": steps},
+              **selection}
+    report["identity_defects"] = identity_defects([row for row in rows if "error" not in row])
+    if report["identity_defects"] and report["status"] != "stop":  # spec 10 order
+        report["status"] = "setting_defect"
+    return report
+
+
+# ------------------------------------------------------------------------------ G' stage 8
+def judge_heldout(args: argparse.Namespace) -> dict:
+    """``heldout`` (module docstring). The unit layers are the frozen stage 5 ones (7.3)."""
+    import jp3_ed6_judge as ed6
+    import jp3_ed7_judge as ed7
+    import run_v5
+
+    document, keys_input = sealed_lines(args.keys, "heldout_keys")
+    selection_input = gate.pinned_input(args.selection, args.selection_sha256, "ho_k_selection")
+    selection = json.loads(Path(args.selection).read_text(encoding="utf-8"))
+    steps = {"rows": gate.checked_step(args.step_done, [args.rows]),
+             "v0_rows": gate.checked_step(args.v0_step_done, [args.v0_rows]),
+             "census_rows": gate.checked_step(args.census_step_done, [args.census_rows])}
+    rows = gate.read_rows(args.rows)
+    matched, problems = match_rows([line["job"] for line in document["lines"]], rows)
+    if problems:
+        raise NotJudgeable(f"held-out lines: {problems[:3]} ({len(problems)} problems)")
+    v0 = {run_v5.job_key(row["job"]): row for row in gate.read_rows(args.v0_rows)}
+    census_hashes = {row["commands_sha256"] for row in gate.read_rows(args.census_rows)
+                     if row.get("commands_sha256")}
+    folders = tuple(ed7.t4h_folders_of(args.rows, [r for r in rows if "error" not in r]))
+    folders += tuple(ed7.t4h_folders_of(args.v0_rows, list(v0.values())))
+    basis, units, faults = _basis(), [], []
+    for line, row in zip(document["lines"], matched, strict=True):
+        condition = v0.get(run_v5.job_key(line["v0_pair"]["job"]))
+        if row is None or "error" in row or condition is None:
+            basis["not_judgeable"].append(f"slot {line['slot']}: a line missing or error")
+            continue
+        reference = ed7.metric_of(dict(condition), folders, V0_LABEL)
+        treatment = ed7.metric_of(dict(row), folders, TREATMENT_LABEL)
+        treatment["row"], treatment["phase"] = reference["row"], reference["phase"]
+        verdicts = unit_item_verdicts([treatment], [reference])
+        unit = verdicts["units"][(reference["row"], str(reference["phase"]))]
+        if unit["not_judgeable_items"]:
+            basis["not_judgeable"].append(f"slot {line['slot']}: not-judgeable items")
+        units.append({"id": line["slot"], "slot": line["slot"],
+                      "commands_sha256": row.get("commands_sha256"),
+                      "base_pass": is_base_pass(reference),
+                      "treatment_fail": bool(unit["failed_items"])})
+        missing = ed6.missing_keys(dict(row), ed6.GRID_REQUIRED_KEYS)
+        reasons = None if missing else ed6.fault_reasons(dict(row))
+        faults.append({"slot": line["slot"], "fault_reasons": reasons})
+    judged = rules.heldout_judgement(units, selection, census_hashes)
+    fault_basis("G'", faults, basis)
+    good = [row for row in rows if "error" not in row]
+    jp3 = jp3_of(good, folders)
+    _extend(basis, jp3["basis"], "G'")
+    if judged["status"] == "failed":
+        basis["failures"].append(f"G' layers {judged['layers']}")
+    elif judged["status"] == "not_judgeable":
+        basis["not_judgeable"].append("G': no opportunity after the second alias")
+    identity = identity_defects(good)
+    if identity:
+        basis["setting_defects"].insert(0, f"identity: {len(identity)} lines")
+    return {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.6 (held-out G'), path 1, T8",
+            "inputs": {"keys": keys_input, "selection": selection_input, **steps},
+            **judged, "J-P3": jp3, "identity_defects": identity, "faults": faults,
+            "status_basis": basis, "status": rules.status_of(basis)}
+
+
+# ------------------------------------------------------------------------------ P8-2, l1ref
+def judge_cases(args: argparse.Namespace) -> dict:
+    """``cases`` (P8-2)."""
+    import jp3_ed7_judge as ed7
+    import run_v5
+
+    step = gate.checked_step(args.step_done, [args.rows])
+    rows = gate.read_rows(args.rows)
+    wanted = [run_v5.job_key(job) for job in run_v5.ed8_batch_jobs(run_v5.ED8_CASES_BATCH)]
+    _, problems = match_rows([json.loads(key) for key in wanted], rows)
+    folders = ed7.t4h_folders_of(args.rows, [row for row in rows if "error" not in row])
+    good = [row for row in rows if "error" not in row]
+    jp3 = jp3_of(good, folders)
+    basis = _basis()
+    basis["not_judgeable"] += problems
+    _extend(basis, jp3["basis"], "P8-2")
+    if jp3["J-P3_judged_rows"] not in (0, CASE_ROWS):
+        basis["setting_defects"].append(f"J-P3 judged rows {jp3['J-P3_judged_rows']} != "
+                                        f"{CASE_ROWS}")
+    head_only = [row["job"] for row in good if row.get("head_only_declared")]
+    if head_only:
+        basis["setting_defects"].append(f"{len(head_only)} head-only lines")
+    identity = identity_defects(good)
+    if identity:
+        basis["setting_defects"].insert(0, f"identity: {len(identity)} lines")
+    return {"rule": "jp3_remedy_spec_v8_rules.md 12 P8-2 (cases E / F), T8",
+            "inputs": {"rows": step}, "rows": len(rows), "identity_defects": identity,
+            **{k: v for k, v in jp3.items() if k != "basis"},
+            "status_basis": basis, "status": rules.status_of(basis)}
+
+
+L1_RUNS = {"L1_VBN0": "VBN0", "L1_VBN": "VBN", "L1a_VBN0": "VBN0", "L1a_VBN": "VBN"}
+
+
+def judge_l1ref(args: argparse.Namespace) -> dict:
+    """``l1ref``: the edition 7 reading (erratum 1 1-9) with the edition 8 names and tags."""
+    import jp3_ed7_judge as ed7
+
+    if len(args.rows) != len(L1_RUNS):
+        raise NotJudgeable(f"{len(args.rows)} --rows, the four L1 runs expected")
+    step = gate.checked_step(args.step_done, list(args.rows))
+    saved = ed7.L1_RUNS
+    ed7.L1_RUNS = dict(L1_RUNS)
+    try:
+        with ed8_identity():
+            report = ed7.judge_l1ref(list(args.rows), step)
+    except ed7.SettingDefect as exc:
+        raise SettingDefect(str(exc)) from exc
+    except ed7.NotJudgeable as exc:
+        raise NotJudgeable(str(exc)) from exc
+    finally:
+        ed7.L1_RUNS = saved
+    report["rule"] = "jp3_remedy_spec_v8_rules.md 8 l1ref (edition 7 erratum 1 1-9), T8"
+    return report
+
+
+# ------------------------------------------------------------------------------ CLI
+COMMANDS = {"census": judge_census, "stage5": judge_stage5, "heldout": judge_heldout,
+            "cases": judge_cases, "l1ref": judge_l1ref}
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    census = commands.add_parser("census")
+    for name in ("--keys", "--rows", "--step-done", "--v0", "--grid-keys", "--grid-root",
+                 "--selection-keys"):
+        census.add_argument(name, type=Path, required=True)
+    stage5 = commands.add_parser("stage5")
+    for name in ("--keys", "--grid-keys", "--grid-root"):
+        stage5.add_argument(name, type=Path, required=True)
+    stage5.add_argument("--v0-rows", type=Path, action="append", required=True)
+    stage5.add_argument("--step-done", type=Path, action="append", required=True)
+    heldout = commands.add_parser("heldout")
+    for name in ("--keys", "--rows", "--step-done", "--v0-rows", "--v0-step-done",
+                 "--selection", "--census-rows", "--census-step-done"):
+        heldout.add_argument(name, type=Path, required=True)
+    heldout.add_argument("--selection-sha256", required=True)
+    cases = commands.add_parser("cases")
+    cases.add_argument("--rows", type=Path, required=True)
+    cases.add_argument("--step-done", type=Path, required=True)
+    l1ref = commands.add_parser("l1ref")
+    l1ref.add_argument("--rows", type=Path, action="append", required=True)
+    l1ref.add_argument("--step-done", type=Path, required=True)
+    for command in (census, stage5, heldout, cases, l1ref):
+        command.add_argument("--out", type=Path, required=True,
+                             help="report JSON, a new path outside the judge worktree")
+    return parser
+
+
+def _stopped(exc: Exception, status: str) -> dict:
+    name = "setting_defects" if status == "setting_defect" else "not_judgeable"
+    return {"status_basis": {**_basis(), name: [str(exc)]}, "status": status}
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        args = _parser().parse_args(argv)
+        if args.out.exists():
+            print(json.dumps({"status": "not_judgeable", "reason": f"{args.out} exists"}))
+            return gate.EXIT_STOP
+        try:
+            report = COMMANDS[args.command](args)
+        except (gate.SettingDefect, rules.RuleInputError) as exc:  # spec 10: input defect
+            report = _stopped(exc, "setting_defect")
+        except gate.NotJudgeable as exc:
+            report = _stopped(exc, "not_judgeable")
+        report.update(command=args.command, spec_v8_sha256=gate.SPEC_V8_SHA256,
+                      run_commit=gate.RUN_COMMIT, judge_code=gate.code_identity())
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with args.out.open("x", encoding="utf-8") as handle:
+            json.dump(report, handle, indent=1, default=str)
+        print(json.dumps({"status": report["status"], "out": str(args.out)}))
+        return EXIT_OF_STATUS[report["status"]]
+    except SystemExit as exc:  # argparse: an argument error is an input stop, never a fail
+        return gate.EXIT_STOP if exc.code else gate.EXIT_PASS
+    except Exception:  # noqa: BLE001 - every unexpected exception is a tool error (exit 3)
+        traceback.print_exc()
+        print(json.dumps({"status": "error"}))
+        return gate.EXIT_ERROR
+
+
+if __name__ == "__main__":
+    sys.exit(main())
