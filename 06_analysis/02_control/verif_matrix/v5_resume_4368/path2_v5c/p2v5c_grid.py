@@ -269,7 +269,7 @@ def _f_num(x):
     return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else None
 
 
-def family_f_rule(path, core, fnd, v5j):
+def family_f_rule(path, core, fnd, v5j, tag_mode=cm.TAG_MODE_4368):
     """R4 supplement 4-5 (user decision 127): v5 criteria revision 5 5.2 R-1..R-4 on the original
     ``resume_k1/h9_family_F.jsonl`` (64 lines, rev3 R3-E2, rev4 R4-B5), always computed.
 
@@ -288,7 +288,7 @@ def family_f_rule(path, core, fnd, v5j):
     cells, form = {}, []
     for ln, n in zip(lines, nums):
         where = f"family_F|line {n}"
-        cm.plate_check(fnd, where, ln.get("setting"), v5j.tag_of(ln), field="setting")   # supplement 4-3
+        cm.plate_check(fnd, where, ln.get("setting"), v5j.tag_of(ln), field="setting", tag_mode=tag_mode)   # 4-3
         if ln.get("event") != FAMILY_F_EVENT:
             form.append(f"line {n}: event {ln.get('event')!r}")
         cells.setdefault((ln.get("key"), ln.get("setting"), _f_num(ln.get("offset_s"))), []).append(ln)
@@ -395,6 +395,8 @@ def _row_sort(x):
 
 def cmd_grid(args, repo, v5j, core):
     is_p3, mod = core.load_is_extend_start(repo)
+    data_root = core.data_root_of(args, repo)     # rev26 B-5: the result-file column
+    tag_mode = core.tag_mode_of(args)
     fnd = core.Findings()
     vb_files = dict(x.split("=", 1) for x in args.vb)
     inputs_44 = input_files_check(args, fnd)          # supplement 4-4 (S-15)
@@ -406,7 +408,7 @@ def cmd_grid(args, repo, v5j, core):
     v0_idx, v0_meta, v0_all = {}, {}, []
     for stem, path in v0_files.items():
         d = json.loads(Path(path).read_text("utf-8"))
-        v0_rfile = cm.rel_file(path, repo)
+        v0_rfile = cm.rel_file(path, data_root)
         v0_meta[stem] = {"path": path, "sha256": cm.sha256_file(path),
                          "v5_setting": (d.get("meta") or {}).get("v5_setting"),
                          "tags": sorted({str(job_tag(r)) for r, _run in runs_of(d)}),
@@ -419,7 +421,7 @@ def cmd_grid(args, repo, v5j, core):
             v0_all.append(ent)
             if pair_rec["source"] == "new":
                 cm.plate_check(fnd, f"V0|{v0_rfile}|results[{i}].runs[{j}]", None, job_tag(r), fixed_plate="none",
-                               field="results[i].controller_tag")
+                               field="results[i].controller_tag", tag_mode=tag_mode)
     out_files, rows = {}, []
     gate_diff, fault_rows, undec_rows = [], [], []
     raw, nf, f_table = [], [], []
@@ -436,7 +438,7 @@ def cmd_grid(args, repo, v5j, core):
     for stem, path in vb_files.items():
         d = json.loads(Path(path).read_text("utf-8"))
         meta = d.get("meta") or {}
-        rfile = cm.rel_file(path, repo)
+        rfile = cm.rel_file(path, data_root)
         n = 0
         tags = {}
         for i, j, r, run in runs_indexed(d):
@@ -466,7 +468,7 @@ def cmd_grid(args, repo, v5j, core):
             # supplement 4-3 / 5-1 (user decision 129): the run tag = results[i].controller_tag only
             tag = job_tag(r)
             tags[str(tag)] = tags.get(str(tag), 0) + 1
-            cm.plate_check(fnd, k, None, tag, fixed_plate="VB", field="results[i].controller_tag")
+            cm.plate_check(fnd, k, None, tag, fixed_plate="VB", field="results[i].controller_tag", tag_mode=tag_mode)
             # supplement 5-1 / 6-1: the V0 pair = exactly one V0 run with the same (stem, key, event, offset_s)
             cands = [e for e in v0_idx.get((stem, r.get("key"), run.get("event")), [])
                      if off is not None and e["offset_s"] is not None and abs(e["offset_s"] - off) <= OFFSET_TOL_S]
@@ -552,7 +554,7 @@ def cmd_grid(args, repo, v5j, core):
     if n_F != F_ROWS:
         fnd.stop("S-15", "family_F rows", f"{n_F} family F rows in the VB grid != {F_ROWS} (supplement 4-5: ask)")
     # R-1..R-4 always computed (supplement 4-5); applied only when a family-F row has a two-gate-only transition
-    fam_rule = (family_f_rule(args.family_f, core, fnd, v5j) if Path(args.family_f).is_file()
+    fam_rule = (family_f_rule(args.family_f, core, fnd, v5j, tag_mode) if Path(args.family_f).is_file()
                 else {"input": [args.family_f, None], "result": "undecidable", "why": "file missing (4-4 S-15)"})
     # supplement 5-1: V0 runs without a VB row are listed as undecidable too
     if v0_files:

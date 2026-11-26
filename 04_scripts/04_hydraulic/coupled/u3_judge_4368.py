@@ -31,7 +31,9 @@ Usage (python-dev, project root):
   python -I -B 04_scripts/04_hydraulic/coupled/u3_judge_4368.py --out <report.json>
       --u3-dir <resume_k1 U-3 folder> --v4-dir 06_analysis/02_control/s9 --h1-d1 <h1_d1.jsonl>
       [--g3 <g3.json>] [--bundles slope,h6,...] [--no-u6] [--k1-report <u3_judge_k1 report>]
-      [--rules-dir <verif_matrix>]
+      [--rules-dir <verif_matrix>] [--tag-mode {4368,imua}]
+  ``--tag-mode`` (rev26, default 4368): the U-3 G-2 expected tag as rules 4.1 gives it, or with
+  ``_IMUA`` (A-type TA only). The U-6 tags are those of ``u3_judge_k1.judge_u6`` (not switched).
   The settle table is the file each ``settle_v2.inputs.table`` names (its sha256 is checked).
 Exit codes: 0 judged, 1 a gate / stop / 판정 불가 finding, 2 input error, 3 internal error.
 """
@@ -313,8 +315,10 @@ def transition_table(pairs: list[tuple[str, str]]) -> dict:
     return table
 
 
-def judge_bundle(bundle: Bundle4368, u3_dir: Path, v4_dir: Path, d1_keys, table_sha256) -> dict:
-    """Grades, tables and gates of one U-3 bundle with the 436.8 definitions."""
+def judge_bundle(bundle: Bundle4368, u3_dir: Path, v4_dir: Path, d1_keys, table_sha256,
+                 tag_mode: str = common.TAG_MODE_4368) -> dict:
+    """Grades, tables and gates of one U-3 bundle with the 436.8 definitions (G-2 tags in the
+    rev26 tag mode)."""
     v4_path = v4_dir / bundle.v4_file
     v4_keys = base.v5_rerun.ids_from(
         v4_path, "B", suites=None if bundle.suite is None else (bundle.suite,)
@@ -340,7 +344,7 @@ def judge_bundle(bundle: Bundle4368, u3_dir: Path, v4_dir: Path, d1_keys, table_
         values[setting] = {
             k: base.quantities(e, bundle.kind) for k, e in zip(keys, items, strict=True)
         }
-        tag = base.EXPECTED_TAGS[setting]
+        tag = common.tag_in_mode(base.EXPECTED_TAGS[setting], tag_mode)
         gate2 += [
             {"setting": setting, "key": k, "problems": p}
             for k, e in zip(keys, items, strict=True)
@@ -561,7 +565,8 @@ def judge(args: argparse.Namespace) -> dict:
     d1_keys = read_d1_keys(args.h1_d1)
     table_sha256: dict[str, str | None] = {}
     report: dict[str, Any] = {
-        "u3": {b.name: judge_bundle(b, u3_dir, v4_dir, d1_keys, table_sha256) for b in bundles}
+        "u3": {b.name: judge_bundle(b, u3_dir, v4_dir, d1_keys, table_sha256, args.tag_mode)
+               for b in bundles}
     }
     report["R4"] = {
         "G-5_list_RD7": sorted((row for part in report["u3"].values()
@@ -611,6 +616,12 @@ def parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="u3_judge_k1 report of the same outputs (rev5 R5-A2 differing lines)",
+    )
+    out.add_argument(
+        "--tag-mode",
+        choices=common.TAG_MODES,
+        default=common.TAG_MODE_4368,
+        help="rev26: U-3 G-2 tags as in rules 4.1 (4368, default) or with _IMUA (imua, TA only)",
     )
     return out
 

@@ -155,6 +155,19 @@ condition is true / false / 판정 불가 on that one pairing in ``grid-h10``, `
 --grid-root`` and ``family-f-trigger --grid-root`` alike, with the 판정 불가 row of the 5-4 table
 (6-3); the only marker is ``멈춤 H-10`` (6-4).
 
+Rev26 (``v5_resume_4368_rules_rev26.md``, sealed f6591836, path 1 part of its step 4):
+  R26-2  ``ind-las`` adds ``state`` = ``status`` (기록 완료 / 기록 불완전) and ``markers``
+         (``IND_LAS:adapter_defect``, ``IND_LAS:판독 불가 <n>``, ``IND_LAS:기록 상태 미정``) from
+         ``record_state`` / ``adapter_defect`` / ``gate_unreadable`` by the 1.2 table; nothing
+         else in that report changes (:func:`ind_las_record_words`).
+  R26-3  ``r4-inputs`` reads every u6 stored line by its (``controller``, ``v5.controller_tag``)
+         pair: C2 / ABL / IND / IND_LAS with exactly ``final_C4G2_P3_LAS_K1`` / ``ABL_LAS_K1`` /
+         ``IND`` / ``IND_LAS``; anything else is S-2 (:func:`u6_line_check`).
+  mode   every subcommand takes ``--tag-mode {4368,imua}`` (default 4368): in ``imua`` the 4.1
+         tags compared with (supplement 4-3 kinds, R26-3, R8-1 recomputation, rev16 ABL, R11-3
+         split) carry ``_IMUA``; the mode is not written into the output (:func:`mode_tag`).
+  RD-2   rev26 is the 27th seal of ``rules_seal.revisions`` (not in the rev13 .. rev25 map).
+
 Exit codes: 0 no finding, 1 a finding (stop condition, mismatch, missing key), 2 input error, 3
 internal error.
 The tool reads only; it never runs a simulation. Tag judgements use
@@ -264,6 +277,11 @@ RULES_REV13_TO_REV25 = (
 )
 """R4 common block RD-2 (rev16 R16-13, the R4 bullets of rev17 .. rev25): the R4 harness tools
 also check rev13 .. rev25."""
+RULES_REV26_NAME = "v5_resume_4368_rules_rev26.md"
+RULES_REV26_SHA256 = "f6591836a205dd52c698bbb613dbe4d74bfdc4b5a318dcb0d7873e9bb02c3b73"
+"""Rev26 (sealed, ``v5_resume_4368_rules_rev26.sha256`` first line): R26-2 / R26-3 / tag mode.
+Rev26 2 RD-2: it joins the seal list only (one more ``rules_seal.revisions`` cell); it is not
+put into the revision -> sha256 map ``rules_rev13_to_rev25_sha256``."""
 SEALED_REVISIONS = ((RULES_NAME, RULES_SHA256),
                     (RULES_REV1_NAME, RULES_REV1_SHA256), (RULES_REV2_NAME, RULES_REV2_SHA256),
                     (RULES_REV3_NAME, RULES_REV3_SHA256), (RULES_REV4_NAME, RULES_REV4_SHA256),
@@ -271,9 +289,9 @@ SEALED_REVISIONS = ((RULES_NAME, RULES_SHA256),
                     (RULES_REV7_NAME, RULES_REV7_SHA256), (RULES_REV8_NAME, RULES_REV8_SHA256),
                     (RULES_REV9_NAME, RULES_REV9_SHA256), (RULES_REV10_NAME, RULES_REV10_SHA256),
                     (RULES_REV11_NAME, RULES_REV11_SHA256), (RULES_REV12_NAME, RULES_REV12_SHA256),
-                    *RULES_REV13_TO_REV25)
-"""The 26 revisions every subcommand checks raw (R4 common block RD-2: the original and rev1 ..
-rev25; R2-9: sealed rule files are ``-text``, no LF normalisation)."""
+                    *RULES_REV13_TO_REV25, (RULES_REV26_NAME, RULES_REV26_SHA256))
+"""The 27 revisions every subcommand checks raw (R4 common block RD-2: the original and rev1 ..
+rev25, rev26 2 RD-2: rev26; R2-9: sealed rule files are ``-text``, no LF normalisation)."""
 RECORD_KEY = "resume_k1"
 """``04_scripts/04_hydraulic/coupled/resume_k1_record.RECORD_KEY``."""
 
@@ -291,6 +309,37 @@ TAG_ABL = "ABL_LAS_K1"
 TAG_C4_OFF_V0 = "final_C4G2_K1"
 TAG_C4_OFF_VB = "final_C4G2_P3_K1"
 """Rules 4.1 tags (IND / IND_LAS keep their names)."""
+
+TAG_MODE_4368 = "4368"
+TAG_MODE_IMUA = "imua"
+TAG_MODES = (TAG_MODE_4368, TAG_MODE_IMUA)
+IMUA_TAG_SUFFIX = "_IMUA"
+"""Rev26 1.1 mode row: ``--tag-mode {4368,imua}`` (default 4368, the 436.8 re-judgement never
+gives it). In ``imua`` every rules 4.1 tag a line is compared with is that tag with ``_IMUA``
+appended (A-type rules: "436.8 원판 4.1 표에 ``_IMUA``를 붙인 것"); in 4368 a ``_IMUA`` tag is
+just another tag (S-2). The mode is never written into an output."""
+_active_tag_mode = TAG_MODE_4368
+"""The run-wide tag mode, set once per :func:`main` call (:func:`set_tag_mode`). A module value
+rather than an argument because the 4.1 comparisons sit deep in shared readers that tests also
+call directly; those calls keep the 436.8 mode."""
+
+
+def set_tag_mode(mode: str) -> None:
+    """Select the rev26 tag mode for the following comparisons (``4368`` or ``imua``)."""
+    global _active_tag_mode  # noqa: PLW0603 (one run-wide CLI selection, see above)
+    if mode not in TAG_MODES:
+        raise ValueError(f"tag mode {mode!r} is not one of {TAG_MODES}")
+    _active_tag_mode = mode
+
+
+def mode_tag(tag_4368: str | None) -> str | None:
+    """The rules 4.1 tag as the active tag mode expects it (None stays None).
+
+    The suffix is only ever appended to the 4.1 string; a recorded tag is never cut down
+    (rev26 R26-3: no predicate that removes a suffix)."""
+    if tag_4368 is None or _active_tag_mode == TAG_MODE_4368:
+        return tag_4368
+    return tag_4368 + IMUA_TAG_SUFFIX
 
 FORBIDDEN_HARNESS_TOKENS = ("K1on", "K1off", "LASoff", "LASon", "TCL", "P5r4")
 """Rules 4.2: candidate tokens / wrappers that re-apply or change ``C2Config.with_10hz_d1()`` defaults."""
@@ -554,9 +603,10 @@ def abl_line(record: dict) -> tuple[bool, str | None]:
     """Rev16 R16-3 kind of one harness line: (is an ABL line, kind defect).
 
     The line is ABL when its ``controller`` field is ``ABL`` and its tag is ``ABL_LAS_K1``; only
-    one of the two is a kind-input defect (S-3, in G-S S-11: the rev11 R11-1 form)."""
+    one of the two is a kind-input defect (S-3, in G-S S-11: the rev11 R11-1 form). The tag is
+    the 4.1 tag of the active rev26 tag mode (:func:`mode_tag`)."""
     is_name = record.get("controller") == ABL_CONTROLLER
-    is_tag = read_controller_tag(record) == TAG_ABL
+    is_tag = read_controller_tag(record) == mode_tag(TAG_ABL)
     if is_name and is_tag:
         return True, None
     if is_name or is_tag:
@@ -1879,7 +1929,7 @@ def _tag_recompute_record(record: dict) -> dict:
     except TagNotComputable as exc:
         return {**row, "status": TAG_STOP, "not_computable": True,
                 "reason": f"tag not computable: {exc}"}
-    recomputed = recompute_tag(is_extend_start, *switches)
+    recomputed = mode_tag(recompute_tag(is_extend_start, *switches))  # rev26 tag mode
     row["recomputed_tag"] = recomputed
     if problems:
         return {**row, "status": TAG_STOP, "reason": "; ".join(problems)}
@@ -2241,8 +2291,10 @@ def extend_start_marks(record: dict) -> dict:
 
 
 def _is_extend_start_split(on_marks: dict, off_marks: dict) -> bool:
-    """H-6 (③ on) and H-7 (③ off) of one key differ by all three R11-3 marks."""
-    return (on_marks["controller_tag"] == TAG_P3 and off_marks["controller_tag"] == TAG_V0
+    """H-6 (③ on) and H-7 (③ off) of one key differ by all three R11-3 marks (tags of the
+    active rev26 tag mode)."""
+    return (on_marks["controller_tag"] == mode_tag(TAG_P3)
+            and off_marks["controller_tag"] == mode_tag(TAG_V0)
             and on_marks["extend_start_tracked"] is True
             and off_marks["extend_start_tracked"] is False
             and on_marks["extend_start_rule"] == EXTEND_START_TRACKED_RULE
@@ -2664,15 +2716,53 @@ def ind_las(args: argparse.Namespace) -> dict:
     unreadable = sum(row["gate"] == "판독 불가" for row in rows)
     not_started = [row for row in rows if row["gate"] == "서지 않음"]
     differ = [row["case"] for row in not_started if row.get("same_hash_as_ind") is False]
-    return {"rules": RULES_REV3_NAME, "section": "R3-B5", "cases": len(rows),
-            "gate_started": sum(row["gate"] == "선" for row in rows),
-            "gate_not_started": len(not_started),
-            "not_started_same_hash": sum(row.get("same_hash_as_ind") is True
-                                         for row in not_started),
-            "not_started_differ": differ, "gate_unreadable": unreadable,
-            "record_state": "기록 불완전" if unreadable else "기록",
-            "adapter_defect": bool(differ), "rows": rows,
-            "exit_code": 1 if differ else 0}
+    report = {"rules": RULES_REV3_NAME, "section": "R3-B5", "cases": len(rows),
+              "gate_started": sum(row["gate"] == "선" for row in rows),
+              "gate_not_started": len(not_started),
+              "not_started_same_hash": sum(row.get("same_hash_as_ind") is True
+                                           for row in not_started),
+              "not_started_differ": differ, "gate_unreadable": unreadable,
+              "record_state": "기록 불완전" if unreadable else "기록",
+              "adapter_defect": bool(differ), "rows": rows,
+              "exit_code": 1 if differ else 0}
+    return {**report, **ind_las_record_words(report)}
+
+
+IND_LAS_MARKER_PREFIX = "IND_LAS:"
+IND_LAS_RECORDED = "기록"
+RECORD_COMPLETE, RECORD_INCOMPLETE = "기록 완료", "기록 불완전"
+"""Rev26 1.2: the record words of the IND_LAS column (grade table 1.1 line 42 / 43 words)."""
+
+
+def _has_type(report: dict, key: str, kind: type) -> bool:
+    """The key is present with a value of its declared type (a bool is not an int here)."""
+    value = report.get(key)
+    if kind is int and isinstance(value, bool):
+        return False
+    return key in report and isinstance(value, kind)
+
+
+def ind_las_record_words(report: dict) -> dict:
+    """Rev26 R26-2 / 1.2: ``state``, ``status`` and ``markers`` from the three existing fields.
+
+    Markers, in this order: ``adapter_defect`` true; ``gate_unreadable`` > 0 (the count as it
+    is); ``record_state`` not ``기록`` or one of the three keys missing. A key whose value is
+    not of its declared type (string, bool, int) counts as missing: a missing number is never
+    read as 0. No marker = ``기록 완료`` (both keys), else ``기록 불완전``. The exit code and
+    every other field stay as they are; the markers never go into ``r4_lists``.
+    """
+    markers = []
+    if report.get("adapter_defect") is True:
+        markers.append(f"{IND_LAS_MARKER_PREFIX}adapter_defect")
+    if _has_type(report, "gate_unreadable", int) and report["gate_unreadable"] > 0:
+        markers.append(f"{IND_LAS_MARKER_PREFIX}판독 불가 {report['gate_unreadable']}")
+    has_all_keys = (_has_type(report, "record_state", str)
+                    and _has_type(report, "adapter_defect", bool)
+                    and _has_type(report, "gate_unreadable", int))
+    if not has_all_keys or report["record_state"] != IND_LAS_RECORDED:
+        markers.append(f"{IND_LAS_MARKER_PREFIX}기록 상태 미정")
+    word = RECORD_INCOMPLETE if markers else RECORD_COMPLETE
+    return {"state": word, "status": word, "markers": markers}
 
 
 # ------------------------------------------------------------------- rev3 TABLE_REAGG items
@@ -3532,8 +3622,42 @@ KIND_TAGS = {KIND_P3_VB: TAG_P3, KIND_P3_LS: TAG_P3, KIND_NONE: TAG_V0, KIND_ABL
              KIND_IND: "IND", KIND_IND_LAS: "IND_LAS"}
 """Supplement 4-2 / original 4.1: the expected tag of each line kind."""
 LS_NAMES = ("LS1", "LS2", "LS3", "LS4")
-U6_CONTROLLER_KINDS = {"C2": KIND_P3_VB, "ABL": KIND_ABL, "IND": KIND_IND}
-"""Supplement 4-3: u6 ``controller`` -> kind (any other value cannot be decided, S-11)."""
+U6_CONTROLLER_KINDS = {"C2": KIND_P3_VB, "ABL": KIND_ABL, "IND": KIND_IND,
+                       "IND_LAS": KIND_IND_LAS}
+"""Supplement 4-3 with rev26 R26-3: u6 ``controller`` -> kind (the kind counts of 4-2)."""
+U6_CONTROLLER_TAGS = {"C2": TAG_P3, "ABL": TAG_ABL, "IND": "IND", "IND_LAS": "IND_LAS"}
+"""Rev26 R26-3: the only four (``records[].controller``, ``records[].v5.controller_tag``)
+pairs that pass (C2 = the 4.1 VB row); the tag side is taken in the active tag mode."""
+U6_TAG_PATH = "v5.controller_tag"
+"""Rev26 R26-3: the u6 line's own tag field (the file-head ``<controller>.controller_tag`` meta
+block and a top-level ``controller_tag`` are not read)."""
+R26_3 = "rev26 R26-3"
+
+
+def u6_line_check(unit: dict) -> tuple[str | None, list[tuple[str, str]]]:
+    """Rev26 R26-3 for one u6 stored line: (kind for the 4-2 counts, [(stop, reason)]).
+
+    The line passes only when both ``controller`` and ``v5.controller_tag`` are present, the
+    controller is one of the four names and the tag is exactly that name's tag. Everything else
+    (tag only right, controller only right, both wrong, a field missing, another controller) is
+    S-2. Strings are compared whole; no suffix is removed from either side.
+    """
+    has_controller = "controller" in unit
+    controller = unit.get("controller")
+    has_tag, tag = get_path(unit, U6_TAG_PATH)
+    kind = U6_CONTROLLER_KINDS.get(controller) if isinstance(controller, str) else None
+    if not has_controller or not has_tag:
+        missing = [name for name, present in (("controller", has_controller),
+                                              (U6_TAG_PATH, has_tag)) if not present]
+        return kind, [("S-2", f"{' / '.join(missing)} missing ({R26_3})")]
+    if controller not in U6_CONTROLLER_TAGS:
+        return kind, [("S-2", f"controller {controller!r} is not one of "
+                              f"{sorted(U6_CONTROLLER_TAGS)} ({R26_3})")]
+    expected = mode_tag(U6_CONTROLLER_TAGS[controller])
+    if tag != expected:
+        return kind, [("S-2", f"controller {controller!r} with tag {tag!r} != {expected!r} "
+                              f"({R26_3})")]
+    return kind, []
 
 
 def kind_of_setting(value: Any) -> str | None:
@@ -3547,13 +3671,14 @@ def kind_of_setting(value: Any) -> str | None:
 
 def kind_tag_problem(kind: str | None, tag: Any) -> tuple[str, str] | None:
     """Supplement 4-3: (stop, reason) of one line, or None: no kind or no tag = S-11, a tag
-    other than the kind's = S-2."""
+    other than the kind's (in the active rev26 tag mode) = S-2."""
     if kind is None:
         return "S-11", "kind input missing or not decidable"
     if not isinstance(tag, str):
         return "S-11", "controller_tag missing"
-    if tag != KIND_TAGS[kind]:
-        return "S-2", f"tag {tag!r} != {KIND_TAGS[kind]!r} of {kind}"
+    expected = mode_tag(KIND_TAGS[kind])
+    if tag != expected:
+        return "S-2", f"tag {tag!r} != {expected!r} of {kind}"
     return None
 
 
@@ -3590,8 +3715,9 @@ INPUT_FILES = (
       for name in U3_NAMES for setting in ("V0", "VB")),
     InputFile("H-4", "", f"{LK}/u6_b5_main_VB.json", field="controller", expected=48),
     InputFile("H-4", "", f"{LK}/u6_b5_wide_VB.json", field="controller", expected=678),
-    InputFile("H-4", "", f"{LK}/u6_b5_main_VB_IND_LAS.json", kind=KIND_IND_LAS, expected=16),
-    InputFile("H-4", "", f"{LK}/u6_b5_wide_VB_IND_LAS.json", kind=KIND_IND_LAS, expected=226),
+    # rev26 R26-3: every u6 stored line is read by its controller / v5.controller_tag pair
+    InputFile("H-4", "", f"{LK}/u6_b5_main_VB_IND_LAS.json", field="controller", expected=16),
+    InputFile("H-4", "", f"{LK}/u6_b5_wide_VB_IND_LAS.json", field="controller", expected=226),
     InputFile("H-5", "", f"{RK}/h5_u9_v0.jsonl", kind=KIND_NONE, expected=14),
     InputFile("H-6", "", f"{RK}/h6_dg3_v4on.json", kind=KIND_P3_VB, expected=135),
     InputFile("H-7", "", f"{RK}/h7_dg3_off.json", kind=KIND_NONE, expected=135),
@@ -3657,16 +3783,14 @@ def input_units(path: Path) -> tuple[list[tuple[str, dict, dict | None]], int | 
 
 
 def unit_kind_check(spec: InputFile, unit: dict, job: dict | None) -> tuple[str | None, list]:
-    """Supplement 4-3: the unit's kind and its stops ([(stop, reason)])."""
+    """Supplement 4-3: the unit's kind and its stops ([(stop, reason)]). A u6 line (the
+    ``controller`` field) is read by rev26 R26-3 only (:func:`u6_line_check`), which replaces
+    the 4-3 ABL one-side S-3 and the missing-input S-11 of those lines by S-2."""
+    if spec.field == "controller":
+        return u6_line_check(unit)
     tag = job.get("controller_tag") if job is not None else read_controller_tag(unit)
     if spec.kind is not None:
         kind = spec.kind
-    elif spec.field == "controller":
-        controller = unit.get("controller")
-        is_abl_name, is_abl_tag = controller == KIND_ABL, tag == TAG_ABL
-        if is_abl_name != is_abl_tag:  # rev16 R16-3: S-3, not counted again as S-2
-            return None, [("S-3", f"controller {controller!r} and tag {tag!r} disagree on ABL")]
-        kind = U6_CONTROLLER_KINDS.get(controller) if isinstance(controller, str) else None
     else:
         kind = kind_of_setting(get_path(unit, spec.field)[1])
     problem = kind_tag_problem(kind, tag)
@@ -5201,6 +5325,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--chrono", nargs="*", type=Path)
     p.add_argument("--out", type=Path, required=True)
     _add_r4_parsers(sub)
+    for subparser in sub.choices.values():
+        subparser.add_argument(
+            "--tag-mode", choices=TAG_MODES, default=TAG_MODE_4368,
+            help="rev26: rules 4.1 tags as they are (4368, default) or with _IMUA (imua, TA only)")
     return parser
 
 
@@ -5309,8 +5437,8 @@ def revision_seal_problems(folder: Path, name: str, sha256: str) -> tuple[dict, 
 
 
 def sealed_rules_check(rules_dir: Path | None = None) -> dict:
-    """The 26 seals of RD-2 (original, rev1 .. rev25, :data:`SEALED_REVISIONS`); any problem is
-    ``stop_S1``."""
+    """The 27 seals of RD-2 (original, rev1 .. rev25 and rev26, :data:`SEALED_REVISIONS`); any
+    problem is ``stop_S1``."""
     folder = RULES_DIR if rules_dir is None else Path(rules_dir)
     revisions, problems = {}, []
     for name, sha256 in SEALED_REVISIONS:
@@ -5321,9 +5449,10 @@ def sealed_rules_check(rules_dir: Path | None = None) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    set_tag_mode(args.tag_mode)  # every call sets it, so a former imua call never carries over
     seal = sealed_rules_check()
     if seal["stop_S1"]:  # no judgement under an unsealed or changed revision
-        report = {"rules": RULES_NAME, "section": "8.2 S-1 (RD-2: original .. rev25 seals)",
+        report = {"rules": RULES_NAME, "section": "8.2 S-1 (RD-2: original .. rev26 seals)",
                   "rules_seal": seal, "exit_code": 1}
     else:
         try:

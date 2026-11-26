@@ -33,6 +33,22 @@ J 항목(R3-C3~C8, R4-C5의 `values.case_floor_deg`로 정하는 J3 바닥 각)�
 
 - 이 폴더의 rev7 판(c6a1b47)은 고정값 `dc631509…`였고, 이 브랜치에 dynamics-expert rev7 판(`69b563f`, `e033ca4b…`)이 병합된 뒤로는 맞지 않았다(`--allow-import-sha` 없이 실행하면 `P2-SHA` 멈춤). rev8 판에서 `bebed9f1…`로 맞췄다. 그 사이에 436.8 본 결과를 낸 적은 없다(R8-0).
 
+## rev26 반영 (T26, `v5_resume_4368_rules_rev26.md` sha256 `f6591836…`, 2026-11-26)
+
+새 경로 2 작성자가 rev26 1~5절 정의 문장만으로 고쳤다(436.8 H-3·H-4 출력, 경로 1 코드·출력, 부록 B는 읽지 않음).
+
+- RD-2: `p2_4368.check_seals`가 rev26을 함께 본다. `rd2_union`의 기준은 `RD2_REV26_SEALS`(원판~rev25 26판 + rev26 = 27판). 성공 출력 `seals`에 칸 `v5_resume_4368_rules_rev26.md`(`{sha256, want, seal_file_sha, ok}`)를 더한다. `check_rev3`(rev3~rev25)는 그대로.
+- 모드: 공통 인자 `--tag-mode {4368,imua}`(기본 4368). `plate_check`의 태그 비교가 `tag_matches`(imua에서만 `<기대 태그>_IMUA`도 받음, `p2_4368.tag_matches`와 같은 규칙; `TestRev26.test_tag_matches_same_as_core`). ③ 판정(`is_extend_start_tag`)은 바꾸지 않았다.
+- B-5: 공통 인자 `--data-root`(기본 `--repo`). `grid`·`noise`·`stage1`의 결과 파일 열(`rel_file`)과 `noise`의 dg3 키 원본 기본값이 이것을 쓴다. 봉인·HEAD·03_src·r79 판정기 스크립트·git 기록은 `--repo`. `merge`는 D 자리가 없다. 인자가 없으면 932f1fb와 같다(`TestRev26.test_grid_data_root_file_column_and_932f1fb`가 `git show 932f1fb:`판 `grid`와 본문 비교).
+- `P2_CORE_SHA`를 T26의 `p2_4368.py` `4c89a375…`로 다시 고정했다(`P2_V5J_SHA`는 그대로).
+
+| 도구 | rev26 T26 판 sha256 (raw 바이트) |
+|---|---|
+| `p2v5c_common.py` | `f15e75a4433a572f3a9ac5b34df71460a19bac6cbad422522dd2ff1abb8cb232` |
+| `p2v5c_grid.py` | `0d9c6d0f661f9334c7b259eb83b661c45161b901c31cbea7699f09b6350abc44` |
+| `p2v5c_noise.py` | `48fe9cb1b43d9fea02043f58381697fe60009fb8cfd52490b7fb6cff4aecf687` |
+| `p2v5c_stage1.py` | `6b5a10841d6a61efd89173cfb7351616c31946490fe36c9a448d0e41c7fcad34` |
+
 ## 도구와 sha256 (R4 보충 6 판, 2026-11-16, 이 폴더 커밋 전 작업본 바이트 = blob, `-text`)
 
 | 도구 | 묶음 | R4 보충 6 판 sha256 | 앞 판: 보충 5 판(`f3bd686`) / 보충 4 판(`8130954`) / 보충 3 판(`e268b26`) |

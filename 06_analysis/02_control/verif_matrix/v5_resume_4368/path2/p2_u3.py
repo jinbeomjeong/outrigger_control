@@ -21,7 +21,7 @@ official verdicts, C2 safe stops, crawler_liftoff_fail; G-1 242 cases per contro
 command hash = IND hash count (rev2 3, record).
 
 Exit codes: 0 no stop / nothing undecidable, 1 undecidable grade or a G-5 VB-unique fail, 2 a gate stop
-(G-1 / G-2 / G-4 / G-6) or a rules sha mismatch, 3 tool error.
+(G-1 / G-2 / G-4 / G-6), a rev26 R26-3 tag-pair stop (S-2) or a rules sha mismatch, 3 tool error.
 
 R4 (436.8 R4 common block sha256 e451f067..., rules rev25 c0b778fd...; third path-2 author, new agent run):
 rev16 R16-10 2 (a) settle v2 per axis ([roll, pitch] ``residual_deg`` / ``attitude_error_deg``; ``attitude_tol_deg``
@@ -29,6 +29,16 @@ per axis, ``gap_ok`` / ``attitude_ok`` compared as the recorded bool of all pads
 (b) g6 and study C graded by ``grade_r72`` (gates + rev6 R6-C3 + 419.8 + U-S9-G6d / 423.3, not the recorded
 verdict / pass); RD-7 G-5 and G-6 lists (bundle, result file, position, key); ``--expect-head`` (RD-1 5, S-12).
 G-3 (H-11) is read by ``p2_x16.py g3``.
+
+rev26 (f6591836..., tool commit T26; a new path-2 author that has not read the 436.8 H-3 / H-4 outputs):
+R26-1 the U-3 key is the stored string as is (``u3_u6_rerun_rules.md``:19): screen ``results[].key`` (else its
+``id``, the study D form, as in 932f1fb), wrapper ``records[].id`` (paired as ``<suite>|<id>`` with the record's own
+``suite``, as before); the file name is never mixed into a key or a suite, so the V0 / VB pairs and the studies C / D
+G-5 rows follow the definition. Fix 1 (after the first rev26 step-5 run stopped with a sort TypeError, exit 3):
+the screen ``id`` fallback is back, and keys that may hold None are sorted with ``sort_key``.
+R26-3 every U-6 line is checked by its (``controller``, ``v5.controller_tag``) pair (``p2_4368.u6_pair_check``),
+else S-2. ``--tag-mode {4368,imua}`` (default 4368). B-5 ``--data-root``: study key files, settle tables and the RD-7
+result-file paths use it; seals, HEAD and 03_src use ``--repo``.
 """
 from __future__ import annotations
 
@@ -76,10 +86,10 @@ G6_FILE = "06_analysis/02_control/v5_rerun/las_k1/u3_g8_VB.json"   # RD-7 1 G-6 
 EV_LAS_START = "INFO_LIFTOFF_SLOW:"   # rev3 R3-B5 (the _END event does not count)
 
 
-def study_keys(repo, study):
-    """Pad-B key set of a study input file (rev3 R3-B2)."""
+def study_keys(data_root, study):
+    """Pad-B key set of a study input file (rev3 R3-B2) under the data root (rev26 B-5)."""
     rel, _n = STUDY_FILES[study]
-    data = json.loads((repo / rel).read_text("utf-8"))
+    data = json.loads((Path(data_root) / rel).read_text("utf-8"))
     if study == "B":
         return {r["id"] for r in data["records"] if r["id"].split("|")[2] == "B"}
     if study == "C":
@@ -103,9 +113,10 @@ def _axes(v):
     return None if x is None else [x]
 
 
-def settle_v2_recount(block, repo=None, table_target=False):
-    """rev3 R3-B6 / B7: recompute settle v2 (spec 398.3) from ``inputs`` and compare with ``result``.
-    Returns dict(status=checked|no_table_check|error|missing|undecidable, ok, issues, gate)."""
+def settle_v2_recount(block, data_root=None, table_target=False):
+    """rev3 R3-B6 / B7: recompute settle v2 (spec 398.3) from ``inputs`` and compare with ``result``; the settle table
+    is read under the data root (rev26 B-5). Returns dict(status=checked|no_table_check|error|missing|undecidable,
+    ok, issues, gate)."""
     if not isinstance(block, dict):
         return {"status": "missing"}
     st = block.get("status")
@@ -164,8 +175,8 @@ def settle_v2_recount(block, repo=None, table_target=False):
                 issues.append(f"{name} differs")
         # input provenance (table sha, table gap target)
         table, tsha = _get(block, "table"), _get(block, "table_sha256")
-        if isinstance(table, str) and repo is not None:
-            p = repo / table
+        if isinstance(table, str) and data_root is not None:
+            p = Path(data_root) / table
             if not p.is_file() or core.sha256_file(p) != tsha:
                 issues.append("table_sha256 does not match the settle table file")
         # rev4 R4-C2: pads whose gap_target_source is the table use table_gap_target_mm (F-5)
@@ -180,10 +191,10 @@ def settle_v2_recount(block, repo=None, table_target=False):
             "pen_plus_gap_mm": plus, "attitude_tol_deg": att_tol}
 
 
-def settle_grade(rec, block, repo):
+def settle_grade(rec, block, data_root):
     """(grade override or None, note). judged: ok false -> fail; settle_check_fail: recomputed ok must be false;
     record_only / no_table_check: not graded; checks failing -> undecidable."""
-    r = settle_v2_recount(block, repo)
+    r = settle_v2_recount(block, data_root)
     if r["status"] == "missing":
         return "undecidable", "settle_v2 block missing (R3-B6)", r
     if r["status"] == "no_table_check" or r.get("gate") == "record_only":
@@ -201,17 +212,41 @@ def settle_grade(rec, block, repo):
     return None, "settle v2 ok", r
 
 
+def _own_suite(rec):
+    """The record's own ``suite`` field; None when it has none (rev26 R26-1: never the file name)."""
+    suite = rec.get("suite")
+    return suite if isinstance(suite, str) and suite else None
+
+
 def records_loc(path):
     """(suite, key, rec, data, position) of a U-3 / U-6 output file: wrapper ``records[]`` (id) or screen
-    ``results[]`` (key); position = RD-7 3 list path (``records[i]`` / ``results[i]``)."""
+    ``results[]`` (``key``, else ``id``: the stored identifier string as is, as in 932f1fb; rev26 R26-1); position =
+    RD-7 3 list path (``records[i]`` / ``results[i]``). The suite is the record's own field or None; the key is None
+    only when the record has no identifier."""
     data = json.loads(Path(path).read_text("utf-8"))
-    stem_suite = Path(path).stem
     if isinstance(data.get("records"), list):
         for i, r in enumerate(data["records"]):
-            yield r.get("suite") or stem_suite, r.get("id") or r.get("case") or r.get("key"), r, data, f"records[{i}]"
+            yield _own_suite(r), r.get("id") or r.get("case") or r.get("key"), r, data, f"records[{i}]"
     elif isinstance(data.get("results"), list):
         for i, r in enumerate(data["results"]):
-            yield r.get("suite") or stem_suite, r.get("key") or r.get("id"), r, data, f"results[{i}]"
+            yield _own_suite(r), r.get("key") or r.get("id"), r, data, f"results[{i}]"
+
+
+def u3_pair_key(suite, key, position):
+    """rev26 R26-1: the V0 / VB pairing key of a U-3 record. Screen form (``results[i]``): the stored identifier as
+    is. Wrapper form (``records[i]``): ``<suite>|<records[].id>`` with the record's own suite (the 932f1fb form), or
+    the id alone when the record has no suite."""
+    if position.startswith("results[") or suite is None:
+        return key
+    return f"{suite}|{key}"
+
+
+def sort_key(value):
+    """Deterministic sort key for keys that may hold None (a record without identifier or suite): None sorts before
+    every string, tuples element by element; for values without None the order is that of plain ``sorted``."""
+    if isinstance(value, tuple):
+        return tuple(sort_key(v) for v in value)
+    return (value is not None, "" if value is None else value)
 
 
 def records_of(path):
@@ -410,7 +445,9 @@ def att_max(x):
     return core.num(x)
 
 
-def recount_u3(files, h1_path, is_p3, repo=None):
+def recount_u3(files, h1_path, is_p3, data_root=None, tag_mode=core.TAG_MODE_4368):
+    """U-3 recount. ``data_root`` (rev26 B-5): study key files, settle tables and RD-7 result-file paths; None = the
+    study files and settle tables are not read and the result-file paths stay as given."""
     fnd = core.Findings()
     sets = {"V0": {}, "VB": {}}
     locs = {"V0": {}, "VB": {}}          # R4 RD-7: (result file, position) of each record
@@ -424,12 +461,12 @@ def recount_u3(files, h1_path, is_p3, repo=None):
         tags = set()
         for suite, key, rec, data, pos in records_loc(f["path"]):
             n += 1
-            locs[setting][f"{suite}|{key}"] = (f["path"], pos)
-            where = f"U-3:{Path(f['path']).name}:{suite}|{key}"
+            k = u3_pair_key(suite, key, pos)
+            locs[setting][k] = (f["path"], pos)
+            where = f"U-3:{Path(f['path']).name}:{k}"
             if "error" in rec:
                 fnd.stop("G-1", where, "run error")
                 continue
-            k = f"{suite}|{key}"
             if k in sets[setting]:
                 fnd.stop("G-1", where, "duplicate key")
             sets[setting][k] = (suite, rec)
@@ -439,7 +476,7 @@ def recount_u3(files, h1_path, is_p3, repo=None):
                 fnd.stop("G-2", where, f"v5 meta missing {miss}")
             tag = v5.get("controller_tag")
             tags.add(tag)
-            if tag != TAG[setting]:
+            if not core.tag_matches(tag, TAG[setting], tag_mode):
                 fnd.stop("G-2", where, f"tag {tag!r} != {TAG[setting]!r}")
             elif is_p3 is not None and is_p3(tag) != (setting == "VB"):
                 fnd.stop("G-2", where, f"is_extend_start_tag({tag}) wrong for {setting}")
@@ -461,11 +498,11 @@ def recount_u3(files, h1_path, is_p3, repo=None):
         for suite, want in U3_SUITES.items():
             if by.get(suite, 0) != want:
                 fnd.stop("G-1", f"{s}:{suite}", f"{by.get(suite, 0)} keys, rules say {want}")
-        if repo is None:
+        if data_root is None:
             fnd.note(f"{s}:B+C+D", "repo not given: study key files not read (R3-B2)")
         else:
             for study, (rel, want) in STUDY_FILES.items():
-                ks = study_keys(repo, study)
+                ks = study_keys(data_root, study)
                 hit = [pf for pf in file_ids if pf[0] == s and pf[2] == ks]
                 study_of.update({pf[1]: study for pf in hit})
                 if len(ks) != want or len(hit) != 1:
@@ -477,7 +514,7 @@ def recount_u3(files, h1_path, is_p3, repo=None):
         path, pos = locs[setting][k]
         rec = sets[setting][k][1]
         key, _st = core.rd7_key_setting(rec, None, "u3_json", Path(path).name)
-        rel = core.rel_posix(path, repo) if repo is not None else Path(path).as_posix()
+        rel = core.rel_posix(path, data_root) if data_root is not None else Path(path).as_posix()
         return {"bundle": "H-3", "result_file": rel, "position": pos, "key": key}
 
     g6_rows = []
@@ -509,9 +546,7 @@ def recount_u3(files, h1_path, is_p3, repo=None):
     # rev3 R3-B6 / B7: settle v2 on the v2 suites and studies B / D, and on the D-1 reuse lines (u3.settle_v2)
     def graded(key, rec, setting):
         suite = sets[setting][key][0]
-        path = next((pf[1] for pf in file_ids if pf[0] == setting and key.split("|", 1)[1] in pf[2]
-                     and study_of.get(pf[1])), None)
-        study = study_of.get(path)
+        study = study_of.get(locs[setting][key][0])     # rev26 R26-1: the record's own file (no key split)
         reuse = rec.get("reuse") == "d1"
         if suite in R72_SUITES or study in R72_STUDIES:
             # rev16 R16-10 2 (b): r72 family graded from gates / preloc / G6-3 / FAULT, not from verdict / pass
@@ -525,7 +560,7 @@ def recount_u3(files, h1_path, is_p3, repo=None):
         if not (suite in SETTLE_V2_SUITES or study in SETTLE_V2_STUDIES or reuse):
             return grade_u3(rec)
         block = core.dig(rec, "u3.settle_v2", None) if reuse and not isinstance(rec.get("settle_v2"), dict) else rec.get("settle_v2")
-        ov, why, r = settle_grade(rec, block, repo)
+        ov, why, r = settle_grade(rec, block, data_root)
         if r.get("status") == "checked":
             settle["checked"] += 1
         elif r.get("status") == "no_table_check":
@@ -534,7 +569,7 @@ def recount_u3(files, h1_path, is_p3, repo=None):
             src = _get(block, "gap_target_source")
             if src == "start_gap" or (isinstance(src, list) and "start_gap" in src):
                 settle["D_start_gap_lines"] += 1
-                rt = settle_v2_recount(block, repo, table_target=True)
+                rt = settle_v2_recount(block, data_root, table_target=True)
                 if rt.get("status") == "checked" and r.get("ok") is not None and rt["ok"] != r["ok"]:
                     settle["D_table_target_ok_differs"] += 1
         if ov == "stop":
@@ -556,7 +591,7 @@ def recount_u3(files, h1_path, is_p3, repo=None):
     vb_unique, base_fail, improve, safe_moves, undec, diffs = [], [], [], [], [], {}
     g5_rows = []
     sentence = {g: 0 for g in GRADES}
-    for k in sorted(set(sets["V0"]) & set(sets["VB"])):
+    for k in sorted(set(sets["V0"]) & set(sets["VB"]), key=sort_key):
         r0, r1 = sets["V0"][k][1], sets["VB"][k][1]
         g0, w0 = graded(k, r0, "V0")
         g1, w1 = graded(k, r1, "VB")
@@ -613,7 +648,7 @@ def recount_u3(files, h1_path, is_p3, repo=None):
                 reuse["problems"].append({"key": k, "setting": s, "why": "tag not carried from the D-1 line"})
             if cands[0].get("commands_sha256") != v5_of(rec).get("commands_sha256"):
                 reuse["problems"].append({"key": k, "setting": s, "why": "commands_sha256 differs from the D-1 line"})
-    for sk in sorted(set(meta_reused) | set(rec_reused)):
+    for sk in sorted(set(meta_reused) | set(rec_reused), key=sort_key):     # (setting, suite); suite may be None
         if meta_reused.get(sk, 0) != rec_reused.get(sk, 0):
             reuse["problems"].append({"key": list(sk), "why": f"meta.v5.reuse_d1.reused {meta_reused.get(sk, 0)} != "
                                                                f"records with reuse=d1 {rec_reused.get(sk, 0)}"})
@@ -660,7 +695,7 @@ def event_names_of(rec):
     return list(en) if isinstance(en, dict) else None
 
 
-def recount_u6(files, is_p3):
+def recount_u6(files, is_p3, tag_mode=core.TAG_MODE_4368):
     fnd = core.Findings()
     cols = {}
     hashes = {}
@@ -684,11 +719,13 @@ def recount_u6(files, is_p3):
             c["official"][str(ov)] = c["official"].get(str(ov), 0) + 1
             c["crawler_liftoff_fail"] += rec.get("crawler_liftoff_fail") is True
             c["safe_stop"] += ov == "stroke_limited_stop"
-            tag, _ = core.first_path(rec, ("v5.controller_tag", "controller_tag"))
-            tag = None if tag is core.MISSING else tag
+            tag = core.dig(rec, "v5.controller_tag", None)      # rev26 R26-3: the line's v5.controller_tag only
             c["tags"].add(tag)
+            pair_ok, pair_why = core.u6_pair_check(rec, tag_mode)
             want = TAG.get(ctrl)
-            if want is None or tag != want:
+            if not pair_ok:
+                fnd.stop("S-2", where, pair_why)
+            elif want is None or not core.tag_matches(tag, want, tag_mode):
                 fnd.stop("G-2", where, f"tag {tag!r} != {want!r}")
             elif is_p3 is not None and is_p3(tag) != (ctrl == "C2"):
                 fnd.stop("G-2", where, "③ only on C2")
@@ -735,8 +772,14 @@ def main(argv=None):
     ap.add_argument("--h1", default=None, help="resume_k1/h1_d1.jsonl for the D-1 reuse check")
     ap.add_argument("--expect-head", required=True,
                     help="full 40-hex M4 commit; the judging checkout HEAD must equal it, else S-12 (R4 RD-1 5)")
+    ap.add_argument("--data-root", default=None,
+                    help="rev26 B-5: root of the study key files, settle tables and RD-7 result-file paths "
+                         "(default: --repo); seals, HEAD and 03_src stay on --repo")
+    ap.add_argument("--tag-mode", choices=core.TAG_MODES, default=core.TAG_MODE_4368,
+                    help="rev26 1.1: 'imua' (TA only) also accepts the expected tag followed by exactly '_IMUA'")
     args = ap.parse_args(argv)
     repo = Path(args.repo) if args.repo else _HERE.parents[4]
+    data_root = core.data_root_of(args, repo)
     tool_sha = core.sha256_file(Path(__file__))
     summary = {"tool": TOOL_NAME, "version": TOOL_VERSION, "tool_sha256": tool_sha,
                "core_sha256": core.sha256_file(_HERE / "p2_4368.py")}
@@ -755,7 +798,7 @@ def main(argv=None):
             fnds = []
             if args.u3:
                 files = [{"setting": a.split("=", 1)[0], "path": a.split("=", 1)[1]} for a in args.u3]
-                body, f3 = recount_u3(files, args.h1, is_p3, repo)
+                body, f3 = recount_u3(files, args.h1, is_p3, data_root, args.tag_mode)
                 report["U-3"] = {**body, **f3.as_dict()}
                 fnds.append(f3)
             if args.u6:
@@ -763,12 +806,12 @@ def main(argv=None):
                 for a in args.u6:
                     c, p = a.split("=", 1)
                     files.append({"controller": None if c == "ALL" else c, "path": p})
-                body, f6 = recount_u6(files, is_p3)
+                body, f6 = recount_u6(files, is_p3, args.tag_mode)
                 report["U-6"] = {**body, **f6.as_dict()}
                 fnds.append(f6)
             codes = sorted({s["code"] for f in fnds for s in f.stops})
             report["stop_codes"] = codes
-            gate = [c for c in codes if c in ("G-1", "G-2", "G-4", "G-6")]
+            gate = [c for c in codes if c in ("G-1", "G-2", "G-4", "G-6", "S-2")]   # S-2: rev26 R26-3
             code = 2 if gate else (1 if (codes or any(f.undecidable or f.fails for f in fnds)) else 0)
         report.update(tool=TOOL_NAME, version=TOOL_VERSION, tool_sha256=tool_sha,
                       created=_dt.datetime.now().astimezone().isoformat(timespec="seconds"))

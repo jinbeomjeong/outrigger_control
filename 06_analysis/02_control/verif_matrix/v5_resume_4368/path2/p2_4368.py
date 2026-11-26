@@ -73,6 +73,14 @@ match (S-15), with no other file in a rules bundle.
 R4 supplement 5-1 / 4-3 (user decision 129): ``harness`` reads the tag of a grid run (``grid_json``: H-9 grid,
 V0 sample, family-F raw runs) only from ``results[i].controller_tag``; the run's own fields and its ``resume_k1`` block
 are not read for the tag (the other ``resume_k1`` checks, 4.2 and the K1 classification, stay on the run).
+rev26 (f6591836..., tool commit T26; a new path-2 author that has not read the 436.8 H-3 / H-4 outputs): R26-3
+``harness`` reads a u6 stored line by its (``controller``, ``v5.controller_tag``) pair (``U6_PAIR_TAGS``, exact
+strings): another pair, a missing field or another controller is S-2 (on those lines it replaces the earlier S-11 and
+the R16-3 ABL S-3). ``--tag-mode {4368,imua}`` (default 4368; imua also accepts ``<expected tag>_IMUA``,
+``tag_matches``). RD-2: every sub-command checks rev26 (``seals`` cell ``v5_resume_4368_rules_rev26.md``). B-5
+``--data-root``: the D sites (manifest paths, stored / key sources, output relative paths, ``anchors`` v5 root, ``jp``
+and Chrono result look-ups) use it; the W sites (seals, HEAD, 03_src, 02_params, tool scripts, Chrono rows manifest)
+use ``--repo``. Without ``--data-root`` the behaviour is that of 932f1fb.
 Author: dynamics-expert (path 2, user decision 2026-11-13). Written from the rule sentences, the appendix-A original rules they cite and the input key
 facts handed over with the task. The path-1 tools (``resume4368_judge.py``, ``u3_judge_k1.py``,
 ``resume_k1_record.py``, the judging part of ``resume_k1_steps.py``) and every path-1 output were not
@@ -153,6 +161,13 @@ REV11_SEAL_REL = "06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev11
 REV12_REL = "06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev12.md"
 REV12_SHA = "78f1f99b1bb27473d6e3317c58af195cc3b477829ca1439f390aeeaf32565140"
 REV12_SEAL_REL = "06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev12.sha256"
+# rev26 RD-2 (rev26 2절): every sub-command also checks rev26 (raw sha, LF, no BOM, first token of the .sha256). It is
+# not added to R4_SEALS_EXTRA, so the sheet -> sha maps (``r4_rev13_25_sha256``) stay as they were; a successful
+# output shows it as the ``seals`` cell named ``REV26_SEAL_CELL``.
+REV26_REL = "06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev26.md"
+REV26_SHA = "f6591836a205dd52c698bbb613dbe4d74bfdc4b5a318dcb0d7873e9bb02c3b73"
+REV26_SEAL_REL = "06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev26.sha256"
+REV26_SEAL_CELL = "v5_resume_4368_rules_rev26.md"
 # R4 RD-2 (R4 common block sha256 e451f067...): the R4 harness tools check the original + rev1~rev25 (26 sheets);
 # rev13~rev25 are added here (raw sha = constant = first token of the same-folder .sha256, LF, no BOM). The
 # ``chrono`` sub-command keeps its own list (original~rev12 + CHRONO_SEALS): it is not an R4 sub-command (RD-3 2).
@@ -274,6 +289,14 @@ KIND_P3 = {"VB": True, "LS": True, "H6": True, "C4OFF_VB": True, "V0": False, "V
            "S6SEED": False, "V3": False, "H7": False, "NOP3": False, "C4OFF_V0": False,
            "ABL": None, "IND": None, "IND_LAS": None}
 NO_K1_KINDS = {"IND", "IND_LAS"}   # RV1-6 addendum: applicable false is expected only here
+# rev26 R26-3: a u6 stored line passes only when records[].controller is one of these four names and
+# records[].v5.controller_tag is exactly the paired string; anything else is S-2 (no suffix stripping)
+U6_PAIR_TAGS = {"C2": TAG_VB, "ABL": TAG_ABL, "IND": TAG_IND, "IND_LAS": TAG_IND_LAS}
+# rev26 1.1 "모드": --tag-mode 4368 (default, the 436.8 re-judgement) or imua (TA only: an expected tag followed by
+# exactly "_IMUA" is also accepted). The mode is never written to the output as a key.
+TAG_MODE_4368, TAG_MODE_IMUA = "4368", "imua"
+TAG_MODES = (TAG_MODE_4368, TAG_MODE_IMUA)
+IMUA_TAG_SUFFIX = "_IMUA"
 
 # --- LAS-b preset (spec 436 settings table; 9 values; ABL: require_soil_response False) ---
 LAS_PRESET = {"enable": True, "sum_on_fraction_W": 0.6, "light_leg_fraction_of_F_min": 3.5,
@@ -512,11 +535,12 @@ class Findings:
 # ----------------------------------------------------------------- seal (S-1, A-2)
 def check_seals(repo, appendix=True, r4=True):
     """Rules + rev1 sha against the constants and the .sha256 files; appendix A sha.
-    ``r4`` (default): also rev13~rev25 (R4 RD-2, 26 sheets). The ``chrono`` sub-command passes ``r4=False``."""
+    ``r4`` (default): also rev13~rev25 (R4 RD-2, 26 sheets). The ``chrono`` sub-command passes ``r4=False``.
+    rev26 RD-2: rev26 is checked in both cases (item ``rules[REV26_REL]``)."""
     out = {"rules": {}, "appendix_a": {}, "ok": True}
-    extra = R4_SEALS_EXTRA if r4 else ()
+    extra = (R4_SEALS_EXTRA if r4 else ()) + ((REV26_REL, REV26_SHA, REV26_SEAL_REL),)
     if r4:
-        out["r4_seal_list"] = "original + rev1~rev25 (RD-2)"
+        out["r4_seal_list"] = "original + rev1~rev25 (RD-2) + rev26 (rev26 RD-2)"
     for rel, want, seal in ((RULES_REL, RULES_SHA, RULES_SEAL_REL), (REV1_REL, REV1_SHA, REV1_SEAL_REL),
                             (REV2_REL, REV2_SHA, REV2_SEAL_REL), (REV3_REL, REV3_SHA, REV3_SEAL_REL),
                             (REV4_REL, REV4_SHA, REV4_SEAL_REL),
@@ -589,6 +613,52 @@ def head_check(repo, expect):
     else:
         out["ok"] = True
     return out
+
+
+# ----------------------------------------------------------------- rev26: input root, tag mode, R26-3, seal cell
+def data_root_of(args, repo):
+    """rev26 2절 '입력 기준' (B-5): the root that relative result inputs are resolved against and that output
+    relative paths are made from (D sites). ``--data-root`` when given, else ``repo`` (the 932f1fb behaviour).
+    Seals, HEAD, 03_src, tool scripts and 02_params (W sites) always use ``repo``."""
+    given = getattr(args, "data_root", None)
+    return Path(given) if given else Path(repo)
+
+
+def tag_mode_of(args):
+    """rev26 1.1 "모드": ``--tag-mode`` value, ``4368`` when absent."""
+    return getattr(args, "tag_mode", None) or TAG_MODE_4368
+
+
+def tag_matches(tag, want, tag_mode=TAG_MODE_4368):
+    """Expected-tag comparison of the harness bundles: ``tag`` equals ``want`` exactly; under ``--tag-mode imua``
+    also ``want + "_IMUA"`` exactly (rev26 1.1, (f)). No suffix is stripped from ``tag``."""
+    if not isinstance(tag, str) or not isinstance(want, str):
+        return False
+    if tag == want:
+        return True
+    return tag_mode == TAG_MODE_IMUA and tag == want + IMUA_TAG_SUFFIX
+
+
+def u6_pair_check(rec, tag_mode=TAG_MODE_4368):
+    """rev26 R26-3 on one u6 stored line: (ok, why). Reads only ``controller`` and ``v5.controller_tag`` of the line
+    (never the file-head ``<controller>.controller_tag`` block). ok only when both are present, the controller is
+    C2 / ABL / IND / IND_LAS and the tag is exactly its pair (``tag_matches``); everything else is S-2."""
+    controller = rec.get("controller", MISSING) if isinstance(rec, dict) else MISSING
+    tag = dig(rec, "v5.controller_tag") if isinstance(rec, dict) else MISSING
+    if controller is MISSING or tag is MISSING:
+        missing = [n for n, v in (("controller", controller), ("v5.controller_tag", tag)) if v is MISSING]
+        return False, f"R26-3: {' and '.join(missing)} missing"
+    want = U6_PAIR_TAGS.get(controller) if isinstance(controller, str) else None
+    if want is None:
+        return False, f"R26-3: controller {controller!r} is not C2 / ABL / IND / IND_LAS"
+    if not tag_matches(tag, want, tag_mode):
+        return False, f"R26-3: controller {controller!r} with tag {tag!r} (pair tag {want!r})"
+    return True, None
+
+
+def rev26_seal_cell(seals):
+    """rev26 RD-2: the ``seals`` cell of a successful output (the rev26 item of ``check_seals``)."""
+    return dict(seals["rules"][REV26_REL])
 
 
 # ----------------------------------------------------------------- tag ③ judgement (4.1)
@@ -909,10 +979,11 @@ def breach_reads_input(rec):
     return out
 
 
-def rel_posix(path, repo):
-    """RD-7 3: result file relative to the repository root with '/' separators."""
+def rel_posix(path, root):
+    """RD-7 3: result file relative to ``root`` (the data root, rev26 B-5; the repository root by default) with '/'
+    separators; a path outside it stays absolute."""
     try:
-        return Path(path).resolve().relative_to(Path(repo).resolve()).as_posix()
+        return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
         return Path(path).as_posix()
 
@@ -968,11 +1039,12 @@ def norm_key(k):
     return k
 
 
-def key_source_index(path, fmt, repo):
-    """rev16 R16-5 2 (P2-12): key -> list of ``base.commands_sha256`` (None = no stored hash) of a key source."""
+def key_source_index(path, fmt, data_root):
+    """rev16 R16-5 2 (P2-12): key -> list of ``base.commands_sha256`` (None = no stored hash) of a key source;
+    a relative path is under the data root (rev26 B-5)."""
     p = Path(path)
     if not p.is_absolute():
-        p = repo / p
+        p = Path(data_root) / p
     idx = {}
     for rec, par, lab in harness_records(p, fmt):
         if "error" in rec:
@@ -1053,19 +1125,20 @@ def _r4_inputs():
 R4_INPUTS = _r4_inputs()       # resume_k1 20 files + las_k1 22 files; key sources 5 distinct (4-4)
 
 
-def _rel_entry_path(p, repo):
+def _rel_entry_path(p, data_root):
     if not p:
         return None
     q = Path(p)
-    return rel_posix(q if q.is_absolute() else Path(repo) / q, repo)
+    return rel_posix(q if q.is_absolute() else Path(data_root) / q, data_root)
 
 
-def r4_input_check(manifest_files, repo):
+def r4_input_check(manifest_files, data_root):
     """Supplement 4-4 on the manifest: (stops [(bundle, why)], record). Every R4_INPUTS file listed once with its
-    bundle / part / kind / format / key sources, existing on disk; no other file in a rules-5.1 bundle."""
+    bundle / part / kind / format / key sources, existing on disk under the data root (rev26 B-5); no other file in
+    a rules-5.1 bundle."""
     stops, seen = [], {}
     for e in manifest_files:
-        rel = _rel_entry_path(e.get("path"), repo)
+        rel = _rel_entry_path(e.get("path"), data_root)
         seen.setdefault(rel, []).append(e)
         if e.get("bundle") in HARNESS_COUNTS and rel not in R4_INPUTS:
             stops.append((e.get("bundle"), f"file not in the supplement-4 input table: {rel}"))
@@ -1076,13 +1149,13 @@ def r4_input_check(manifest_files, repo):
             continue
         e = es[0]
         got = {"bundle": e.get("bundle"), "part": e.get("part", "main"), "kind": e.get("kind"),
-               "format": e.get("format"), "key_source": _rel_entry_path(e.get("key_source"), repo),
-               "key_source_override": _rel_entry_path(e.get("key_source_override"), repo)}
+               "format": e.get("format"), "key_source": _rel_entry_path(e.get("key_source"), data_root),
+               "key_source_override": _rel_entry_path(e.get("key_source_override"), data_root)}
         diff = [k for k, v in got.items() if v != want[k]]
         if diff:
             stops.append((want["bundle"], f"{rel}: manifest {diff} differ from supplement 4-2"))
         for p in (rel, want["key_source"], want["key_source_override"]):
-            if p and not (Path(repo) / p).is_file():
+            if p and not (Path(data_root) / p).is_file():
                 stops.append((want["bundle"], f"input file missing: {p}"))
     return stops, {"expected_files": len(R4_INPUTS),
                    "expected_key_sources": len({v[k] for v in R4_INPUTS.values()
@@ -1101,6 +1174,8 @@ def line_kind(rec, fmt):
 def cmd_harness(args, repo):
     manifest = json.loads(Path(args.manifest).read_text("utf-8"))
     is_p3, mod_info = load_is_extend_start(repo)
+    data_root = data_root_of(args, repo)      # rev26 B-5: manifest paths, stored / key sources, output paths
+    tag_mode = tag_mode_of(args)
     fnd_all = {}
     files_out = []
     bundles = {}
@@ -1113,7 +1188,7 @@ def cmd_harness(args, repo):
             bundle = GS_BUNDLE_PREFIX + bundle          # G-S: one-key subset, no rules-5.1 line counts
         path = Path(entry["path"])
         if not path.is_absolute():
-            path = repo / path
+            path = data_root / path
         fnd = fnd_all.setdefault(bundle, Findings())
         b = bundles.setdefault(bundle, {"lines": 0, "classes": {}, "families": {}, "tags": {},
                                          "errors": 0, "missing": 0, "files": []})
@@ -1134,7 +1209,7 @@ def cmd_harness(args, repo):
         if entry.get("stored"):
             sp = Path(entry["stored"])
             if not sp.is_absolute():
-                sp = repo / sp
+                sp = data_root / sp
             for rec, par, lab in harness_records(sp, entry.get("stored_format", fmt)):
                 if "error" in rec:
                     continue
@@ -1148,7 +1223,7 @@ def cmd_harness(args, repo):
         keys_seen = set()
         # --- R4 per-file set-up
         base_bundle = bundle[len(GS_BUNDLE_PREFIX):] if bundle.startswith(GS_BUNDLE_PREFIX) else bundle
-        rel = rel_posix(path, repo)
+        rel = rel_posix(path, data_root)
         family_run = entry.get("family_run") is True or path.name.startswith(FAMILY_RUN_PREFIX)
         r4b = b.setdefault("r4", {"rd9_p3_on": 0, "family_run_lines": 0,
                                   "rd8": {"breach_reads_bad_format": 0, "jp3_pass_without_breach_reads": 0,
@@ -1159,7 +1234,8 @@ def cmd_harness(args, repo):
         ks_idx, ks_files = {}, []
         for ks_name in ("key_source", "key_source_override"):
             if entry.get(ks_name):
-                idx, ks_path, ks_sha = key_source_index(entry[ks_name], entry.get(ks_name + "_format", fmt), repo)
+                idx, ks_path, ks_sha = key_source_index(entry[ks_name], entry.get(ks_name + "_format", fmt),
+                                                        data_root)
                 ks_idx[ks_name] = idx
                 ks_files.append({"role": ks_name, "path": ks_path, "sha256": ks_sha})
         file_kinds = {}
@@ -1188,6 +1264,10 @@ def cmd_harness(args, repo):
             k0 = rec.get("key")
             if isinstance(k0, str) and k0.startswith("cand=") and not k0.startswith("cand=current#"):
                 fnd.stop("S-3", where, f"candidate token other than 'current' in key {k0.split('|')[0]}")
+            # rev26 R26-3: a u6 stored line is checked by its (controller, v5.controller_tag) pair; a failed pair is
+            # S-2 (it replaces the earlier S-11 for a missing / unknown controller and the R16-3 ABL S-3)
+            is_u6 = fmt == "u3_json" and path.name.startswith("u6_")
+            pair_ok, pair_why = u6_pair_check(rec, tag_mode) if is_u6 else (True, None)
             if file_kind == KIND_AUTO:
                 # --gs: a file mixing settings is read per line by job.setting (no split input files)
                 kind = auto_kind(rec)
@@ -1199,7 +1279,10 @@ def cmd_harness(args, repo):
             elif file_kind == KIND_BY_SETTING:
                 kind = lk
                 if kind is None:
-                    fnd.stop("S-11", where, "by_setting kind: job.setting / controller missing or unknown")
+                    if pair_ok:
+                        fnd.stop("S-11", where, "by_setting kind: job.setting / controller missing or unknown")
+                    else:
+                        fnd.stop("S-2", where, pair_why)
                     continue
                 want_tag = KIND_TAG[kind]
             # tag (4.1)
@@ -1209,19 +1292,17 @@ def cmd_harness(args, repo):
                 # own fields, its resume_k1 block and results[i].v5.* are not read; absent / null = S-11 below
                 tag = parent.get("controller_tag", MISSING) if isinstance(parent, dict) else MISSING
                 tag_path = "results[i].controller_tag"
+            elif is_u6:
+                tag, tag_path = dig(rec, "v5.controller_tag"), "v5.controller_tag"     # rev26 R26-3
             else:
                 tag, tag_path = first_path(rec, TAG_PATHS)
             b["tags"][str(tag if tag is not MISSING else None)] = b["tags"].get(
                 str(tag if tag is not MISSING else None), 0) + 1
-            # R16-3 / supplement 4-3 (user decision 128 (a)): on u6 records the controller ABL and the tag ABL_LAS_K1
-            # must match together; one alone is a line-kind input defect, S-3 (not counted again as S-2)
-            abl_conflict = (file_kind == KIND_BY_SETTING and fmt == "u3_json" and isinstance(tag, str)
-                            and (rec.get("controller") == "ABL") != (tag == TAG_ABL))
-            if tag is MISSING or tag is None:
+            if not pair_ok:
+                fnd.stop("S-2", where, pair_why)
+            elif tag is MISSING or tag is None:
                 fnd.stop("S-11", where, "controller_tag missing (RV1-3.2: stop and ask)")
-            elif abl_conflict:
-                fnd.stop("S-3", where, f"controller {rec.get('controller')!r} and tag {tag!r}: only one is ABL (R16-3)")
-            elif tag != want_tag:
+            elif not tag_matches(tag, want_tag, tag_mode):
                 fnd.stop("S-2", where, f"tag {tag!r} != expected {want_tag!r} ({kind})")
             elif is_p3 is not None and KIND_P3.get(kind) is not None and is_p3(tag) != KIND_P3[kind]:
                 fnd.stop("S-2", where, f"is_extend_start_tag({tag}) = {is_p3(tag)} for kind {kind}")
@@ -1374,7 +1455,7 @@ def cmd_harness(args, repo):
     input_check = None
     if not gs_run and present & set(HARNESS_COUNTS):
         # supplement 4-4 (user decision 128 (c) (d)): the input files of table 4-2 and the H-9 parts
-        stops, input_check = r4_input_check(manifest["files"], repo)
+        stops, input_check = r4_input_check(manifest["files"], data_root)
         for bb, why in stops:
             fnd_all.setdefault(bb, Findings()).stop("S-15", bb, why)
             input_check.setdefault("stops", []).append({"bundle": bb, "why": why})
@@ -1455,7 +1536,7 @@ def read_jsonl(path):
 
 def cmd_anchors(args, repo):
     fnd = Findings()
-    v5 = Path(args.v5_root) if args.v5_root else repo / _V5
+    v5 = Path(args.v5_root) if args.v5_root else data_root_of(args, repo) / _V5
     shas = {}
     for rel in ("d1.jsonl", "las/las_T1.jsonl", "las/las_T2.jsonl", "las/k1/k1_YP.jsonl", "soil_defer/s2d_SC.jsonl"):
         p = v5 / rel
@@ -1619,7 +1700,8 @@ def argv_has(argv, opt):
     return any(a == opt or a.startswith(opt + "=") for a in argv)
 
 
-def resolve_result(batch_dir, row, repo):
+def resolve_result(batch_dir, row, data_root):
+    """result.json of a Chrono row; relocated look-ups are under the data root (rev26 B-5)."""
     for p in (dig(row, "s8c_check.result_json", None), dig(row, "s6c_check.result_json", None),
               row.get("result_json")):
         if isinstance(p, str) and p:
@@ -1628,7 +1710,7 @@ def resolve_result(batch_dir, row, repo):
                 return q
             s = p.replace("\\", "/")
             if "07_results/" in s:
-                q = repo / ("07_results/" + s.split("07_results/", 1)[1])
+                q = data_root / ("07_results/" + s.split("07_results/", 1)[1])
                 if q.is_file():
                     return q
     q = Path(batch_dir) / row["case"] / "result.json"
@@ -1641,7 +1723,7 @@ def resolve_result(batch_dir, row, repo):
     stamp = "_".join(parts[-2:]) if len(parts) >= 2 else ""
     if tag and only:
         for sub in ("S6", "S8"):
-            base = repo / "07_results" / sub
+            base = data_root / "07_results" / sub
             if base.is_dir():
                 for d in sorted(base.glob(f"*{tag}*{stamp}")):
                     q = d / only / "result.json"
@@ -1697,9 +1779,10 @@ def _row_window(batch_dir, row):
     return None
 
 
-def resolve_runner_row(batch_dir, row, repo, argv):
+def resolve_runner_row(batch_dir, row, data_root, argv):
     """rev7 R7-5 for an L2b / L1-R row. Returns (result.json or None, record). Methods: ``case_log``,
-    ``case_log_relocated``, ``time_window``; failure reasons are stops (the row is not judged)."""
+    ``case_log_relocated``, ``time_window``; failure reasons are stops (the row is not judged). Relocation and the
+    runner folders are under the data root (rev26 B-5)."""
     case = row.get("case")
     rec = {"method": None, "folder": None}
     log = Path(batch_dir) / f"{case}.log"
@@ -1718,7 +1801,7 @@ def resolve_runner_row(batch_dir, row, repo, argv):
             return q, rec
         s = target.replace("\\", "/")
         if "07_results/" in s:
-            folder = repo / "07_results" / s.split("07_results/", 1)[1]
+            folder = data_root / "07_results" / s.split("07_results/", 1)[1]
             q = _row_result(folder, argv) if folder.is_dir() else None
             if q is not None:
                 rec.update(method="case_log_relocated", folder=str(folder))
@@ -1739,7 +1822,7 @@ def resolve_runner_row(batch_dir, row, repo, argv):
     name_re = folder_name_re(engine, tag)
     lo, hi = t0 - _dt.timedelta(seconds=R75_WINDOW_S), t1 + _dt.timedelta(seconds=R75_WINDOW_S)
     cands = []
-    root = runner_root(repo, engine)
+    root = runner_root(data_root, engine)
     for d in (sorted(root.iterdir()) if root.is_dir() else []):
         m = name_re.match(d.name)
         ts = _stamp_time(m.group(1)) if m else None
@@ -1755,9 +1838,10 @@ def resolve_runner_row(batch_dir, row, repo, argv):
     return cands[0] / only / "result.json", rec
 
 
-def runner_root(repo, engine):
-    """rev12 R12-5 2: ``07_results/S8`` for run_S8C.py (L2b), ``07_results/S6`` for run_S6C.py (L1-R)."""
-    return repo / "07_results" / ("S8" if engine == "L2b" else "S6")
+def runner_root(data_root, engine):
+    """rev12 R12-5 2: ``07_results/S8`` for run_S8C.py (L2b), ``07_results/S6`` for run_S6C.py (L1-R), under the
+    data root (rev26 B-5)."""
+    return data_root / "07_results" / ("S8" if engine == "L2b" else "S6")
 
 
 def folder_name_re(engine, tag):
@@ -2218,7 +2302,7 @@ def r114_summary(rows, git_at_start):
     return s
 
 
-def chrono_row(batch_dir, batch, row, repo, is_p3, gs_mode, fnd, commits, manifest=None, git_at_start=None):
+def chrono_row(batch_dir, batch, row, data_root, is_p3, gs_mode, fnd, commits, manifest=None, git_at_start=None):
     case = row.get("case")
     argv = [str(a) for a in row.get("argv", [])]
     engine = engine_of(argv)
@@ -2248,7 +2332,7 @@ def chrono_row(batch_dir, batch, row, repo, is_p3, gs_mode, fnd, commits, manife
     if engine in ("L2b", "L1-R"):
         # rev7 R7-5: the row folder comes from the case log (relocated under the result root if needed),
         # else the unique runner folder in the row time window +-2 s; otherwise the row is not judged (stop)
-        rpath, r75 = resolve_runner_row(batch_dir, row, repo, argv)
+        rpath, r75 = resolve_runner_row(batch_dir, row, data_root, argv)
         out["r75_folder"] = r75
         s8 = dig(row, "s8c_check.result_json", None) or dig(row, "s6c_check.result_json", None)
         if rpath is not None and isinstance(s8, str) and Path(s8).resolve() != Path(rpath).resolve():
@@ -2258,7 +2342,7 @@ def chrono_row(batch_dir, batch, row, repo, is_p3, gs_mode, fnd, commits, manife
             fnd.stop("S-11", where, r75.get("why", "R7-5: row folder not found"))
             return out
     else:
-        rpath = resolve_result(batch_dir, row, repo)
+        rpath = resolve_result(batch_dir, row, data_root)
     out["result_json"] = str(rpath) if rpath else None
     if rpath is None:
         fnd.undec(where, "result.json not found")
@@ -2614,7 +2698,9 @@ def cmd_chrono(args, repo):
         if batch.get("mixed_hull_mode") is True or "MIXED_HULL_MODE" in json.dumps(batch.get("warnings", "")):
             fnd.stop("S-4", Path(bd).name, "MIXED_HULL_MODE")
         for row in cases:
-            r = chrono_row(bd, batch, row, repo, is_p3, gs_mode, fnd, commits, manifest,
+            # rev26 B-5: chrono_row uses its root only for the result-file look-ups (resolve_result,
+            # resolve_runner_row, runner_root), all D sites
+            r = chrono_row(bd, batch, row, data_root_of(args, repo), is_p3, gs_mode, fnd, commits, manifest,
                            getattr(args, "git_at_start", None))
             rows.append(r)
             if not gs_mode and not is_probe_row(row):
@@ -2785,10 +2871,11 @@ JP_STOP_EVENTS = "사건 기록 판독 불가"
 JP_STOP_SHADOW = "그림자 판독 불가"
 
 
-def jp_result_json(bd, case, repo):
+def jp_result_json(bd, case, data_root):
     """RD-11 3: the row's result.json: ``s8c_check.result_json``, ``s6c_check.result_json``, ``result_json`` in this
     order, the first that is a file (a path containing ``07_results/`` that is not a file is looked up under
-    ``<repo>/07_results/`` with its tail); else ``<batch>/<case>/result.json``. Returns (path or None, source)."""
+    ``<data root>/07_results/`` with its tail, rev26 B-5); else ``<batch>/<case>/result.json``. Returns (path or
+    None, source)."""
     for src in ("s8c_check.result_json", "s6c_check.result_json", "result_json"):
         v = dig(case, src, None)
         if not isinstance(v, str) or not v:
@@ -2798,7 +2885,7 @@ def jp_result_json(bd, case, repo):
             return p, src
         s = v.replace("\\", "/")
         if "07_results/" in s:
-            q = Path(repo) / "07_results" / s.split("07_results/", 1)[1]
+            q = Path(data_root) / "07_results" / s.split("07_results/", 1)[1]
             if q.is_file():
                 return q, src + " (relocated)"
     name = case.get("case")
@@ -2869,7 +2956,7 @@ def cmd_jp(args, repo):
         item = {"batch": Path(bd).name, "case": name, "run_id": None, "events_unreadable": False,
                 "events_unreadable_reason": None, "n_events": None, "n_r4c30": None, "n_soil_mode_start": None,
                 "n_shadow_lines": None, "shadow_unreadable": False, "cond1": None, "cond2": None}
-        rpath, src = jp_result_json(bd, case, repo)
+        rpath, src = jp_result_json(bd, case, data_root_of(args, repo))
         item["result_json_source"] = src
         if rpath is None:
             item.update(events_unreadable=True, events_unreadable_reason="result.json not found (RD-11 3)")
@@ -3052,6 +3139,12 @@ def build_parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo", default=None, help="repository root (default: 5 levels above this file)")
     ap.add_argument("--out", default=None, help="output JSON path")
+    ap.add_argument("--data-root", default=None,
+                    help="rev26 B-5: root of the result inputs and of the relative paths written to the output "
+                         "(default: --repo). Seals, HEAD, 03_src, tool scripts and 02_params stay on --repo")
+    ap.add_argument("--tag-mode", choices=TAG_MODES, default=TAG_MODE_4368,
+                    help="rev26 1.1: expected-tag mode of the harness bundles; 'imua' (TA only) also accepts the "
+                         "expected tag followed by exactly '_IMUA'")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("seal")
     head_help = "full 40-hex M4 commit; the judging checkout HEAD must equal it, else S-12 (R4 RD-1 5)"
@@ -3121,12 +3214,13 @@ def main(argv=None):
                       "stops": [{"code": "S-12", "where": "HEAD", "why": hc["why"]}]}
             status = "stop"
         elif args.cmd == "seal":
-            report, status = {"seals": seals}, "pass"
+            report, status = {"seals": {**seals, REV26_SEAL_CELL: rev26_seal_cell(seals)}}, "pass"
         else:
             body, status = CMDS[args.cmd](args, repo)
             report = {"seals": {"ok": True, "rules_sha256": RULES_SHA, "rev1_sha256": REV1_SHA, "rev2_sha256": REV2_SHA, "rev3_sha256": REV3_SHA, "rev4_sha256": REV4_SHA, "rev5_sha256": REV5_SHA, "rev6_sha256": REV6_SHA, "rev7_sha256": REV7_SHA, "rev8_sha256": REV8_SHA, "rev9_sha256": REV9_SHA, "rev10_sha256": REV10_SHA, "rev11_sha256": REV11_SHA, "rev12_sha256": REV12_SHA,
                                 "eol_only": seals.get("eol_only", []),
-                                "eol_only_detail": {k: v for k, v in seals["appendix_a"].items() if v.get("eol_only")}},
+                                "eol_only_detail": {k: v for k, v in seals["appendix_a"].items() if v.get("eol_only")},
+                                REV26_SEAL_CELL: rev26_seal_cell(seals)},
                       **body}
             if r4_cmd:
                 report["seals"]["r4_rev13_25_sha256"] = {Path(rel).stem: want for rel, want, _ in R4_SEALS_EXTRA}

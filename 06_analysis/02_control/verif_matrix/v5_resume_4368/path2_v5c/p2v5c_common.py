@@ -45,6 +45,13 @@ undecidable), ``read_jsonl_numbered`` (``line N``). RD-13: ``RD13_ITEMS`` / ``rd
 Supplement 4-3: ``plate_check`` (plate from the discrimination field or a one-plate file, tag compared with the
 plate's expected tag; field / tag missing = S-11, other tag = S-2).
 
+rev26 (f6591836..., tool commit T26; a new path-2 author): RD-2 the union of the checked sheets is original + rev1~rev25
++ rev26 (27, ``RD2_REV26_SEALS``; rev26 is checked by ``p2_4368.check_seals``) and a successful output shows the
+``seals`` cell ``v5_resume_4368_rules_rev26.md``. ``--tag-mode {4368,imua}`` (default 4368; ``plate_check`` also
+accepts ``<expected tag>_IMUA`` under imua). B-5 ``--data-root`` (default ``--repo``): the result-file column
+(``rel_file`` in grid / noise / stage1) and the dg3 key-source default use it; seals, HEAD, 03_src and the r79 judge
+script stay on ``--repo``.
+
 Both files are located with ``--p2-dir`` (default: ``../path2`` next to this folder, else the
 dynamics-expert worktree). Their sha256 values are checked against ``P2_V5J_SHA`` / ``P2_CORE_SHA``;
 a difference is a stop (exit 2, code ``P2-SHA``) because the J-item definition would have moved.
@@ -100,8 +107,10 @@ P2_FALLBACK = Path(r"C:\workspace\outrigger_control\.claude\worktrees\agent-a2e8
 # before: p2_4368 dd3f266e... (2aa0a40)
 # p2_4368 after 2-dyn commit 6139bb2 (user decision 129: grid run tag from results[i].controller_tag only);
 # p2_v5j unchanged; before: p2_4368 76d561cc... (8824499)
+# p2_4368 of rev26 T26 (R26-3 u6 pair, --tag-mode, rev26 seal, --data-root); p2_v5j unchanged;
+# before: p2_4368 51a0e7cc... (932f1fb)
 P2_V5J_SHA = "b815771dcaee69f5b474a7a6328f7699631d4c69309a973314a0ba3eaf06ecb8"
-P2_CORE_SHA = "51a0e7ccca2a6cbd3abfdf0c09d27fb03eac6985c31954e0b526c075ceba12e6"
+P2_CORE_SHA = "4c89a3758983083b768a30ffef13990e5030212d9765df0d086a05d254a687d2"
 
 EXIT = {"pass": 0, "fail": 1, "undecidable": 1, "stop": 2}
 
@@ -139,6 +148,11 @@ RD2_SEALS = tuple((_VMR + ("" if n == 0 else f"_rev{n}") + ".md", sha, _VMR + ("
     (24, "f475cf77bc610802aa36026394cbe8dbae74745c8889ac203b53a6430e1e1e15"),
     (25, "c0b778fd3f53996a2caed37e373975afea591b3c798784843cb9e7eeaac6f233"),
 ))
+# rev26 RD-2: rev26 is checked by the imported ``p2_4368.check_seals`` (not by ``check_rev3``); the RD-2 union of
+# this run is then the 26 sheets above + rev26
+REV26_SEAL = (_VMR + "_rev26.md", "f6591836a205dd52c698bbb613dbe4d74bfdc4b5a318dcb0d7873e9bb02c3b73",
+              _VMR + "_rev26.sha256")
+RD2_REV26_SEALS = RD2_SEALS + (REV26_SEAL,)
 # sealed addenda checked here (raw sha, LF, no BOM, .sha256 record): rev3 ~ rev25. The original, rev1 and rev2
 # are checked by the imported ``p2_4368.check_seals`` (which also checks rev3 ~ rev25, RD-2); the union of the
 # two lists must be exactly RD2_SEALS (``rd2_union``), else S-1.
@@ -208,10 +222,10 @@ def check_rev3(repo):
 
 
 def rd2_union(core_seals):
-    """R4 RD-2: the union of the sheets checked by ``p2_4368.check_seals`` (its ``rules`` block: path -> want)
-    and by ``check_rev3`` here must be exactly the 26 sheets of RD2_SEALS with the same sha256 (and no sheet
-    checked with another value). ``ok`` False = S-1 (the seal list of this run is not the RD-2 list)."""
-    want = {rel: sha for rel, sha, _s in RD2_SEALS}
+    """R4 RD-2 with rev26 RD-2: the union of the sheets checked by ``p2_4368.check_seals`` (its ``rules`` block:
+    path -> want) and by ``check_rev3`` here must be exactly the 27 sheets of RD2_REV26_SEALS with the same sha256
+    (and no sheet checked with another value). ``ok`` False = S-1 (the seal list of this run is not the RD-2 list)."""
+    want = {rel: sha for rel, sha, _s in RD2_REV26_SEALS}
     seen = {}
     for rel, item in (core_seals.get("rules") or {}).items():
         seen.setdefault(rel, set()).add(item.get("want"))
@@ -220,7 +234,7 @@ def rd2_union(core_seals):
     wrong = sorted(rel for rel, shas in seen.items() if rel not in want or shas != {want[rel]})
     missing = sorted(set(want) - set(seen))
     return {"sheets": len(seen), "want_sheets": len(want), "missing": missing, "wrong": wrong,
-            "ok": not missing and not wrong and len(seen) == len(want) == 26}
+            "ok": not missing and not wrong and len(seen) == len(want) == 27}
 
 
 # ----------------------------------------------------------------- R4 harness layer (RD-7, RD-8, RD-9, RD-10, RD-13)
@@ -361,6 +375,17 @@ def rd7_markers(jp3_list, j11_list):
 
 P3_TAG, NOP3_TAG = "final_C4G2_P3_LAS_K1", "final_C4G2_LAS_K1"   # original 4.1 expected tags (436.8)
 LS_PLATES = ("LS1", "LS2", "LS3", "LS4")
+# rev26 1.1 "모드" (the same rule as ``p2_4368.tag_matches``; test_p2v5c checks that the two agree)
+TAG_MODE_4368, TAG_MODE_IMUA = "4368", "imua"
+TAG_MODES = (TAG_MODE_4368, TAG_MODE_IMUA)
+IMUA_TAG_SUFFIX = "_IMUA"
+
+
+def tag_matches(tag, want, tag_mode=TAG_MODE_4368):
+    """``tag`` equals ``want`` exactly; under ``--tag-mode imua`` also ``want + "_IMUA"`` exactly (no stripping)."""
+    if not isinstance(tag, str) or not isinstance(want, str):
+        return False
+    return tag == want or (tag_mode == TAG_MODE_IMUA and tag == want + IMUA_TAG_SUFFIX)
 
 
 def plate_of_setting(s):
@@ -371,10 +396,10 @@ def plate_of_setting(s):
     return "VB" if s == "VB" else ("LS" if s in LS_PLATES else "none")
 
 
-def plate_check(fnd, where, setting, tag, fixed_plate=None, field="job.setting"):
+def plate_check(fnd, where, setting, tag, fixed_plate=None, field="job.setting", tag_mode=TAG_MODE_4368):
     """Supplement 4-3: the plate comes from the discrimination field (or ``fixed_plate`` for a one-plate file), never
-    from the tag; the tag is compared with the plate's expected tag. Field missing = S-11, tag missing = S-11, tag
-    different = S-2. Returns the plate (None when the field is missing)."""
+    from the tag; the tag is compared with the plate's expected tag (``tag_matches``, rev26 tag mode). Field missing =
+    S-11, tag missing = S-11, tag different = S-2. Returns the plate (None when the field is missing)."""
     plate = fixed_plate if fixed_plate is not None else plate_of_setting(setting)
     if plate is None:
         fnd.stop("S-11", where, f"supplement 4-3: discrimination field {field} missing")
@@ -382,7 +407,7 @@ def plate_check(fnd, where, setting, tag, fixed_plate=None, field="job.setting")
     want = P3_TAG if plate in ("VB", "LS") else NOP3_TAG
     if not isinstance(tag, str) or not tag:
         fnd.stop("S-11", where, "supplement 4-3: tag missing")
-    elif tag != want:
+    elif not tag_matches(tag, want, tag_mode):
         fnd.stop("S-2", where, f"supplement 4-3: tag {tag} != {want} of plate {plate}")
     return plate
 
@@ -635,7 +660,8 @@ def run_main(tool_name, version, tool_file, argv, build_parser, cmds):
             body, status = cmds[args.cmd](args, repo, v5j, core)
             report = {"seals": {"ok": True, "rev3": rev3, "rd2_union": union, "eol_only": seals.get("eol_only", []),
                                 "eol_only_detail": {k: v for k, v in seals["appendix_a"].items()
-                                                    if v.get("eol_only")}},
+                                                    if v.get("eol_only")},
+                                core.REV26_SEAL_CELL: core.rev26_seal_cell(seals)},
                       "imports": imp, "head_check": head, **body}
         report.update(tool=tool_name, version=version, tool_sha256=tool_sha, common_sha256=common_sha,
                       cmd=args.cmd, argv=sys.argv[1:] if argv is None else list(argv),
@@ -666,6 +692,11 @@ def add_common_args(ap):
     ap.add_argument("--expect-head", required=True,
                     help="R4 RD-1 5: full 40-hex M4 commit; must equal git rev-parse HEAD of --repo (else S-12, "
                          "nothing judged)")
+    ap.add_argument("--data-root", default=None,
+                    help="rev26 B-5: root of the result-file column and of the dg3 key-source default (default: "
+                         "--repo); seals, HEAD, 03_src and the r79 judge script stay on --repo")
+    ap.add_argument("--tag-mode", choices=TAG_MODES, default=TAG_MODE_4368,
+                    help="rev26 1.1: 'imua' (TA only) also accepts the expected tag followed by exactly '_IMUA'")
 
 
 def finite(x):

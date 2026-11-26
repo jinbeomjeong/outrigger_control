@@ -21,6 +21,10 @@ Sub-commands:
   d1     RD-1 5 HEAD check (``--expect-head``), then ``p2_d1.py`` (H-1 / H-2) unchanged with the arguments after
          ``--`` (p2_d1.py is outside the R4 edit list; R4 B-1 / audit A-2).
 
+rev26 (f6591836..., tool commit T26): B-5 ``--data-root`` (default ``--repo``) for the ``g3`` las_k1 default and the
+relative paths that ``g3`` / ``c16`` write; seals and HEAD stay on ``--repo``; ``d1`` does not pass it on. RD-2: the
+rev26 seal is checked (``p2_4368.check_seals``) and shown as the ``seals`` cell ``v5_resume_4368_rules_rev26.md``.
+
 Exit codes: 0 nothing stopped / incomplete; 1 a record incomplete or an undecidable item; 2 a stop (S-*, G-3 false)
 or a rules sha mismatch / not the M4 checkout (S-12); 3 tool error. Last stdout line: JSON summary with
 ``out_sha256``. Only the stdlib and numpy (npz) are used.
@@ -124,16 +128,17 @@ def h11_identity(path, r2):
 
 def cmd_g3(args, repo):
     fnd = core.Findings()
+    data_root = core.data_root_of(args, repo)      # rev26 B-5: las_k1 default and the output relative paths
     h11 = Path(args.h11_dir)
-    lk = Path(args.las_k1_dir) if args.las_k1_dir else repo / "06_analysis/02_control/v5_rerun/las_k1"
+    lk = Path(args.las_k1_dir) if args.las_k1_dir else data_root / "06_analysis/02_control/v5_rerun/las_k1"
     pairs, false_rows = [], []
     for script, key, none_name, cmp_ref, cont, field, ctrl in G3_PAIRS:
         where = f"{script}:{key}"
         p_none = h11 / none_name
         ref_dir, ref_name = cmp_ref.split(":", 1)
         p_cmp = (lk if ref_dir == "las_k1" else h11) / ref_name
-        row = {"script": script, "key": key, "field": field, "none_file": core.rel_posix(p_none, repo),
-               "compare_file": core.rel_posix(p_cmp, repo), "none_hash": None, "compare_hash": None,
+        row = {"script": script, "key": key, "field": field, "none_file": core.rel_posix(p_none, data_root),
+               "compare_file": core.rel_posix(p_cmp, data_root), "none_hash": None, "compare_hash": None,
                "none_lines": None, "compare_lines": None, "equal": False}
         if not p_none.is_file() or not p_cmp.is_file():
             row["why"] = "output file missing"
@@ -405,6 +410,7 @@ def c11_items(res, st):
 
 def cmd_c16(args, repo):
     fnd = core.Findings()
+    data_root = core.data_root_of(args, repo)      # rev26 B-5: the output relative paths
     out_root = Path(args.out_root)
     idd = Path(args.identity_dir) if args.identity_dir else out_root / "_identity"
     runners = Path(args.runners_dir) if args.runners_dir else out_root / "_runners"
@@ -444,7 +450,7 @@ def cmd_c16(args, repo):
         items["controller_commands_sha256"] = files.get("controller_commands.npz")
         for w in inc:
             b["incomplete"].append({"row": name, "why": w})
-        rows[name] = {"bundle": bundle, "folder": core.rel_posix(folder, repo), "present": True, "files": files,
+        rows[name] = {"bundle": bundle, "folder": core.rel_posix(folder, data_root), "present": True, "files": files,
                       "identity": ident, "items": items}
     # C-9 pair: commands sha equal? and the P-18 premise (rev16:254)
     on, off = rows.get("R4368X_G1_B_top_Fs4_V0_gateon"), rows.get("R4368X_G1_B_top_Fs4_V0_gateoff")
@@ -589,6 +595,9 @@ def build_parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo", default=None, help="repository root (default: 5 levels above this file)")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--data-root", default=None,
+                    help="rev26 B-5: root of the result inputs (g3 las_k1 default) and of the relative paths written "
+                         "to the output (g3, c16); default --repo. Not passed on by 'd1'")
     sub = ap.add_subparsers(dest="cmd", required=True)
     head_help = "full 40-hex M4 commit; the judging checkout HEAD must equal it, else S-12 (R4 RD-1 5)"
     g = sub.add_parser("g3")
@@ -647,7 +656,8 @@ def main(argv=None):
             body, status = CMDS[args.cmd](args, repo)
             report = {"seals": {"ok": True, "r4_rev13_25_sha256": {Path(r).stem: w for r, w, _ in core.R4_SEALS_EXTRA},
                                 "r4_common_block_sha256": core.R4_BLOCK_SHA,
-                                "eol_only": seals.get("eol_only", [])}, **body}
+                                "eol_only": seals.get("eol_only", []),
+                                core.REV26_SEAL_CELL: core.rev26_seal_cell(seals)}, **body}
             if hc is not None:
                 report["head_check"] = hc
         report.update(tool=TOOL_NAME, version=TOOL_VERSION, tool_sha256=tool_sha, cmd=args.cmd,

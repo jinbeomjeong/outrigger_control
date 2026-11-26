@@ -524,6 +524,8 @@ def cmd_stage1(args, repo, v5j, core):
     h9, nums9 = cm.read_jsonl_numbered(args.h9)      # RD-7 3: physical line numbers
     h10, nums10 = cm.read_jsonl_numbered(args.h10)
     is_p3, mod = core.load_is_extend_start(repo)
+    data_root = core.data_root_of(args, repo)     # rev26 B-5: the result-file column
+    tag_mode = core.tag_mode_of(args)
     f10, f9 = core.Findings(), core.Findings()
     parts, counts = split_lines(h9, h10, f10)
     for s in f10.stops:
@@ -533,9 +535,10 @@ def cmd_stage1(args, repo, v5j, core):
     # S-11, other = S-2); the H-10 plate counts are a record (supplement 4-2)
     plates = {"h10": {}, "h9_stage1": {}}
     for nm, lines, nums, fx, fixed in (("h10", h10, nums10, f10, None), ("h9_stage1", h9, nums9, f9, "none")):
-        rf = cm.rel_file(args.h10 if nm == "h10" else args.h9, repo)
+        rf = cm.rel_file(args.h10 if nm == "h10" else args.h9, data_root)
         for ln, n in zip(lines, nums):
-            pl = cm.plate_check(fx, f"{rf}|line {n}", setting(ln), v5j.tag_of(ln), fixed_plate=fixed)
+            pl = cm.plate_check(fx, f"{rf}|line {n}", setting(ln), v5j.tag_of(ln), fixed_plate=fixed,
+                                tag_mode=tag_mode)
             plates[nm][str(pl)] = plates[nm].get(str(pl), 0) + 1
     main9, main10 = parts["h9"].get("main", []), parts["h10"].get("main", [])
     po = parts["h9"].get("pressure_only", [])
@@ -559,8 +562,9 @@ def cmd_stage1(args, repo, v5j, core):
                     t4h_log, by_id)
     # R4 RD-7 / RD-8 / RD-9 / RD-10 over every line of the two result files (H-9 main + pressure_only, H-10)
     rd = cm.RdCounter(core.bundle_key)   # supplement 3-5: bundle order by p2_4368.bundle_key
-    rd_scan(v5j, core, is_p3, rd, "H-9", cm.rel_file(args.h9, repo), h9, nums9, by_id, dirs9, f9, t4h_log9)
-    rd_scan(v5j, core, is_p3, rd, "H-10", cm.rel_file(args.h10, repo), h10, nums10, by_id, t4h_dirs, f10, t4h_log)
+    rd_scan(v5j, core, is_p3, rd, "H-9", cm.rel_file(args.h9, data_root), h9, nums9, by_id, dirs9, f9, t4h_log9)
+    rd_scan(v5j, core, is_p3, rd, "H-10", cm.rel_file(args.h10, data_root), h10, nums10, by_id, t4h_dirs, f10,
+            t4h_log)
     if rd.p3.get("H-10", 0) == 0:   # RD-9: H-10 has VB (3-on) lines by definition; 0 = S-8
         f10.stop("S-8", "H-10|RD-9", "no 3-on line in H-10 (original 8.2 S-8, R4 RD-9)")
     # S8 F-5 and the rest of SA-4 (v5 6, rev3 R3-E5 Q-S6) - decided first because an F-5 record

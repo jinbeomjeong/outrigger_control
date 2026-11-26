@@ -147,3 +147,9 @@
 06_analysis/02_control/verif_matrix/v5_resume_4368/judge_8a0c843/** -text
 06_analysis/02_control/verif_matrix/v5_resume_4368/judge_0220671/** -text
 06_analysis/02_control/verif_matrix/v5_resume_4368/judge_f9bc3c7/** -text
+06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev26.md -text
+06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev26.sha256 -text
+06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev26_seal_candidate_draft.md -text
+06_analysis/02_control/verif_matrix/v5_resume_4368/rev26_fixed/** -text
+06_analysis/02_control/verif_matrix/v5_resume_4368/judge_rev26_*/** -text
+06_analysis/02_control/verif_matrix/v5paper_imua_stats/** -text

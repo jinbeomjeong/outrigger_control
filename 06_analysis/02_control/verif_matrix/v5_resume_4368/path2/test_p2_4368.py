@@ -1613,10 +1613,11 @@ def test_rev19_rev20_chrono_seal_mismatch_stops(tmp_path, capsys, monkeypatch, w
 
 # ------------------------------------------------------------------ R4 (common block e451f067..., rules rev25)
 def test_r4_rd2_seal_list_26_sheets():
+    # rev26 RD-2: the 26 R4 sheets + rev26 (27); chrono keeps its own list + rev26 (14)
     seals = p2.check_seals(REPO, appendix=False)
-    assert len(seals["rules"]) == 26 and all(v["ok"] for v in seals["rules"].values()), seals["rules"]
+    assert len(seals["rules"]) == 27 and all(v["ok"] for v in seals["rules"].values()), seals["rules"]
     assert p2.R4_SEALS_EXTRA[-1][1] == "c0b778fd3f53996a2caed37e373975afea591b3c798784843cb9e7eeaac6f233"
-    assert len(p2.check_seals(REPO, appendix=False, r4=False)["rules"]) == 13     # chrono keeps its own list
+    assert len(p2.check_seals(REPO, appendix=False, r4=False)["rules"]) == 14
 
 
 @pytest.mark.parametrize("n", [13, 19, 25])
@@ -1784,14 +1785,15 @@ def test_r4_b1_by_setting_u6_controller_and_h4_kind_counts(tmp_path, capsys):
     def u6(case, ctrl, tag):
         return {"case": case, "controller": ctrl, "src": "H1|J1|B|top|flat",
                 "v5": {"controller_tag": tag, "v5_setting": "VB",
-                       "resume_k1": rk_block(applicable=ctrl != "IND")}}
+                       "resume_k1": rk_block(applicable=ctrl not in ("IND", "IND_LAS"))}}
     main = tmp_path / "u6_b5_main_VB.json"
     main.write_text(json.dumps({"records": [u6("A1-J1", "C2", p2.TAG_VB), u6("A1-J1", "ABL", p2.TAG_ABL),
                                             u6("A1-J1", "IND", p2.TAG_IND)]}), "utf-8")
     wide = tmp_path / "u6_b5_wide_VB.json"
     wide.write_text(json.dumps({"records": [u6("S|H1|J1|B|top|flat", "IND", p2.TAG_IND)]}), "utf-8")
     il = tmp_path / "u6_b5_main_VB_IND_LAS.json"
-    il.write_text(json.dumps({"records": [u6("A1-J1", "IND", p2.TAG_IND_LAS)]}), "utf-8")
+    # rev26 R26-3: an IND_LAS line carries the pair (IND_LAS, IND_LAS); (IND, IND_LAS) would be S-2
+    il.write_text(json.dumps({"records": [u6("A1-J1", "IND_LAS", p2.TAG_IND_LAS)]}), "utf-8")
     code, s, rep = _h(tmp_path, capsys, [
         {"bundle": "H-4", "path": str(main), "format": "u3_json", "kind": "by_setting"},
         {"bundle": "H-4", "path": str(wide), "format": "u3_json", "kind": "by_setting"},
@@ -1803,15 +1805,15 @@ def test_r4_b1_by_setting_u6_controller_and_h4_kind_counts(tmp_path, capsys):
     assert "2 IND lines, rules 5.1 say 242" in whys and "1 IND_LAS lines, rules 5.1 say 242" in whys
     assert "1 VB lines, rules 5.1 say 242" in whys and "1 ABL lines, rules 5.1 say 242" in whys   # 4-2, decision 128 (b)
     assert rep["stop_S6_list"]["n_rows"] == 0
-    # supplement 4-3 / R16-3 (decision 128 (a)): controller ABL xor tag ABL_LAS_K1 = S-3, not S-2
+    # rev26 R26-3 (replaces supplement 4-3 / R16-3 S-3 on u6 lines): every pair other than the four is S-2
     main.write_text(json.dumps({"records": [u6("A1-J1", "ABL", p2.TAG_VB), u6("A1-G1", "C2", p2.TAG_ABL),
                                             u6("A1-J2", "C2", p2.TAG_V0)]}), "utf-8")
     code, s, rep = _h(tmp_path, capsys, [{"bundle": "H-4", "path": str(main), "format": "u3_json",
                                           "kind": "by_setting"}])
     st = rep["bundles"]["H-4"]["stops"]
-    s3 = [x for x in st if x["code"] == "S-3" and "only one is ABL" in x["why"]]
+    s3 = [x for x in st if x["code"] == "S-3" and "ABL" in x["why"] and "tag" in x["why"]]   # the old R16-3 stop
     s2 = [x for x in st if x["code"] == "S-2"]
-    assert len(s3) == 2 and len(s2) == 1 and "A1-J2" in s2[0]["where"]
+    assert not s3 and len(s2) == 3 and all(x["why"].startswith("R26-3") for x in s2)
 
 
 def test_r4_supplement_4_input_table():

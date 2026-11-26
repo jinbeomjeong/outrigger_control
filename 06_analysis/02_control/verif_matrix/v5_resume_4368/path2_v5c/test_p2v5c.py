@@ -851,8 +851,9 @@ class TestR4(unittest.TestCase):
         seals = CORE.check_seals(REPO)
         u = cm.rd2_union(seals)
         self.assertTrue(u["ok"], u)
-        self.assertEqual((u["sheets"], u["want_sheets"]), (26, 26))
+        self.assertEqual((u["sheets"], u["want_sheets"]), (27, 27))   # rev26 RD-2: + rev26
         self.assertEqual(len(cm.RD2_SEALS), 26)
+        self.assertEqual(cm.RD2_REV26_SEALS[-1][0], "06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev26.md")
         self.assertEqual(cm.RD2_SEALS[0][0], "06_analysis/02_control/verif_matrix/v5_resume_4368_rules.md")
         self.assertEqual(cm.RD2_SEALS[25][1], "c0b778fd3f53996a2caed37e373975afea591b3c798784843cb9e7eeaac6f233")
         # the imported list and this folder's list agree with RD-2 sheet by sheet
@@ -1150,6 +1151,123 @@ class TestR4(unittest.TestCase):
             Path(paths[2]).write_text(json.dumps(parts[2], ensure_ascii=False), "utf-8")
             body, st = s1.cmd_merge(Args(part=paths, expect_head=head), REPO, V5J, CORE)
             self.assertIn("S-8", body["stop_codes"])
+
+
+# ---------------------------------------------------------------- rev26 (f6591836...): mode, RD-2, B-5 --data-root
+BASE_COMMIT = "932f1fb1724f074e4ee93a9c02193c7c840d13c4"
+
+
+def git_show_to(root, rel):
+    """Write ``git show 932f1fb:<tool folder>/<rel>`` (raw bytes) to ``<root>/<rel>``."""
+    import subprocess  # noqa: PLC0415
+    blob = subprocess.run(["git", "-C", str(REPO), "show",
+                           f"{BASE_COMMIT}:06_analysis/02_control/verif_matrix/v5_resume_4368/{rel}"],
+                          capture_output=True, check=True, stdin=subprocess.DEVNULL).stdout
+    target = Path(root) / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(blob)
+    return target
+
+
+def load_old_grid(root):
+    """The 932f1fb grid tool with its own common module, p2_v5j and p2_4368 (``old_gr, old_v5j, old_core``)."""
+    import importlib.util  # noqa: PLC0415
+    for rel in ("path2/p2_4368.py", "path2/p2_v5j.py", "path2_v5c/p2v5c_common.py", "path2_v5c/p2v5c_grid.py"):
+        git_show_to(root, rel)
+
+    def load(name, path):
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    old_cm = load("old932_p2v5c_common", Path(root) / "path2_v5c" / "p2v5c_common.py")
+    saved = sys.modules.get("p2v5c_common")
+    sys.modules["p2v5c_common"] = old_cm          # the old grid imports its common module by name
+    try:
+        old_gr = load("old932_p2v5c_grid", Path(root) / "path2_v5c" / "p2v5c_grid.py")
+    finally:
+        sys.modules["p2v5c_common"] = saved
+    old_v5j = old_cm.load_v5j(old_cm.find_p2_dir())
+    return old_gr, old_v5j, old_v5j.core
+
+
+class TestRev26(unittest.TestCase):
+    """rev26 1.1 모드, 2절 RD-2 and B-5 on synthetic inputs only."""
+
+    def test_tag_matches_same_as_core(self):
+        cases = [(t, w, m) for t in (P3_TAG, P3_TAG + "_IMUA", P3_TAG + "_IMUAX", "x", None, P3_TAG[:-3])
+                 for w in (P3_TAG, V0_TAG) for m in ("4368", "imua")]
+        for t, w, m in cases:
+            self.assertEqual(cm.tag_matches(t, w, m), CORE.tag_matches(t, w, m), (t, w, m))
+        self.assertEqual(cm.TAG_MODES, CORE.TAG_MODES)
+
+    def test_plate_check_tag_mode(self):
+        for mode, codes in (("4368", ["S-2"]), ("imua", [])):
+            f = CORE.Findings()
+            cm.plate_check(f, "w", "VB", P3_TAG + "_IMUA", tag_mode=mode)
+            self.assertEqual([s["code"] for s in f.stops], codes, mode)
+        f = CORE.Findings()
+        cm.plate_check(f, "w", "V0", P3_TAG + "_IMUA", tag_mode="imua")      # 3-on tag on a 3-none plate
+        self.assertEqual([s["code"] for s in f.stops], ["S-2"])
+
+    def test_rd2_union_and_seal_cell(self):
+        import argparse  # noqa: PLC0415
+        import contextlib  # noqa: PLC0415
+        import io  # noqa: PLC0415
+        seals = CORE.check_seals(REPO)
+        self.assertTrue(cm.rd2_union(seals)["ok"])
+        bad = copy.deepcopy(seals)
+        del bad["rules"][cm.REV26_SEAL[0]]                                  # rev26 not checked = S-1
+        self.assertEqual(cm.rd2_union(bad)["missing"], [cm.REV26_SEAL[0]])
+
+        def build():
+            ap = argparse.ArgumentParser()
+            cm.add_common_args(ap)
+            ap.add_subparsers(dest="cmd", required=True).add_parser("dummy")
+            return ap
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "o.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = cm.run_main("t", "1", Path(cm.__file__), ["--expect-head", cm.git_head(REPO), "--out", str(out),
+                                                                 "dummy"], build, {"dummy": lambda *a: ({}, "pass")})
+            rep = json.loads(out.read_text("utf-8"))
+        cell = rep["seals"]["v5_resume_4368_rules_rev26.md"]
+        self.assertEqual((code, cell["ok"], cell["sha256"]), (0, True, cm.REV26_SEAL[1]))
+        self.assertEqual(rep["seals"]["rd2_union"]["sheets"], 27)
+        self.assertNotIn("tag_mode", rep)
+
+    def test_grid_data_root_file_column_and_932f1fb(self):
+        with tempfile.TemporaryDirectory() as td:
+            vb = write_grid(td, "VB", None)
+            st = write_grid(td, "stored", None)
+            sm = write_sample(td, st)
+            ff = write_ff(td, ff_lines())
+
+            def args(**kw):
+                return Args(vb=[f"{k}={v}" for k, v in vb.items()], v0_new=None,
+                            v0_stored=[f"{k}={v}" for k, v in st.items()],
+                            v0_sample=[f"{k}={v}" for k, v in sm.items()], family_f=ff, **kw)
+            body_default, st_default = gr.cmd_grid(args(), REPO, V5J, CORE)
+            body_root, _ = gr.cmd_grid(args(data_root=td), REPO, V5J, CORE)
+            body_repo, _ = gr.cmd_grid(args(data_root=str(REPO)), REPO, V5J, CORE)
+            self.assertEqual(body_root["per_run"][0]["file"], "VB/grid_r67_main.json")      # relative to D
+            self.assertEqual(body_default["per_run"][0]["file"], Path(vb["grid_r67_main"]).as_posix())
+            self.assertEqual(json.dumps(body_repo, sort_keys=True), json.dumps(body_default, sort_keys=True))
+            # without --data-root the body is that of the 932f1fb grid tool
+            old_gr, old_v5j, old_core = load_old_grid(Path(td) / "tools_932f1fb")
+            body_old, st_old = old_gr.cmd_grid(args(), REPO, old_v5j, old_core)
+            self.assertEqual(st_old, st_default)
+            self.assertEqual(json.dumps(body_old, sort_keys=True, default=str),
+                             json.dumps(body_default, sort_keys=True, default=str))
+
+    def test_noise_dg3_default_under_data_root(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / nz.DG3_KEY_SOURCE
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps({"results": [{"key": "a"}]}), "utf-8")
+            keys, rec = nz.dg3_keys(td, None, CORE)
+            self.assertEqual(Path(rec["path"]), p)                            # read from D (sha differs: None)
+            self.assertIsNone(keys)
 
 
 if __name__ == "__main__":

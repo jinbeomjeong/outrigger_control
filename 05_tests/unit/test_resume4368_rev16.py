@@ -63,9 +63,10 @@ def _main(argv: list[str], out: Path) -> tuple[int, dict]:
 
 
 # ----------------------------------------------------------------------------- RD-2 seals
-def test_both_harness_seal_lists_are_the_26_revisions() -> None:
+def test_both_harness_seal_lists_are_the_27_revisions() -> None:
+    """RD-2 with rev26 2 RD-2: the original, rev1 .. rev25 and rev26 (rev26 added last)."""
     names = ["v5_resume_4368_rules.md", *(f"v5_resume_4368_rules_rev{n}.md"
-                                          for n in range(1, 26))]
+                                          for n in range(1, 27))]
     assert [name for name, _ in common.SEALED_RULES] == names
     assert [name for name, _ in judge.SEALED_REVISIONS] == names
     assert dict(common.SEALED_RULES) == dict(judge.SEALED_REVISIONS)

@@ -962,3 +962,34 @@ $o = '<M4 checkout>\06_analysis\02_control\verif_matrix\v5_resume_4368\judge_<M4
 
 - 자체 시험 여섯 파일 281개 통과. `test_harness_grid_run_reads_parent_tag`의 "run 태그 우선" 단언을 "run 태그를 읽지 않음(부모 V0 태그면 S-2, 부모 태그 없으면 run 태그가 있어도 S-11)"으로 바꿨고, 부모에 `v5.controller_tag`만 있거나 run `resume_k1`에만 태그가 있을 때·부모 태그 null일 때 S-11인 시험을 더했다.
 - `path2_v5c`는 `P2_CORE_SHA`를 위 값으로 다시 고정해야 한다(`P2_V5J_SHA`는 그대로).
+
+## rev26 (T26, `v5_resume_4368_rules_rev26.md` sha256 `f6591836…`, 2026-11-26)
+
+새 경로 2 작성자(436.8 H-3·H-4 출력과 판정 후 감사의 해당 줄, 경로 1 코드·출력, 부록 B를 읽지 않음)가 rev26 1~5절 정의 문장만으로 고쳤다. 기준 커밋 `932f1fb`.
+
+| 보완 | 근거 | 바뀐 곳 |
+|---|---|---|
+| R26-1 | `u3_u6_rerun_rules.md`:19 | `p2_u3.py` `records_loc`·`u3_pair_key`: screen 꼴 키 = `results[].key` 그대로, suite = 기록의 `suite` 필드(없으면 None, 파일 이름을 쓰지 않음). wrapper 키는 `<suite>|<records[].id>`(932f1fb 꼴). 연구 판별은 기록이 든 파일로(키 쪼개기 없음) |
+| R26-3 | rev26 1.1 R26-3, 원판 4.1·8.2 S-2 | `p2_4368.u6_pair_check`(짝 표 `U6_PAIR_TAGS`), `harness`의 u6 줄과 `p2_u3` U-6: `controller`·`v5.controller_tag` 짝이 넷 가운데 하나와 문자열로 같을 때만 통과, 그 밖(빠짐·표에 없는 이름 포함) S-2. u6 줄의 예전 S-11(제어기 없음·모름)과 R16-3 ABL S-3을 대신한다. `p2_u3` 종료 코드 2에 S-2를 더함 |
+| 모드 | rev26 1.1 "모드" | `--tag-mode {4368,imua}`(기본 4368, 출력 키 없음). 기대 태그 비교(`tag_matches`: harness, U-3, U-6, v5c `plate_check`)에서 imua만 `<기대 태그>_IMUA`를 더 받는다 |
+| RD-2 | rev26 2절 RD-2 | `check_seals`가 모든 하위 명령에서 rev26을 본다. 성공 출력의 `seals` 칸 `v5_resume_4368_rules_rev26.md` = `{sha256, want, seal_file_sha, ok}`. `r4_rev13_25_sha256` 지도에는 넣지 않음. v5c `rd2_union`은 27판 |
+| B-5 | rev26 2절 '입력 기준' 표 | `--data-root`(기본 `--repo`): `p2_4368.py`·`p2_u3.py`·`p2_x16.py` 최상위 파서. D 자리는 `data_root`, W 자리는 `repo`. 인자가 없으면 932f1fb와 같다(`test_rev26_p2.py`가 `git show 932f1fb:`판과 출력 비교) |
+
+- 바꾸지 않은 것: `p2_d1.py`·`p2_v5j.py`·`p2_t3k.py`, RD-13 항목 목록(`p2_x16.RD13_ITEMS`, (d) 비교 대상이라 H-4 "ABL 짝 S-3" 문구가 남음 — 확인 필요로 보고).
+- 자체 시험: `test_rev26_p2.py`(새 파일) + 기존 시험 갱신 3곳(`test_p2_4368.py` 봉인 27판·IND_LAS 짝·ABL S-2, `test_p2_u3.py` 인자 이름). 실데이터를 읽는 `test_rev3_study_key_files_real`은 개발 시험에서 뺐다.
+
+### 도구 sha256 (rev26 T26 판, raw 바이트, 현재 값)
+
+| 파일 | sha256 |
+|---|---|
+| `p2_4368.py` | `4c89a3758983083b768a30ffef13990e5030212d9765df0d086a05d254a687d2` |
+| `p2_u3.py` | `d9f9280b55535cb6aedbca499532f1a3752b41503a7a15d9104aa2674460f0ff` (수정 1; 첫 판 `7ec2d245…`) |
+| `p2_x16.py` | `4bd6b19ba308d10f9c894de820ebee6f202e67bc36bff176220b88ea08b21d03` |
+| `p2_v5j.py`·`p2_d1.py`·`p2_t3k.py` | 932f1fb 그대로 |
+
+### rev26 수정 1 (5단계 1회차 u3 종료 3 뒤, 사용자 결정 2026-11-26)
+
+- 증상: `recount_u3`의 `sorted(set(sets["V0"]) & set(sets["VB"]))`에서 `TypeError` (None과 str 비교), 종료 3.
+- 원인(코드로 추정, 실데이터는 보지 않음): 첫 판이 screen 키를 `results[].key`만으로 읽어, `key` 없이 `id`로 식별하는 screen 줄(연구 D 꼴)의 키가 None이 됐다. 932f1fb는 `key` 다음 `id`를 읽었다.
+- 고침: screen 키 = `key`, 없으면 `id`(932f1fb와 같은 문자열). None이 남을 수 있는 정렬 두 곳(`recount_u3` 짝 키, D-1 재사용 `(setting, suite)`)은 `sort_key`로 정렬한다(None이 없으면 일반 `sorted`와 같은 순서).
+- 시험: `test_fix1_main_mixed_wrapper_and_screen_keys`(suite 있는 wrapper·없는 wrapper·`key` screen·`id` screen·식별자 없는 screen 줄을 섞어 `main` 끝까지: 종료 0/1/2, 두 번 실행 출력 같음, 키 순서 결정적; 첫 판 `p2_u3.py`에서는 종료 3으로 실패함을 확인), `test_r261_sort_key_order`.

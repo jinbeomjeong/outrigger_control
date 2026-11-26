@@ -78,11 +78,11 @@ DG3_KEY_SOURCE = "06_analysis/03_hydraulic/coupled/v5/dg3/dg3_v4_on.json"   # re
 DG3_APPENDIX_B = "dg3/dg3_v4_on.json"                                       # rev1 appendix B name (sha)
 
 
-def dg3_keys(repo, path, core):
+def dg3_keys(data_root, path, core):
     """Supplement 2-1: the dg3-substituted key set (L3 134 + L2 1) = the keys of the key source
     ``v5/dg3/dg3_v4_on.json`` (rev1 RV1-3.2 table); its sha256 must be the rev1 appendix B value. Returns
-    (key set or None, record)."""
-    p = Path(path) if path else Path(repo) / DG3_KEY_SOURCE
+    (key set or None, record). The default path is under the data root (rev26 B-5)."""
+    p = Path(path) if path else Path(data_root) / DG3_KEY_SOURCE
     want = core.APPENDIX_B.get(DG3_APPENDIX_B)
     rec = {"path": str(p), "sha256": cm.sha256_file(p) if p.is_file() else None, "want": want}
     rec["ok"] = rec["sha256"] is not None and rec["sha256"] == want
@@ -481,7 +481,8 @@ def cmd_noise(args, repo, v5j, core):
         return body, st
     t4h_log = {}
     # supplement 2-1: the dg3-substituted keys (judged as H-6 lines, not in the H-8 J-P3 / J11 lists)
-    dg3, dg3_rec = dg3_keys(repo, getattr(args, "dg3_key_source", None), core)
+    data_root = core.data_root_of(args, repo)     # rev26 B-5: dg3 key-source default and the result-file column
+    dg3, dg3_rec = dg3_keys(data_root, getattr(args, "dg3_key_source", None), core)
     if dg3 is None:
         fnd.stop("S-11", "dg3 key source", f"sha256 {dg3_rec['sha256']} != rev1 appendix B {dg3_rec['want']}")
         return {"judge_tool": jtool, "dg3_key_source": dg3_rec, **fnd.as_dict(), "not_judged": ["H-6", "H-8"],
@@ -507,7 +508,7 @@ def cmd_noise(args, repo, v5j, core):
         fnd.stop("S-15", "H-6", f"{len(set(h6) - set(vb))} dg3 keys not in the noise VB keys")
     sub = [{"key": k, "same_hash": h(r) is not None and h(r) == h(vb.get(k, {})),
             "hash_missing": h(r) is None or h(vb.get(k, {})) is None} for k, r in h6.items()]
-    rf = {k: cm.rel_file(p, repo) for k, p in (("vb", args.noise_vb), ("v0", args.noise_v0), ("h6", args.h6))}
+    rf = {k: cm.rel_file(p, data_root) for k, p in (("vb", args.noise_vb), ("v0", args.noise_v0), ("h6", args.h6))}
     jp = {"noise_VB": run_checks("noise_VB", vb, core, v5j, is_p3, True, fnd, places[str(args.noise_vb)], t4h_log,
                                  rd=rd, bundle="H-8", rfile=rf["vb"], pos=pos_vb[0], skip=dg3),
           "H-6": run_checks("H-6", h6, core, v5j, is_p3, True, fnd, places[str(args.h6)], t4h_log,
@@ -601,9 +602,9 @@ def cmd_noise(args, repo, v5j, core):
                 fnd.stop("S-15", nm, f"{len(dup)} duplicate result keys (RD-7 3 position not unique)")
         jp["seedext_VB"] = run_checks("seedext_VB", sv, core, v5j, is_p3, True, fnd,
                                       places[str(args.seedext_vb)], t4h_log, rd=rd, bundle="H-8",
-                                      rfile=cm.rel_file(args.seedext_vb, repo), pos=pos_sv[0])
+                                      rfile=cm.rel_file(args.seedext_vb, data_root), pos=pos_sv[0])
         run_checks("seedext_V0", s0, core, v5j, is_p3, False, fnd, rd=rd, bundle="H-8",
-                   rfile=cm.rel_file(args.seedext_v0, repo), pos=pos_s0[0])
+                   rfile=cm.rel_file(args.seedext_v0, data_root), pos=pos_s0[0])
         se["VB"] = seedext("seedext_VB", sv, vb, fnd)
         se["V0"] = seedext("seedext_V0", s0, v0, fnd)
         gs = {}
@@ -686,7 +687,7 @@ def build_parser():
                    help="T4h folder (rev12 R12-1 / rev11 R11-2): only when none of the J-P3 input files "
                         "(noise VB, H-6, seedext VB) has a convention folder <stem>_t4h/ or t4h/, at most one")
     n.add_argument("--dg3-key-source", default=None,
-                   help=f"dg3-substituted key source (supplement 2-1, default <repo>/{DG3_KEY_SOURCE}); its sha256 "
+                   help=f"dg3-substituted key source (supplement 2-1, default <data root>/{DG3_KEY_SOURCE}); its sha "
                         "must be the rev1 appendix B value (else S-11, not judged)")
     return ap
 

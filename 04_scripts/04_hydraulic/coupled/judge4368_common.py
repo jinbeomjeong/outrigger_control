@@ -141,10 +141,32 @@ SEALED_RULES = (
         "v5_resume_4368_rules_rev25.md",
         "c0b778fd3f53996a2caed37e373975afea591b3c798784843cb9e7eeaac6f233",
     ),
+    (
+        "v5_resume_4368_rules_rev26.md",
+        "f6591836a205dd52c698bbb613dbe4d74bfdc4b5a318dcb0d7873e9bb02c3b73",
+    ),
 )
-"""The original and rev1 .. rev25 (26 revisions), compared raw (rev2 R2-9: sealed rule files are
+"""The original and rev1 .. rev26 (27 revisions), compared raw (rev2 R2-9: sealed rule files are
 ``-text``; rev7 R7-7 .. rev12 R12-6 for rev7 .. rev12; R4 common block RD-2, rev16 R16-13 and the
-R4 bullets of rev17 .. rev25: the R4 harness tools check the 26 revisions)."""
+R4 bullets of rev17 .. rev25: the R4 harness tools check the 26 revisions; rev26 2 RD-2: rev26 is
+one more cell of the same ``rules_seal.revisions`` form, :func:`seal_report`)."""
+
+TAG_MODE_4368 = "4368"
+TAG_MODE_IMUA = "imua"
+TAG_MODES = (TAG_MODE_4368, TAG_MODE_IMUA)
+IMUA_TAG_SUFFIX = "_IMUA"
+"""Rev26 1.1 mode row (same values as ``resume4368_judge``): ``--tag-mode`` 4368 (default) keeps
+the rules 4.1 tags, ``imua`` (TA only) appends ``_IMUA``; never written into an output."""
+
+
+def tag_in_mode(tag_4368: str | None, mode: str) -> str | None:
+    """A rules 4.1 tag as the rev26 tag mode expects it; only ever appends (never cuts) a
+    suffix."""
+    if mode not in TAG_MODES:
+        raise ValueError(f"tag mode {mode!r} is not one of {TAG_MODES}")
+    if tag_4368 is None or mode == TAG_MODE_4368:
+        return tag_4368
+    return tag_4368 + IMUA_TAG_SUFFIX
 
 F_MIN_N = 9414.589
 """Rules 2 / rev3 R3-C4: YAML ``control.F_min_cylinder_N`` (9.415 kN is its rounded display)."""

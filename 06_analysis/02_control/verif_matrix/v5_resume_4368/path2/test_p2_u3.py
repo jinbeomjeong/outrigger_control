@@ -323,7 +323,7 @@ def test_r4_g5_g6_lists_and_r72_in_transition(tmp_path):
     v0 = write(tmp_path, "u3_g6_V0.json", [g6full(1), g6full(2)])
     vb = write(tmp_path, "u3_g6_VB.json", [g6full(1, "VB"), g6full(2, "VB", gates={"G6-5_rut_stroke": False})])
     out, f = u3.recount_u3([{"setting": "V0", "path": v0}, {"setting": "VB", "path": vb}], None, IS_P3,
-                           repo=None)
+                           data_root=None)
     assert out["vb_unique_fail"] == ["g6|H1|J1|B|top|k2"]
     rows = out["G-5_list"]["rows"]
     assert rows == [{"bundle": "H-3", "result_file": Path(vb).as_posix(), "position": "records[1]",
