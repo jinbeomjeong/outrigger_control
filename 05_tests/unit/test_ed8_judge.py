@@ -9,7 +9,6 @@ import json
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -140,9 +139,11 @@ def test_census_hash_merge_across_stages() -> None:
     assert outcome["cells"]["cells"]["C-J"]["N"]["failures"] == 1
 
 
-def test_selection_unit_ids_ignore_the_setting() -> None:
-    units = [unit("a", "C-J"), unit("b", "C-S", setting="VBNslow")]
-    jobs = [{**units[1]["job"], "setting": "VBMslow"}]
+def test_selection_unit_ids_match_the_setting_too() -> None:
+    # control-expert decision 3.3 5: the same plain job of another setting is not selected
+    units = [unit("a", "C-S", setting="VBNfast"), unit("b", "C-S", setting="VBNslow")]
+    units[0]["job"] = dict(units[1]["job"], setting="VBNfast")
+    jobs = [dict(units[1]["job"], setting="VBNslow")]
     assert ed8.selection_unit_ids(units, jobs) == ["b"]
 
 
@@ -338,54 +339,138 @@ def test_exit_codes_of_statuses(status, code) -> None:
     assert ed8.EXIT_OF_STATUS[status] == code
 
 
-def test_stage5_main_end_to_end_with_stubbed_readings(tmp_path: Path, monkeypatch,
-                                                      stubbed) -> None:
-    """Producer-shaped files (key file, run_v5 V0 lines, step record, grid files) with the CWD
-    elsewhere; only the 436.8 metric reading and the A/A item judgement are stubs."""
+def producer_v0_line(job: dict, sha: str, starts: list) -> dict:
+    """The run_v5 V0 line form (``run_one`` keys; control-expert decision 1.5)."""
+    return {"job": job, "commands_sha256": sha, "controller_tag": ed8.V0_CONTROLLER_TAG,
+            "hydraulic_options": None, "hydraulics_record": None,
+            "head_only_declared": False, "resume_k1": {}, "review_record": {},
+            "event_output": {"reapproach_starts": starts}}
+
+
+def write_stage5_inputs(tmp_path: Path, monkeypatch, n_slots: int = 230,
+                        edit=None) -> list[str]:
+    """Key file (registered in run_v5's sealed table for the test), grid keys, the three
+    stage 5 outputs with their step records; returns the stage5 arguments."""
+    import run_v5
+
     slots = []
-    for index in range(230):
-        line = slot_line(1)
+    for index in range(n_slots):
+        line = slot_line(3)
         line["slot"] = f"s{index:03d}"
-        line["v0_pair"]["job"]["offset_s"] = 0.0125 + index
-        line["job"]["offset_s"] = 0.0125 + index
-        line["aa_order"][0]["offset_s"] = 0.025 + index
+        for job in (line["v0_pair"]["job"], line["job"]):
+            job["offset_s"] = 0.0125 + index
+        for rank, job in enumerate(line["aa_order"]):
+            job["offset_s"] = 0.025 * (rank + 1) + index
         slots.append(line)
     keys_path = tmp_path / "heldout_g_ed8.json"
     keys_path.write_text(json.dumps({"expected_lines": len(slots), "lines": slots}),
                          encoding="utf-8")
+    keys_sha = hashlib.sha256(keys_path.read_bytes()).hexdigest()
+    monkeypatch.setitem(ed8.PINNED_SHA256, "heldout_keys", keys_sha)
+    monkeypatch.setattr(run_v5, "ED8_KEY_FILE_SHA256", {keys_path.name: keys_sha})
     grid_keys = tmp_path / "grid.json"
     grid_keys.write_text(json.dumps({"lines": []}), encoding="utf-8")
-    monkeypatch.setitem(ed8.PINNED_SHA256, "heldout_keys",
-                        hashlib.sha256(keys_path.read_bytes()).hexdigest())
     monkeypatch.setitem(ed8.PINNED_SHA256, "grid_keys",
                         hashlib.sha256(grid_keys.read_bytes()).hexdigest())
-    monkeypatch.setattr(ed8, "identity_defects", lambda rows: [])
-    folder = tmp_path / "runs" / "ho_v0_a1"
-    folder.mkdir(parents=True)
-    rows_path = folder / "ed8_heldout_v0.jsonl"
-    lines = []
+    outputs = {"ed8_heldout_v0": [], "ed8_heldout_aa2": [], "ed8_heldout_aa3": []}
     for index, line in enumerate(slots):
-        lines.append(v0_line(line["v0_pair"]["job"], f"c{index}", []))
-        lines.append(v0_line(line["aa_order"][0], f"a{index}", []))
-    rows_path.write_text("".join(json.dumps(row) + "\n" for row in lines), encoding="utf-8")
-    done = tmp_path / "runs" / "ho_v0.done"
-    done.write_text(json.dumps({"exit_code": 0, "commit": gate.RUN_COMMIT, "folder": str(folder),
-                                "codes": {"identity_end": {"head": gate.RUN_COMMIT,
-                                                           "is_clean": True}}}),
-                    encoding="utf-8")
+        outputs["ed8_heldout_v0"] += [
+            producer_v0_line(line["v0_pair"]["job"], f"c{index}", []),
+            producer_v0_line(line["aa_order"][0], f"a{index}", [])]
+        outputs["ed8_heldout_aa2"].append(producer_v0_line(line["aa_order"][1], f"b{index}", []))
+        outputs["ed8_heldout_aa3"].append(producer_v0_line(line["aa_order"][2], f"d{index}", []))
+    if edit is not None:
+        edit(outputs)
+    arguments = ["stage5", "--keys", str(keys_path), "--grid-keys", str(grid_keys),
+                 "--grid-root", str(tmp_path)]
+    for name, rows in outputs.items():
+        folder = tmp_path / "runs" / f"{name}_a1"
+        folder.mkdir(parents=True)
+        path = folder / f"{name}.jsonl"
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        done = tmp_path / "runs" / f"{name}.done"
+        done.write_text(json.dumps({"exit_code": 0, "commit": gate.RUN_COMMIT,
+                                    "folder": str(folder),
+                                    "codes": {"identity_end": {"head": gate.RUN_COMMIT,
+                                                               "is_clean": True}}}),
+                        encoding="utf-8")
+        arguments += ["--v0-rows", str(path), "--step-done", str(done)]
+    return arguments
+
+
+def run_stage5(tmp_path: Path, monkeypatch, arguments: list[str]) -> tuple[int, dict]:
     elsewhere = tmp_path / "cwd"
-    elsewhere.mkdir()
+    elsewhere.mkdir(exist_ok=True)
     monkeypatch.chdir(elsewhere)
-    out = tmp_path / "ho_k_selection.json"
-    code = ed8.main(["stage5", "--keys", str(keys_path), "--v0-rows", str(rows_path),
-                     "--step-done", str(done), "--grid-keys", str(grid_keys), "--grid-root",
-                     str(tmp_path), "--out", str(out)])
-    report = json.loads(out.read_text(encoding="utf-8"))
+    out = tmp_path / f"ho_{len(list(tmp_path.glob('ho_*.json')))}.json"
+    code = ed8.main([*arguments, "--out", str(out)])
+    return code, json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_stage5_main_end_to_end_with_the_real_identity(tmp_path: Path, monkeypatch,
+                                                       stubbed) -> None:
+    """Producer-shaped files (key file, three run_v5 V0 outputs, step records, grid files)
+    with the CWD elsewhere; the identity is the real one (audit B-3), only the 436.8 metric
+    reading and the A/A item judgement are stubs."""
+    code, report = run_stage5(tmp_path, monkeypatch,
+                              write_stage5_inputs(tmp_path, monkeypatch))
     assert code == 0 and report["status"] == "frozen" and report["merged"] is True
+    assert report["identity_defects"] == []
     assert report["layers"]["N"]["n"] == 230 and report["layers"]["N"]["n_aa"] == 230
     assert report["mde80_definition"] == rules.MDE80_DEFINITION
     assert report["aa_summary"]["N"]["pairs"] == 230
     assert report["run_commit"] == gate.RUN_COMMIT
+    assert len(report["inputs"]["v0_rows"]) == 3
+
+
+def test_stage5_identity_problem_is_a_setting_defect_and_k_is_not_frozen(
+        tmp_path: Path, monkeypatch, stubbed) -> None:
+    def tag_one(outputs):
+        outputs["ed8_heldout_aa2"][5]["controller_tag"] = ed8.ED8_P3_OFF_TAG
+
+    code, report = run_stage5(tmp_path, monkeypatch,
+                              write_stage5_inputs(tmp_path, monkeypatch, edit=tag_one))
+    assert code == 2 and report["status"] == "setting_defect"
+    assert "layers" not in report and len(report["identity_defects"]) == 1
+    assert stubbed == []  # no A/A pair was judged
+
+
+@pytest.mark.parametrize("case", ["missing", "repeated", "extra"])
+def test_stage5_incomplete_outputs_are_not_judgeable(tmp_path: Path, monkeypatch, stubbed,
+                                                     case) -> None:
+    def change(outputs):
+        rows = outputs["ed8_heldout_aa3"]
+        if case == "missing":
+            rows.pop()
+        elif case == "repeated":
+            rows.append(dict(rows[0]))
+        else:
+            rows.append(producer_v0_line(r12(99.0), "x", []))
+
+    code, report = run_stage5(tmp_path, monkeypatch,
+                              write_stage5_inputs(tmp_path, monkeypatch, edit=change))
+    assert code == 2 and report["status"] == "not_judgeable"
+    assert report["status_basis"]["setting_defects"] == [] and "layers" not in report
+
+
+def test_stage5_two_files_are_not_judgeable(tmp_path: Path, monkeypatch, stubbed) -> None:
+    arguments = write_stage5_inputs(tmp_path, monkeypatch)
+    cut = arguments.index("--v0-rows", arguments.index("--v0-rows") + 1)
+    arguments = arguments[:cut] + arguments[cut + 4:]  # drop the aa2 file and its record
+    code, report = run_stage5(tmp_path, monkeypatch, arguments)
+    assert code == 2 and report["status"] == "not_judgeable"
+
+
+def test_stage5_identity_and_completeness_together_is_a_setting_defect(
+        tmp_path: Path, monkeypatch, stubbed) -> None:
+    def both(outputs):
+        outputs["ed8_heldout_aa3"].pop()
+        outputs["ed8_heldout_v0"][0]["ed8_settings"] = {}
+
+    code, report = run_stage5(tmp_path, monkeypatch,
+                              write_stage5_inputs(tmp_path, monkeypatch, edit=both))
+    assert code == 2 and report["status"] == "setting_defect"
+    assert report["status_basis"]["not_judgeable"]
 
 
 # ------------------------------------------------------------------------------ 12a / 12b
@@ -443,49 +528,130 @@ def test_12b_edition_8_names_and_restore() -> None:
     assert (judge7.SETTING_OF_ARM, ed7.RUN_COMMIT, ed7.SPEC_V7_SHA256) == before
 
 
-def test_12b_case_of_key_drops_only_the_seed() -> None:
-    assert judge12b.case_of_key("L2|s40|g6|56|ref|J2|top|Fs0") == "L2|g6|56|ref|J2|top|Fs0"
-    assert judge12b.case_of_key("L2|s50|g6|56|ref|J2|top|Fs0") == "L2|g6|56|ref|J2|top|Fs0"
-    assert judge12b.case_of_key("L2|g6|56") == "L2|g6|56"
+FOUR_PLAN = {"faults": {f"cand=current#L2|s{40 + i % 2}|c{i}|x": {} for i in range(1, 5)}}
+"""Four plan cases with the r79 key prefix (audit F-1 form)."""
 
 
-def test_12b_four_case_record(tmp_path: Path) -> None:
-    plan = {"faults": {"cand=current#L2|s40|g6|56|ref|J2|top|Fs0": {},
-                       "cand=current#L2|s41|ref|16|J1|B|0,0": {}}}
-    cases = judge12b.plan_cases(plan)
-    folder = tmp_path / "t4h"
-    folder.mkdir()
-    np.savez(folder / "a.npz", t_s=np.array([0.0, 1.0]))  # stall arrays missing
-    blocks = {"b1": ({"results": [
-        {"key": "L2|s50|g6|56|ref|J2|top|Fs0", "t4h_file": "a.npz"},
-        {"key": "L2|s50|g6|99|ref|J2|top|Fs0", "t4h_file": "b.npz"}]}, folder),
-        "b2": ({"results": [{"key": "L2|s51|g6|56|ref|J2|top|Fs0", "error": "x"}]}, None)}
-    record = judge12b.four_case_record(cases, blocks)
-    assert record["cases_in_12b_frame"] == ["L2|g6|56|ref|J2|top|Fs0"]
-    assert record["cases_not_found"] == ["L2|ref|16|J1|B|0,0"]
-    assert record["vbkn0_lines"] == 3 and record["vbkn0_lines_without_four_cases"] == 1
-    assert record["cases_without_four"] == 1
-    signatures = record["four_case_vbkn0_lines"]
-    assert [s["stall_signature"] for s in signatures] == [None, None]
-    assert [s["error"] for s in signatures] == [False, True]
+def four_case_inputs(monkeypatch, tmp_path: Path):
+    """A 167-case frame (the four cases and 163 others) and VBKN0 b1 / b2 lines with prefixed
+    keys; the line category is read from the row (``classify_line`` stub)."""
+    import jp3_12b_judge as judge
+
+    monkeypatch.setattr(judge, "classify_line", lambda line: line.row["cat"])
+    cells = {"c1": "tau_C", "c2": "tau_R", "o1": "tau_C", "o2": "tau_R"}
+    cases = [f"L2|c{i}|x" for i in range(1, 5)] + [f"L2|o{i}|x" for i in range(1, 164)]
+    selection = {"cell_table": [{"case": case, "phase": cells.get(case.split("|")[1], "tau_C")}
+                                for case in cases]}
+    plan = {"b1": {"c1": ("opportunity", 10.0), "c2": ("vbk0_ready_unreached", None),
+                   "o1": ("opportunity", 10.0), "o2": ("no_trigger", None)},
+            "b2": {"c1": ("opportunity", 50.0), "c2": ("opportunity", 5.0),
+                   "o1": ("opportunity", 12.0), "o2": ("opportunity", 3.0)}}
+    blocks = {}
+    for block, lines in plan.items():
+        seed = 50 if block == "b1" else 51
+        blocks[block] = {}
+        for name, (category, ready) in lines.items():
+            key = f"L2|s{seed}|{name}|x"
+            row = {"key": f"cand=current#{key}", "cat": category, "base": {"t_ready_s": ready}}
+            blocks[block][key] = judge.Line(key, row, tmp_path / f"{block}_{name}.npz")
+    return selection, blocks
 
 
-def test_12b_four_case_refuses_another_plan_and_outside_files(tmp_path: Path, monkeypatch) -> None:
+def decided(inputs: dict, used=("b1", "b2")) -> dict:
+    return {"status": "decided", "blocks_used": list(used),
+            "p_pred": {**inputs, "k_allow": 7, "p_n23_gt_k": 0.05}}
+
+
+def test_12b_plan_cases_use_case_of_with_the_prefix() -> None:
+    # audit F-1: the prefix and the seed token come off (jp3_12b_judge.case_of)
+    assert judge12b.plan_cases(FOUR_PLAN) == ["L2|c1|x", "L2|c2|x", "L2|c3|x", "L2|c4|x"]
+
+
+def test_12b_four_case_record_p_pred_inputs_by_hand(tmp_path: Path, monkeypatch) -> None:
+    selection, blocks = four_case_inputs(monkeypatch, tmp_path)
+    stats = __import__("jp3_12b_ppred").input_statistics(selection, blocks)
+    decision = decided(judge12b.p_pred_inputs(stats, None))
+    record = judge12b.four_case_record(judge12b.plan_cases(FOUR_PLAN), selection, blocks,
+                                       decision)
+    every, minus = record["p_pred_inputs"]["all"], record["p_pred_inputs"]["without_four"]
+    assert (every["K_c"], every["N_c"]) == ({"tau_C": 0, "tau_R": 1}, {"tau_C": 4, "tau_R": 3})
+    assert (every["a30"], every["n_both"], every["replay_lines"]) == (1, 2, 6)
+    assert every["left_out_lines"] == {"no_trigger": 1, "pre_trigger_fallback": 0}
+    assert (minus["K_c"], minus["N_c"]) == ({"tau_C": 0, "tau_R": 0}, {"tau_C": 2, "tau_R": 1})
+    assert (minus["a30"], minus["n_both"], minus["replay_lines"]) == (0, 1, 3)
+    assert record["p_pred_inputs"]["b4"] == "not used"
+    assert record["frame"] == {"n_cases": 167, "cases_in_frame": judge12b.plan_cases(FOUR_PLAN),
+                               "cases_not_in_frame": []}
+    assert record["n_cases_without_four"] == 163 and record["all_equals_decision"] is True
+    assert record["p_pred_inputs"]["four"]["L2|c2|x"] == {"cell": "tau_R", "k": 1, "n": 2}
+    assert [line["case"] for line in record["four_case_vbkn0_lines"]] == [
+        "L2|c1|x", "L2|c2|x", "L2|c1|x", "L2|c2|x"]
+    assert len(record["record_failures"]) == 4  # no T4h: signature failure (3), a record
+    assert '"k_allow"' not in json.dumps(record)  # no k_allow key (the rule text names it)
+
+
+def test_12b_four_case_all_other_than_the_decision_is_a_setting_defect(
+        tmp_path: Path, monkeypatch) -> None:
+    selection, blocks = four_case_inputs(monkeypatch, tmp_path)
+    stats = __import__("jp3_12b_ppred").input_statistics(selection, blocks)
+    inputs = judge12b.p_pred_inputs(stats, None)
+    inputs["a30"] += 1
+    with pytest.raises(gate.SettingDefect, match="other than the decision"):
+        judge12b.four_case_record(judge12b.plan_cases(FOUR_PLAN), selection, blocks,
+                                  decided(inputs))
+
+
+def test_12b_four_case_outside_the_frame_is_a_setting_defect(tmp_path: Path,
+                                                            monkeypatch) -> None:
+    selection, blocks = four_case_inputs(monkeypatch, tmp_path)
+    selection["cell_table"][3]["case"] = "L2|other|x"
+    with pytest.raises(gate.SettingDefect, match="outside the 12b frame"):
+        judge12b.four_case_record(judge12b.plan_cases(FOUR_PLAN), selection, blocks,
+                                  decided({}))
+    with pytest.raises(gate.SettingDefect, match="distinct P8-14 cases"):
+        judge12b.four_case_record(["L2|c1|x"], selection, blocks, decided({}))
+
+
+def test_12b_four_case_with_b4(tmp_path: Path, monkeypatch) -> None:
+    import jp3_12b_judge as judge
+    import jp3_12b_ppred as ppred
+
+    selection, blocks = four_case_inputs(monkeypatch, tmp_path)
+    blocks["b4"] = {}
+    for name, category in (("c3", "opportunity"), ("o3", "vbk0_ready_unreached")):
+        key = f"L2|s53|{name}|x"
+        blocks["b4"][key] = judge.Line(key, {"key": key, "cat": category,
+                                             "base": {"t_ready_s": 1.0}}, tmp_path / "x.npz")
+    stats = ppred.input_statistics(selection, blocks)
+    decision = decided(judge12b.p_pred_inputs(stats, ppred.b4_input(blocks["b4"])),
+                       ("b1", "b2", "b4"))
+    record = judge12b.four_case_record(judge12b.plan_cases(FOUR_PLAN), selection, blocks,
+                                       decision)
+    assert record["p_pred_inputs"]["all"]["b4"]["opportunities"] == 1
+    assert record["p_pred_inputs"]["without_four"]["b4"]["opportunities"] == 0
+    assert record["p_pred_inputs"]["without_four"]["b4"]["K_TRw"] == 1
+
+
+def test_12b_four_case_refuses_another_plan_and_outside_files(tmp_path: Path,
+                                                             monkeypatch) -> None:
     plan = tmp_path / "plan.json"
     plan.write_text(json.dumps({"faults": {}}), encoding="utf-8")
+    common = ["four-case", "--selection", str(plan), "--selection-sha256", "0" * 64,
+              "--decision", str(plan), "--vbk0", f"b1={plan}", "--vbk0-t4h", f"b1={tmp_path}",
+              "--step-done", str(tmp_path / "x.done")]
     out = tmp_path / "r.json"
-    code = judge12b.main(["four-case", "--p814-plan", str(plan), "--vbk0", f"b1={plan}",
-                          "--step-done", str(tmp_path / "x.done"), "--out", str(out)])
+    code = judge12b.main([*common, "--p814-plan", str(plan), "--out", str(out)])
     assert code == gate.EXIT_STOP
     assert json.loads(out.read_text(encoding="utf-8"))["status"] == "setting_defect"
     monkeypatch.setattr(judge12b, "P814_PLAN_SHA256",
                         hashlib.sha256(plan.read_bytes()).hexdigest())
+    common[common.index("--selection-sha256") + 1] = hashlib.sha256(
+        plan.read_bytes()).hexdigest()
     out2 = tmp_path / "r2.json"
-    code = judge12b.main(["four-case", "--p814-plan", str(plan), "--vbk0", f"b1={plan}",
-                          "--step-done", str(tmp_path / "x.done"), "--out", str(out2)])
+    code = judge12b.main([*common, "--p814-plan", str(plan), "--out", str(out2)])
     report = json.loads(out2.read_text(encoding="utf-8"))
     assert code == gate.EXIT_STOP and report["status"] == "setting_defect"
-    assert "step" in report["reason"]
+    assert "step" in report["reason"] and "decision" in report["reason"]
 
 
 # ------------------------------------------------------------------------------ stage assembly

@@ -107,7 +107,7 @@ def test_arm_pairs_judged_pair_with_other_commands_fails(part) -> None:
     assert report["status"] == "failed" and len(report["differing"]) == 1
 
 
-@pytest.mark.parametrize("part", sorted(gate.ARM_PAIRS))
+@pytest.mark.parametrize("part", sorted(set(gate.ARM_PAIRS) - gate.UNREAD_PAIRS_LEFT_OUT))
 def test_arm_pairs_without_the_record_are_not_judgeable_never_zero(part) -> None:
     rows = pair_rows(part, gate.MIN_SAME_PAIRS[part] + 3)
     on_arm = gate.ARM_PAIRS[part][0]
@@ -115,6 +115,41 @@ def test_arm_pairs_without_the_record_are_not_judgeable_never_zero(part) -> None
     rows += [bare, probe_line(gate.ARM_PAIRS[part][1], 999, with_records=False)]
     report = gate.judge_arm_pairs(part, rows, no_meta)
     assert report["status"] == "not_judgeable" and len(report["unread"]) == 1
+
+
+def r79_probe_line(arm: str, index: int, folder: Path | None = None) -> dict:
+    """The ed8_probe r79 line form (audit B-1): a job of ``r79_key`` and ``setting`` only, no
+    edition 8 record on the line, the T4h in an ``r79_<setting>`` sub-folder."""
+    return {"job": {"r79_key": f"cand=current#L2|s40|g6|{50 + index}|ref|J1|top|Fs0",
+                    "setting": f"P8-KM0-{arm}"},
+            gate.PROBE_BLOCK: {"arm": arm, "plant": "KM0"},
+            "commands_sha256": sha(f"r{index}"), "t4h_file": f"r79_{index}_{arm}.npz"}
+
+
+def p815_rows_with_r79(vbm_pairs: int) -> list[dict]:
+    rows = pair_rows("p815", vbm_pairs)
+    for index in range(4):
+        rows += [r79_probe_line("a8", index), r79_probe_line("a8_l2_off", index)]
+    return rows
+
+
+def test_b1_p815_r79_pairs_are_left_out_and_recorded(tmp_path: Path) -> None:
+    rows_path = tmp_path / "p815.jsonl"
+    folder = tmp_path / "p815_t4h" / "r79_VBKM0"  # the r79 sub-folder: never read as a record
+    folder.mkdir(parents=True)
+    report = gate.judge_arm_pairs("p815", p815_rows_with_r79(23), gate.line_lookup(rows_path))
+    assert report["status"] == "pass" and report["judged_pairs"] == 23
+    assert len(report["unread"]) == 4
+    assert report["record_failures"] == ["(1) 3.8 record key missing: 4 pairs left out of the "
+                                         "judged pairs"]
+    assert report["status_basis"] == {"failures": [], "setting_defects": [],
+                                      "not_judgeable": []}
+
+
+def test_b1_p815_needs_20_pairs_after_the_r79_pairs_are_left_out() -> None:
+    report = gate.judge_arm_pairs("p815", p815_rows_with_r79(19), no_meta)
+    assert report["status"] == "not_judgeable"
+    assert report["status_basis"]["not_judgeable"] == ["p815: 19 judged pairs < 20"]
 
 
 def test_p85_other_scales_are_not_judged_pairs() -> None:
@@ -148,11 +183,17 @@ def test_p815_waiver_used_lines_are_not_judged() -> None:
 
 
 def test_p815_waiver_count_that_is_not_an_integer_is_unread() -> None:
+    # B-1 (가): an unread record is never read as "no waiver"; the pair is left out
     rows = pair_rows("p815", 21)
     rows[0][gate.ED8_RECORD_KEY]["twist_waiver"] = {"n_waiver_done": None,
                                                     "n_waiver_periods": 0}
     report = gate.judge_arm_pairs("p815", rows, no_meta)
-    assert report["status"] == "not_judgeable"
+    assert report["judged_pairs"] == 20 and len(report["unread"]) == 1
+    assert report["record_failures"] and report["status"] == "pass"
+    rows = pair_rows("p815", 20)
+    rows[0][gate.ED8_RECORD_KEY]["twist_waiver"] = {"n_waiver_done": None,
+                                                    "n_waiver_periods": 0}
+    assert gate.judge_arm_pairs("p815", rows, no_meta)["status"] == "not_judgeable"
 
 
 def test_arm_pair_with_a_missing_arm_is_a_setting_defect() -> None:

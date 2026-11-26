@@ -24,6 +24,8 @@ a clean end identity at that head, every output inside the step folder) and writ
 ``p815``   P8-15: arms ``a8`` / ``a8_l2_off``. A pair whose on-arm line never used the L-2
            waiver (``ed8_record.twist_waiver``: ``n_waiver_done`` 0 and ``n_waiver_periods``
            0) must have the same ``commands_sha256``; fewer than 20 such pairs: not judgeable.
+           A pair whose on-arm line has no ``ed8_record`` (the four r79 keys) is left out
+           and listed as record failure (1) (``record_failures``; user decision 2026-11-26).
 ``t8``     P8-1: ``run_v5 ed8_t8`` (22 jobs x VBN, VBN0): a pair without
            ``WARN_ROD_PRESSURE_FALLBACK`` on both lines has the same ``commands_sha256``.
 
@@ -97,6 +99,11 @@ WAIVER_USE_COUNTS = ("n_waiver_done", "n_waiver_periods")
 """확인 필요 4 (P8-15 "면제가 한 번도 쓰이지 않은 줄"; one place): every one of these
 counts of the on-arm ``ed8_record.twist_waiver`` is 0 (DONEs by the waiver and completion
 tests the waiver passed)."""
+UNREAD_PAIRS_LEFT_OUT = frozenset({"p815"})
+"""User decision 2026-11-26 (audit B-1 (가)): a P8-15 pair whose on-arm line has no
+``ed8_record`` (the four r79 keys) is left out of the judged pairs and recorded as record
+failure (1) of spec 10; the remaining pairs must still reach 20. P8-5 / P8-8 keep "not
+judgeable" for a pair without its record."""
 RULE_OF_PART = {"p85": "P8-5", "p88": "P8-8", "p815": "P8-15"}
 PROBE_STIFFNESS_RECORD_KEY = "probe_stiffness_record"
 ED8_RECORD_KEY = "ed8_record"
@@ -363,7 +370,11 @@ def judge_arm_pairs(part: str, rows: list[dict],
     if differing:
         basis["failures"].append(f"{part}: judged pairs with other commands: {len(differing)}")
     basis["setting_defects"] += [f"pairing: {len(problems)} keys"] if problems else []
-    if unread:
+    record_failures = []
+    if unread and part in UNREAD_PAIRS_LEFT_OUT:
+        record_failures.append(f"(1) 3.8 record key missing: {len(unread)} pairs left out of "
+                               f"the judged pairs")
+    elif unread:
         basis["not_judgeable"].append(f"{part}: pairs without the record: {len(unread)}")
     if hashless:
         basis["not_judgeable"].append(f"{part}: judged pairs without a hash: {len(hashless)}")
@@ -372,7 +383,7 @@ def judge_arm_pairs(part: str, rows: list[dict],
     return _finish({"rule": f"spec v8 12 {RULE_OF_PART[part]}",
                     "arms": list(arms), "pairs": len(pairs), "judged_pairs": selected,
                     "differing": differing, "unread": unread, "hashless": hashless,
-                    "pairing_problems": problems}, basis)
+                    "pairing_problems": problems, "record_failures": record_failures}, basis)
 
 
 def line_lookup(rows_path: Path) -> Callable[[Mapping, str], object]:

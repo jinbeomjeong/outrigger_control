@@ -524,7 +524,9 @@ def heldout_judgement(units: Iterable[Mapping], selection: Mapping,
                       census_hashes: Iterable[str]) -> dict:
     """Spec 7.3 second alias, 7.5 recompute and 7.6 on the stage 8 VBN units.
 
-    The second alias is decided by hash alone before any count: a unit whose hash is a census
+    The slots of the stage 5 first aliases (``selection["first_aliases"]``) are left out
+    first (a record; 7.3 "빼고 기록", audit B-2). The second alias is decided by hash alone
+    before any count: a unit whose hash is a census
     treatment hash is an alias of a census unit (dropped, a record). The layer of a unit is
     its slot's stage 5 layer (N for all when E was merged). G' merging is 6.2 (a), (d), (e).
     k_N is recomputed with the frozen x_AA, n_AA and the new n_N; k_E stays 1. A layer with
@@ -537,13 +539,18 @@ def heldout_judgement(units: Iterable[Mapping], selection: Mapping,
     """
     if selection.get("status") != "frozen":
         raise RuleInputError(f"ho_k_selection status {selection.get('status')!r}")
+    if not isinstance(selection.get("first_aliases"), list):
+        raise RuleInputError("ho_k_selection without the first_aliases list")
+    first_aliases = set(selection["first_aliases"])
     census = set(census_hashes)
-    second_alias, kept = [], []
+    first_alias, second_alias, kept = [], [], []
     for unit in units:
         missing = [name for name in HELDOUT_UNIT_FIELDS if name not in unit]
         if missing or unit["commands_sha256"] is None:
             raise RuleInputError(f"held-out unit {unit.get('id')!r} without {missing or 'hash'}")
-        if unit["commands_sha256"] in census:
+        if unit["slot"] in first_aliases:  # spec 7.3: left out at stage 5 (audit B-2)
+            first_alias.append(unit["id"])
+        elif unit["commands_sha256"] in census:
             second_alias.append(unit["id"])
         else:
             kept.append(unit)
@@ -569,7 +576,8 @@ def heldout_judgement(units: Iterable[Mapping], selection: Mapping,
         status = "not_judgeable"
     else:
         status = "pass"
-    return {"status": status, "second_aliases": second_alias, "layers": layers,
+    return {"status": status, "first_aliases_left_out": first_alias,
+            "second_aliases": second_alias, "layers": layers,
             "merged_units": merged_units["merged"]}
 
 

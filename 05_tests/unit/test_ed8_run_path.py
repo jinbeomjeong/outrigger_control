@@ -24,7 +24,8 @@ RUN_COMMIT = "56849248371b4916e2fe683265e7abffdd6fb8d7"
 JUDGE_MODULES = ("jp3_ed8_rules.py", "jp3_ed8_gate_judge.py", "jp3_ed8_judge.py",
                  "jp3_tjr_judge_ed8.py", "jp3_12b_judge_ed8.py", "jp3_ed7_judge.py",
                  "jp3_ed7_rules.py", "jp3_12b_judge_ed7.py", "jp3_tjr_judge_ed7.py",
-                 "jp3_rev7_condition.py", "ed7_condition3_adoption.py")
+                 "jp3_rev7_condition.py", "ed7_condition3_adoption.py",
+                 "ed8_selection_keys.py")
 """The edition 8 judge modules of T8 (never in the run path)."""
 
 

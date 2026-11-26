@@ -21,13 +21,21 @@ Sub-commands (every one writes ``--out``, a new path, never overwritten):
               (base pass, treatment fail, layer of 6.3) are merged once over the census
               (6.2) and counted per stage and layer (allowance 0; an empty layer is
               ``not_applicable``). Records: merged-unit members, L-2 waiver lines, the
-              deadlock signature, the selection-used / other cells (``--selection-keys``).
-``stage5``    Spec 7.3 / 7.4 / 7.5 on the stage 5 V0 lines (``ed8_heldout_v0`` and, when
-              run, ``ed8_heldout_aa2`` / ``aa3``): first alias against the stored V0 grid runs
-              of the slot's cluster, layers, A/A pairs judged with the C-J (i) items (the
-              candidate V0 as the treatment, the condition V0 as the base), and the
-              ``ho_k_selection`` record (``status`` frozen / stop / not_judgeable).
-``heldout``   Spec 7.3 second alias, 7.5, 7.6 on the stage 8 VBN lines with the frozen
+              deadlock signature, the selection-used / other cells (``--selection-keys``,
+              pinned sha256, made by ``ed8_selection_keys.py``; matched by setting and plain
+              job, the file's expected counts asserted: 0 or another count = setting_defect).
+``stage5``    Spec 7.3 / 7.4 / 7.5 on the three stage 5 V0 outputs, in this order:
+              ``ed8_heldout_v0`` (678), ``ed8_heldout_aa2`` (339), ``ed8_heldout_aa3`` (339),
+              each exactly its batch jobs (another file count, a missing, repeated or extra
+              line: not judgeable). Every line first gets the V0 identity (control-expert
+              decision 1.3: tag ``final_C4G2_LAS_K1``, no options, no ③ record, none of
+              ``V0_ABSENT_KEYS``; a problem = setting_defect); only without identity or
+              completeness problems: the first alias against the stored V0 grid runs of the
+              slot's cluster, layers, A/A pairs judged with the C-J (i) items (the candidate V0
+              as the treatment, the condition V0 as the base), and the ``ho_k_selection``
+              record (``status`` frozen / stop / not_judgeable).
+``heldout``   Spec 7.3 (the stage 5 first aliases left out, then the second alias), 7.5,
+              7.6 on the stage 8 VBN lines with the frozen
               ``ho_k_selection.json`` (sha256 given) and the census rows (their hashes):
               per-layer failures <= k (C-J (i) items), FAULT 0 and J-P3 on every line.
 ``cases``     P8-2: ``ed8_cases`` (E and F x VBN, LSN1 .. LSN4): identity, J-P3 judged rows
@@ -71,6 +79,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import math
 import sys
 import traceback
 from collections.abc import Iterable, Iterator, Mapping
@@ -99,6 +108,7 @@ PINNED_SHA256 = {
     "heldout_keys": "a18b5818734f1b10840c903fb9e4b5c140f619705048344f9ea48d16d3142ee5",
     "v0": "9ad749907c34c9e9efb77579a8ab6e3b1f86cdc32d36162c0029005ca545b29e",
     "grid_keys": "4e80e69bd2233b994853ae3f60ed0749f2c39c7dbb6390bc012b016efa5cf85b",
+    "selection_keys": "3f3753d92fa150ef83a8af38c7d490d2ba705efc08c513976b63b9b31af19e4a",
 }
 """Spec 5.1 / 7.2 and the header table: the inputs only the judge reads (another sha256 is a
 setting defect)."""
@@ -122,26 +132,138 @@ class SettingDefect(gate.SettingDefect):
 
 
 # ------------------------------------------------------------------------------ edition 7 reuse
+V0_SETTING = "V0"
+V0_CONTROLLER_TAG = "final_C4G2_LAS_K1"
+"""Control-expert decision 2026-11-26 1.3 (audit B-3): a stage 5 V0 line is the v5 default
+controller (spec 3.6 "기존 설정 그대로")."""
+V0_ABSENT_KEYS = ("lsb_components", "lsb_settings", "lsb_record", "probe_d6_settings",
+                  "probe_d6_record", "probe_stiffness_record", "ib_block_record", "ed8_settings",
+                  "ed8_record")
+"""Keys a V0 line has not (absent or None): an edition 6 / 7 / 8 controller or record switch
+mixed in otherwise."""
+ED8_SETTINGS_EXPECTED = {
+    "probe_k1_scale_settings": {"scale_mid_min_piston_travel_m": 5e-05},
+    "r8": {"stiffness_warning_range": [0.8, 3.6],
+           "lifted_reapproach": {"short_run_s": 0.5, "short_run_exit_samples": 4}},
+    "twist_completion_relax": {"locked_drift_waiver": True, "waiver_max_rise_N": 2500.0,
+                               "waiver_margin_N": 500.0}}
+"""Spec 3.3, 3.4, 3.7, 3.8 values of the top-level ``ed8_settings`` of a run_v5 edition 8 line
+(``verdict_runs.ed8_settings_meta``; control-expert decision 4.2, audit R-2)."""
+ED8_SETTINGS_REL_TOL = 1e-12
+
+
+def _matches(found, expected) -> bool:
+    """Exact match, floats within :data:`ED8_SETTINGS_REL_TOL` (bools and ints exact)."""
+    if isinstance(expected, dict):
+        return (isinstance(found, dict) and set(found) == set(expected)
+                and all(_matches(found[key], value) for key, value in expected.items()))
+    if isinstance(expected, list):
+        return (isinstance(found, list) and len(found) == len(expected)
+                and all(_matches(a, b) for a, b in zip(found, expected, strict=True)))
+    if isinstance(expected, float) and not isinstance(found, bool):
+        return (isinstance(found, int | float)
+                and math.isclose(found, expected, rel_tol=ED8_SETTINGS_REL_TOL, abs_tol=0.0))
+    return type(found) is type(expected) and found == expected
+
+
+def ed8_settings_problems(row: Mapping, expected: Mapping, *, whole_options: bool) -> list[str]:
+    """R-2 / A-4: a run_v5 edition 8 line (``whole_options``) carries the top-level
+    ``ed8_settings`` of :data:`ED8_SETTINGS_EXPECTED`; an r79 line carries the setting's
+    ``hydraulic_options.ed8_settings`` switches (line or T4h meta). Lines of a setting without
+    edition 8 options are not checked here."""
+    switches = (expected.get("hydraulic_options") or {}).get("ed8_settings")
+    if not switches:
+        return []
+    if whole_options:
+        found = row.get("ed8_settings")
+        if found is None:
+            return ["ed8_settings missing (spec 3.6)"]
+        return [] if _matches(found, ED8_SETTINGS_EXPECTED) else [
+            "ed8_settings differ from spec 3.3 / 3.4 / 3.7 / 3.8"]
+    found = (row.get("hydraulic_options") or {}).get("ed8_settings")
+    if found is None:
+        return ["hydraulic_options.ed8_settings missing (line and T4h meta)"]
+    return [] if _matches(found, switches) else ["hydraulic_options.ed8_settings differ"]
+
+
+def v0_identity_problems(row: Mapping) -> list[str]:
+    """Control-expert decision 1.3 on one stage 5 V0 line."""
+    problems = []
+    setting = (row.get("job") or {}).get("setting")
+    if setting != V0_SETTING:
+        problems.append(f"job.setting {setting!r} is not V0 (stage 5 runs V0 only)")
+    if row.get("controller_tag") != V0_CONTROLLER_TAG:
+        problems.append(f"controller_tag {row.get('controller_tag')!r} is not "
+                        f"{V0_CONTROLLER_TAG}")
+    for name in ("hydraulic_options", "hydraulics_record"):
+        if row.get(name) is not None:
+            problems.append(f"{name} is not null (no ③ record, no v5 options on V0)")
+    if row.get("head_only_declared") is True:
+        problems.append("head_only_declared true")
+    present = [name for name in V0_ABSENT_KEYS if row.get(name) is not None]
+    if present:
+        problems.append(f"keys of a later controller or record: {present}")
+    return problems
+
+
 @contextlib.contextmanager
 def ed8_identity() -> Iterator[None]:
     """The edition 7 identity reading with the edition 8 tags (restored after; the ③ rev 7
-    record identity, ``rule_revision`` 7 and edition 10902ffd, is unchanged in edition 8)."""
+    record identity, ``rule_revision`` 7 and edition 10902ffd, is unchanged in edition 8), plus
+    the ``ed8_settings`` checks of :func:`ed8_settings_problems` and the r79 view that also
+    takes ``hydraulic_options.ed8_settings`` from the T4h meta."""
     import jp3_ed7_judge as ed7
 
-    saved = (ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG)
+    saved = (ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG, ed7.ed7_identity_problems,
+             ed7.r79_identity_view)
+    base_problems, base_view = ed7.ed7_identity_problems, ed7.r79_identity_view
+
+    def problems(row, expected, *, whole_options=True):
+        return (base_problems(row, expected, whole_options=whole_options)
+                + ed8_settings_problems(row, expected, whole_options=whole_options))
+
+    def view(row, meta):
+        out = base_view(row, meta)
+        options = dict(out.get("hydraulic_options") or {})
+        meta_switches = ((meta or {}).get("hydraulic_options") or {}).get("ed8_settings")
+        if options.get("ed8_settings") is None and meta_switches is not None:
+            options["ed8_settings"] = meta_switches
+            out["hydraulic_options"] = options
+        return out
+
     ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG = ED8_TAG, ED8_P3_OFF_TAG
+    ed7.ed7_identity_problems, ed7.r79_identity_view = problems, view
     try:
         yield
     finally:
-        ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG = saved
+        (ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG, ed7.ed7_identity_problems,
+         ed7.r79_identity_view) = saved
+
+
+IDENTITY_EXCEPTIONS = (KeyError, TypeError, ValueError)
 
 
 def identity_defects(rows: Iterable[Mapping]) -> list[dict]:
-    """Spec 9 / 10 identity of every line against its ``run_v5`` setting (edition 8 tags)."""
+    """Spec 9 / 10 identity of every line: a V0 line by :func:`v0_identity_problems`, any
+    other against its ``run_v5`` setting (edition 8 tags and ``ed8_settings``). An identity
+    function that raises for one line makes that line's problem (control-expert A-5), never a
+    tool error."""
     import jp3_ed7_judge as ed7
 
+    out = []
     with ed8_identity():
-        return ed7.identity_defects(list(rows))
+        for row in rows:
+            setting = (row.get("job") or {}).get("setting")
+            try:
+                if setting == V0_SETTING:
+                    problems = v0_identity_problems(row)
+                else:
+                    problems = ed7.ed7_identity_problems(row, ed7.setting_identity(setting))
+            except (ed7.SettingDefect, ed7.NotJudgeable, *IDENTITY_EXCEPTIONS) as exc:
+                problems = [f"identity not computable: {exc}"]
+            if problems:
+                out.append({"job": row.get("job"), "problems": problems})
+    return out
 
 
 def jp3_of(rows: list[dict], folders: tuple[Path, ...]) -> dict:
@@ -550,17 +672,34 @@ def waiver_lines(rows: Iterable[Mapping]) -> list[dict]:
 
 
 def selection_unit_ids(units: Iterable[Mapping], selection_jobs: Iterable[Mapping]) -> list[str]:
-    """The census units whose job (without setting) is a selection-used key (13 13)."""
+    """The census units that are selection-used keys (5.2, 13 13): the same setting and the
+    same plain job (control-expert decision 3.3 5; a unit of another setting of the same job
+    is not a selection-used unit)."""
     import ed8_key_lists as keys
 
-    wanted = {keys.plain_job_key({k: v for k, v in job.items() if k != "setting"})
-              for job in selection_jobs}
-    out = []
-    for unit in units:
-        job = {k: v for k, v in unit["job"].items() if k != "setting"}
-        if keys.plain_job_key(job) in wanted:
-            out.append(unit["id"])
-    return out
+    wanted = {(job.get("setting"), keys.plain_job_key(job)) for job in selection_jobs}
+    return [unit["id"] for unit in units
+            if (unit["setting"], keys.plain_job_key(unit["job"])) in wanted]
+
+
+def selection_units_checked(units: list[Mapping], document: Mapping) -> list[str]:
+    """:func:`selection_unit_ids` against the file's ``expected`` counts.
+
+    Raises:
+        SettingDefect: No selection-used unit, or another total or stage count than the
+            file's ``expected`` (spec 10: an input defect outside the record-failure list).
+    """
+    found = selection_unit_ids(units, document["jobs"])
+    by_unit = {unit["id"]: unit["stage"] for unit in units}
+    by_stage = {stage: sum(by_unit[uid] == stage for uid in found) for stage in rules.STAGES}
+    expected = document.get("expected") or {}
+    if not found:
+        raise SettingDefect("selection keys: 0 census units matched")
+    if (len(found) != expected.get("unit_matches")
+            or by_stage != expected.get("by_stage")):
+        raise SettingDefect(f"selection keys: {len(found)} units {by_stage}, expected "
+                            f"{expected.get('unit_matches')} {expected.get('by_stage')}")
+    return found
 
 
 def census_outcome(stages: Mapping[str, dict], selection_ids: Iterable[str]) -> dict:
@@ -590,6 +729,7 @@ def judge_census(args: argparse.Namespace) -> dict:
     grid_input = pinned(args.grid_keys, "grid_keys")
     v0_input = pinned(args.v0, "v0")
     step = gate.checked_step(args.step_done, [args.rows])
+    selection_input = pinned(args.selection_keys, "selection_keys")
     selection = json.loads(Path(args.selection_keys).read_text(encoding="utf-8"))
     rows = gate.read_rows(args.rows)
     matched, problems = match_rows([line["job"] for line in document["lines"]], rows)
@@ -607,7 +747,8 @@ def judge_census(args: argparse.Namespace) -> dict:
               "C-D": cd_stage(by_stage["C-D"], folders, grid_keys, grid),
               "C-G": cg_stage(by_stage["C-G"], folders, grid)}
     all_units = [unit for stage in stages.values() for unit in stage["units"]]
-    outcome = census_outcome(stages, selection_unit_ids(all_units, selection["jobs"]))
+    selection_ids = selection_units_checked(all_units, selection)
+    outcome = census_outcome(stages, selection_ids)
     good_rows = [row for row in rows if "error" not in row]
     identity = identity_defects(good_rows)
     if identity:
@@ -615,12 +756,14 @@ def judge_census(args: argparse.Namespace) -> dict:
     report = {"rule": "jp3_remedy_spec_v8_rules.md 5, 6, 9, 10 (census), path 1, T8",
               "inputs": {"keys": keys_input, "rows": step, "v0": v0_input,
                          "grid_keys": grid_input,
-                         "selection_keys": {"path": str(args.selection_keys),
-                                            "sha256": gate.file_sha256(args.selection_keys)}},
+                         "selection_keys": selection_input},
               "stages": {name: _stage_report(stage) for name, stage in stages.items()},
               "merged_units": outcome["merge"]["merged"],
               "error_units": outcome["merge"]["error_units"],
               "cells": outcome["cells"], "selection_cells": outcome["selection_cells"],
+              "selection_units": selection_ids,
+              "selection_non_units": [entry for entry in selection.get("entries") or []
+                                      if not str(entry.get("census_role")).startswith("unit:")],
               "identity_defects": identity,
               "records": {"waiver_lines": waiver_lines(good_rows),
                           "deadlock": ed7.line_records(good_rows, folders)}}
@@ -728,20 +871,48 @@ def judge_stage5(args: argparse.Namespace) -> dict:
     steps = [gate.checked_step(done, [rows]) for done, rows in
              zip(args.step_done, args.v0_rows, strict=True)]
     rows = [row for path in args.v0_rows for row in gate.read_rows(path)]
-    rows_by = {run_v5.job_key(row["job"]): row for row in rows}
+    basis = _basis()
+    identity = identity_defects([row for row in rows if "error" not in row])
+    if identity:  # (b): never freeze k on lines of another identity
+        basis["setting_defects"].append(f"identity: {len(identity)} lines")
+    basis["not_judgeable"] += stage5_completeness(args.v0_rows, args.keys)  # (c)
+    report = {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8",
+              "inputs": {"keys": keys_input, "grid_keys": grid_input, "v0_rows": steps},
+              "identity_defects": identity}
+    if basis["setting_defects"] or basis["not_judgeable"]:
+        return {**report, "status_basis": basis, "status": rules.status_of(basis)}
+    rows_by = {run_v5.job_key(row["job"]): row for row in rows}  # 1:1 by (c)
     folders = tuple(folder for path in args.v0_rows
                     for folder in ed7.t4h_folders_of(path, gate.read_rows(path)))
     grid = GridStore(args.grid_root)
     hashes = stored_cluster_hashes(json.loads(Path(args.grid_keys).read_text("utf-8")), grid)
     slots = [slot_inputs(line, rows_by, folders, hashes) for line in document["lines"]]
-    selection = rules.stage5_selection(slots)
-    report = {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8",
-              "inputs": {"keys": keys_input, "grid_keys": grid_input, "v0_rows": steps},
-              **selection}
-    report["identity_defects"] = identity_defects([row for row in rows if "error" not in row])
-    if report["identity_defects"] and report["status"] != "stop":  # spec 10 order
-        report["status"] = "setting_defect"
-    return report
+    return {**report, **rules.stage5_selection(slots), "status_basis": basis}
+
+
+STAGE5_BATCHES = ("ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3")
+"""Control-expert decision A-1 (user decision 2026-11-26: aa2 and aa3 always run): the three
+stage 5 outputs, in this order, 678 + 339 + 339 lines."""
+
+
+def stage5_completeness(paths: list[Path], keys_path: Path) -> list[str]:
+    """A-1: exactly the three stage 5 files, each exactly the jobs of its batch
+    (``run_v5.heldout_v0_jobs``) one line each - a missing, repeated or extra line, or another
+    file count, is a not-judgeable reason."""
+    import run_v5
+
+    if len(paths) != len(STAGE5_BATCHES):
+        return [f"{len(paths)} --v0-rows files, {len(STAGE5_BATCHES)} expected "
+                f"({', '.join(STAGE5_BATCHES)})"]
+    problems = []
+    for path, batch in zip(paths, STAGE5_BATCHES, strict=True):
+        try:
+            jobs = run_v5.heldout_v0_jobs(Path(keys_path), batch)
+        except SystemExit as exc:  # the run_v5 key-file refusal
+            raise SettingDefect(f"held-out key file for {batch}: {exc}") from exc
+        _, found = match_rows(jobs, gate.read_rows(path))
+        problems += [f"{batch}: {problem}" for problem in found]
+    return problems
 
 
 # ------------------------------------------------------------------------------ G' stage 8
@@ -905,11 +1076,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.out.exists():
             print(json.dumps({"status": "not_judgeable", "reason": f"{args.out} exists"}))
             return gate.EXIT_STOP
+        import jp3_ed7_judge as ed7
+
         try:
             report = COMMANDS[args.command](args)
-        except (gate.SettingDefect, rules.RuleInputError) as exc:  # spec 10: input defect
-            report = _stopped(exc, "setting_defect")
-        except gate.NotJudgeable as exc:
+        except (gate.SettingDefect, rules.RuleInputError, ed7.SettingDefect) as exc:
+            report = _stopped(exc, "setting_defect")  # spec 10: an input defect (audit M-2)
+        except (gate.NotJudgeable, ed7.NotJudgeable) as exc:
             report = _stopped(exc, "not_judgeable")
         report.update(command=args.command, spec_v8_sha256=gate.SPEC_V8_SHA256,
                       run_commit=gate.RUN_COMMIT, judge_code=gate.code_identity())
