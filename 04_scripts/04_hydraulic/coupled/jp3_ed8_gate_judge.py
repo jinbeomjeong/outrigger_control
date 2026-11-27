@@ -8,8 +8,14 @@ a clean end identity at that head, every output inside the step folder) and writ
 
 ``p80``    P8-0: every ``ed7_probe.py --arms a2 --part all`` line of C8 (114) has the
            ``commands_sha256`` of the b46bdf8f reproduction line of the same job (pinned sha256
-           :data:`P80_REFERENCE_SHA256`); a missing, extra, duplicated, error or hash-less line
-           fails (a gate: "다르면 멈춤").
+           :data:`P80_REFERENCE_SHA256`); a missing, extra, duplicated, error or hash-less run
+           line fails (a gate: "다르면 멈춤"). The lines are joined by the producer's resume key
+           :func:`p80_job_key` (``run_v5.job_key``: the job without ``mask`` / ``t4h_dir``;
+           ``setting`` = ``P7-<plant>-a2`` names the plant and stays in the key, so do
+           ``_part`` / ``_r79_plan``). A reference line problem (an error, hash-less or
+           duplicated line) or a reference of not 114 distinct jobs is a setting defect (spec
+           10:345, an input outside the list) and the run is not compared against it
+           (``reference_compared`` false); run line problems stay failures.
 ``p816``   P8-16 at C8 (time point 2): ``p816_compare.compare`` against the P8-14
            ``raw/runs.jsonl`` (54 keys, completeness 27 / 27).
 ``p85``    P8-5: arms ``a8`` / ``a8_psw_off`` paired by (plant, row). A pair is "the same" when
@@ -239,40 +245,81 @@ def _finish(report: dict, basis: dict) -> dict:
 
 
 # ------------------------------------------------------------------------------ P8-0
-def hash_table(rows: Iterable[Mapping], label: str, problems: list[str]) -> dict[str, str]:
-    """``row_identity(job) -> commands_sha256``; an error, hash-less or repeated job is a
-    problem of ``label``."""
+def p80_job_key(job: Mapping) -> str:
+    """The P8-0 line key: the producer's resume key ``run_v5.job_key`` of the job.
+
+    Spec v8 12 P8-0 (rule line 361): the 114 ``ed7_probe.py --arms a2 --part all`` lines are
+    compared line by line, one line per job. ``ed7_probe.py:228`` resumes by
+    ``run_v5.job_key``, which drops only ``run_v5.RUNTIME_JOB_KEYS`` (``run_v5.py:759``:
+    ``mask``, ``t4h_dir``); ``setting`` (``P7-<plant>-a2``, the plant), ``_part`` and
+    ``_r79_plan`` stay in the key. :func:`row_identity` drops ``setting`` (the arm-pair key)
+    and would fold the 114 jobs into 27 keys (audit B-1, 2026-11-27).
+    """
+    import run_v5
+
+    return run_v5.job_key(dict(job))
+
+
+def hash_table(rows: Iterable[Mapping], label: str, problems: list[str],
+               key: Callable[[Mapping], str] = row_identity) -> dict[str, str]:
+    """``key(job) -> commands_sha256``; an error, hash-less or repeated job is a problem of
+    ``label``."""
     table: dict[str, str] = {}
     for row in rows:
-        key = row_identity(row.get("job") or {})
+        job_key = key(row.get("job") or {})
         if "error" in row or not _is_hash(row.get("commands_sha256")):
-            problems.append(f"{label}: {key} has no command hash")
+            problems.append(f"{label}: {job_key} has no command hash")
             continue
-        if key in table:
-            problems.append(f"{label}: {key} twice")
+        if job_key in table:
+            problems.append(f"{label}: {job_key} twice")
             continue
-        table[key] = row["commands_sha256"]
+        table[job_key] = row["commands_sha256"]
     return table
 
 
 def judge_p80(rows: list[dict], reference: list[dict]) -> dict:
-    """P8-0 on the rows and the reference lines (see the module docstring)."""
+    """P8-0 on the rows and the reference lines (see the module docstring).
+
+    The run and the reference keep their line problems apart (audit M-1): a run line problem
+    is a failure; a reference line problem or a reference of not :data:`P80_LINES` distinct
+    jobs is a setting defect, and then no job is compared (``reference_compared`` false,
+    ``equal`` / ``missing`` / ``extra`` / ``differing`` None, never 0).
+    """
+    def lines_per_setting(lines: list[dict]) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for line in lines:
+            name = str((line.get("job") or {}).get("setting"))
+            counts[name] = counts.get(name, 0) + 1
+        return dict(sorted(counts.items()))
+
     basis = _basis()
-    problems: list[str] = []
-    run = hash_table(rows, "run", problems)
-    expected = hash_table(reference, "reference", problems)
+    run_problems: list[str] = []
+    reference_problems: list[str] = []
+    run = hash_table(rows, "run", run_problems, key=p80_job_key)
+    expected = hash_table(reference, "reference", reference_problems, key=p80_job_key)
+    if reference_problems:
+        basis["setting_defects"].append(f"reference line problems: {len(reference_problems)}")
     if len(expected) != P80_LINES:
         basis["setting_defects"].append(f"reference: {len(expected)} jobs, {P80_LINES} expected")
-    missing = sorted(set(expected) - set(run))
-    extra = sorted(set(run) - set(expected))
-    differing = sorted(key for key in set(expected) & set(run) if expected[key] != run[key])
-    basis["failures"] += [f"run line problems: {len(problems)}"] if problems else []
-    basis["failures"] += [f"missing jobs: {len(missing)}"] if missing else []
-    basis["failures"] += [f"extra jobs: {len(extra)}"] if extra else []
-    basis["failures"] += [f"differing hashes: {len(differing)}"] if differing else []
-    return _finish({"rule": "spec v8 12 P8-0", "equal": len(set(expected) & set(run))
-                    - len(differing), "jobs": len(expected), "missing": missing,
-                    "extra": extra, "differing": differing, "line_problems": problems}, basis)
+    basis["failures"] += [f"run line problems: {len(run_problems)}"] if run_problems else []
+    is_reference_compared = not basis["setting_defects"]
+    equal = missing = extra = differing = None
+    if is_reference_compared:
+        missing = sorted(set(expected) - set(run))
+        extra = sorted(set(run) - set(expected))
+        differing = sorted(key for key in set(expected) & set(run) if expected[key] != run[key])
+        equal = len(set(expected) & set(run)) - len(differing)
+        basis["failures"] += [f"missing jobs: {len(missing)}"] if missing else []
+        basis["failures"] += [f"extra jobs: {len(extra)}"] if extra else []
+        basis["failures"] += [f"differing hashes: {len(differing)}"] if differing else []
+    return _finish({"rule": "spec v8 12 P8-0", "key": "run_v5.job_key (spec v8 12 P8-0)",
+                    "jobs": len(expected), "run_jobs": len(run), "equal": equal,
+                    "missing": missing, "extra": extra, "differing": differing,
+                    "run_line_problems": run_problems,
+                    "reference_line_problems": reference_problems,
+                    "reference_compared": is_reference_compared,
+                    "settings_reference": lines_per_setting(reference),
+                    "settings_run": lines_per_setting(rows)}, basis)
 
 
 # ------------------------------------------------------------------------------ arm pairs

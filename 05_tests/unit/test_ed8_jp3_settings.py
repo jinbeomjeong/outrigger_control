@@ -35,6 +35,7 @@ import run_v5  # noqa: E402
 
 RUN_COMMIT = "56849248371b4916e2fe683265e7abffdd6fb8d7"
 T8PP_COMMIT = "5955f25baa2bc0ebc8d7587747752d46def8cbb4"
+T8PPP_COMMIT = "2263b2461238da7f93eda147838c01c847315561"
 J_P3_INPUTS_PATH = "04_scripts/04_hydraulic/coupled/j_p3_inputs.py"
 C8_P3_OFF_SETTINGS = ("VBJ0", "VBK0", "VBL0", "VBKL0", "VBM0", "VBKM0")
 C8_REV5_JUDGED_SETTINGS = (
@@ -296,8 +297,10 @@ def test_d_without_the_edition_8_names_the_check_is_skipped(monkeypatch) -> None
 
 # ------------------------------------------------------------------------------ T-e
 def test_e_changes_since_t8pp_are_the_two_judges_and_tests() -> None:
-    """The tracked paths that differ from T8'' (committed or in the working tree)."""
-    changed = [path for path in _git("diff", "--name-only", T8PP_COMMIT).splitlines() if path]
+    """The tracked paths that T8''' changed against T8'' (the fixed commit range; T8''''
+    ``test_ed8_gate_p80_key.py`` checks its own change against T8''')."""
+    changed = [path for path in _git("diff", "--name-only", T8PP_COMMIT, T8PPP_COMMIT)
+               .splitlines() if path]
     for path in changed:
         assert path in T8PPP_CHANGED_PATHS or path.startswith("05_tests/"), path
 
