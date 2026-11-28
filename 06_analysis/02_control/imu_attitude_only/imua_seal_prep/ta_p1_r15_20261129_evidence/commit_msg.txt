@@ -1,0 +1,16 @@
+TA path 1 (P1A''): rules draft r15 3.3.1 / 3.3.2 on TA0 d91c10e4
+
+One commit on the official TA0: the P1A' change set (003edaeb = path 1 40b779b8)
+plus the r15 corrections (user decision Q-U20 (a)):
+- [A-10] (d) source-check: judge branch span = If test + body (orelse left out);
+  definition spans = the top-level statements binding the names used in the
+  span (function, class, assignment, import, from-import; all binding
+  statements, not transitive); the name sets must be equal too. New record keys
+  d_judge_branch.names / name_sets_equal / has_orelse. (c) set + count as before.
+- [A-11] Chrono grade imua: imua_rows.json = the whole batches.V5-IMUA-C5 block
+  (already compared whole; documented), and the graded C-5 case set must equal
+  the block's rows[].case set (S-15, imua_case_set_stops).
+No file changed by e23a37d9 (H_I) against M4 is touched.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01S2ErLKQQpuRHeBUsoPmLoF

@@ -9,12 +9,18 @@ without ``mask`` / ``t4h_dir``) are pooled per report; the two pools must be equ
 job twice. Everything else (``status``, ``layers``, ``aa_summary``, ``first_aliases``,
 ``identity_defects``, ``slot_layers``, ``aa_pairs``, ``aa_breakdown`` ...) must be equal JSON.
 
+``--expect-run-commit-change REF NEW`` (audit ``audit_c9c/report.md`` B-1, user decision
+2026-11-29; x4 = C9' R4 against C9'' R4): ``run_commit`` is left out too, but only when the
+reference report names exactly REF and the new one exactly NEW; any other pair (one missing
+included) is ``differs``. Without the option ``run_commit`` is compared like every other key.
+
 No value is printed or written: the report names the differing key paths only.
 
 Usage (python-dev ``python.exe -I -B``)::
 
     python compare_selection.py --reference <R4 ho_k_selection.json>
-        --new <stage 5 ho_k_selection.json> [--expect-status frozen] --out <report.json>
+        --new <stage 5 ho_k_selection.json> [--expect-status frozen]
+        [--expect-run-commit-change <reference commit> <new commit>] --out <report.json>
 
 Exit codes:
 
@@ -34,6 +40,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import traceback
 from collections.abc import Iterator
@@ -43,12 +50,20 @@ from pathlib import Path
 EXIT_IDENTICAL, EXIT_DIFFERS, EXIT_NOT_JUDGEABLE, EXIT_ERROR = 0, 1, 2, 3
 EXCLUDED_KEYS = ("spec_sha256", "design_reading", "rule", "judge_code", "command")
 INPUTS_KEY = "inputs"
+RUN_COMMIT_KEY = "run_commit"
+FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 RUN_ONLY_JOB_FIELDS = ("mask", "t4h_dir")
 MAX_LISTED_PATHS = 50
 
 
 class InputError(ValueError):
     """A missing file, a job twice or an existing output."""
+
+
+def _full_commit(text: str) -> str:
+    if not FULL_COMMIT.fullmatch(text):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a 40-character lowercase commit")
+    return text
 
 
 def _sha256(path: Path) -> str:
@@ -112,9 +127,23 @@ def differing_paths(left: object, right: object, path: str = "") -> Iterator[str
         yield path or "<root>"
 
 
-def _compared_part(report: dict) -> dict:
+def run_commit_change(reference: dict, new: dict,
+                      expected: tuple[str, str] | None) -> tuple[bool, str | None]:
+    """Audit ``audit_c9c/report.md`` B-1 (user decision 2026-11-29): with
+    ``--expect-run-commit-change REF NEW`` the ``run_commit`` key is left out only when the
+    reference report's is exactly REF and the new one's exactly NEW. Returns (leave the key
+    out, the problem when the pair is another one)."""
+    if expected is None:
+        return False, None
+    found = (reference.get(RUN_COMMIT_KEY), new.get(RUN_COMMIT_KEY))
+    if found != tuple(expected):
+        return False, "run_commit pair is not the expected change"
+    return True, None
+
+
+def _compared_part(report: dict, extra_excluded: tuple[str, ...] = ()) -> dict:
     return {key: value for key, value in report.items()
-            if key not in EXCLUDED_KEYS and key != INPUTS_KEY}
+            if key not in EXCLUDED_KEYS and key != INPUTS_KEY and key not in extra_excluded}
 
 
 def compare(args: argparse.Namespace) -> dict:
@@ -124,17 +153,24 @@ def compare(args: argparse.Namespace) -> dict:
     new_jobs = input_job_set(new, "new")
     if not reference_jobs or not new_jobs:
         raise InputError("0 input jobs")
-    paths = list(differing_paths(_compared_part(reference), _compared_part(new)))
+    is_commit_left_out, commit_problem = run_commit_change(reference, new,
+                                                           args.expect_run_commit_change)
+    extra = (RUN_COMMIT_KEY,) if is_commit_left_out else ()
+    paths = list(differing_paths(_compared_part(reference, extra), _compared_part(new, extra)))
     is_same_jobs = reference_jobs == new_jobs
     is_status_ok = args.expect_status is None or new.get("status") == args.expect_status
-    status = "identical" if not paths and is_same_jobs and is_status_ok else "differs"
+    is_same = not paths and is_same_jobs and is_status_ok and commit_problem is None
+    status = "identical" if is_same else "differs"
     return {"rule": "spec v9 draft 12.1 step (4), Y9-1 (module docstring)",
             "started_at": started,
             "finished_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "inputs": {"reference": {"path": str(args.reference),
                                      "sha256": _sha256(args.reference)},
                        "new": {"path": str(args.new), "sha256": _sha256(args.new)}},
-            "excluded_keys": [*EXCLUDED_KEYS, INPUTS_KEY], "status": status,
+            "excluded_keys": [*EXCLUDED_KEYS, INPUTS_KEY, *extra], "status": status,
+            "expect_run_commit_change": (None if args.expect_run_commit_change is None
+                                         else list(args.expect_run_commit_change)),
+            "run_commit_problem": commit_problem,
             "counts": {"differing_paths": len(paths), "reference_jobs": len(reference_jobs),
                        "new_jobs": len(new_jobs),
                        "jobs_only_reference": len(reference_jobs - new_jobs),
@@ -150,6 +186,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--new", type=Path, required=True)
     parser.add_argument("--expect-status", default=None,
                         help="the new report's status (e.g. frozen); another one differs")
+    parser.add_argument("--expect-run-commit-change", nargs=2, default=None,
+                        metavar=("REFERENCE_COMMIT", "NEW_COMMIT"), type=_full_commit,
+                        help="leave run_commit out only when the two reports name exactly "
+                             "these 40-character commits (else differs)")
     parser.add_argument("--out", type=Path, required=True)
     return parser
 

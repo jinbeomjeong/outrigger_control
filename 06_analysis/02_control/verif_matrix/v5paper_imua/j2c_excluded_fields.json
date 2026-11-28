@@ -1,0 +1,135 @@
+{
+  "form": "j2c_excluded_fields/1",
+  "applies_to": "J-2c only (rules draft r15 3.4): TA 29bdc4b1 Chrono judgement in 436.8 mode on the 436.8 stored rows, compared with R3f 8a0c843 (and R3c f9bc3c7 runner judge for path 1)",
+  "made_by": "control-expert",
+  "made_at": "2026-11-29",
+  "sources": {
+    "path1_report": "06_analysis/02_control/imu_attitude_only/imua_seal_prep/ta_p1_r14_20261129.md (sections 1, 2, 7)",
+    "path2_report": "06_analysis/02_control/imu_attitude_only/imua_seal_prep/ta_p2_r14_20261129.md (section 4)",
+    "r3f_output_key_names_read": false,
+    "note": "Output key names are taken only from the two TA reports. R3f output values and key lists were not opened. Any J-2c difference outside this file and outside the base rules below is a J-2c mismatch (rules r15 3.4)."
+  },
+  "base_rules": {
+    "r6": {
+      "script": "06_analysis/02_control/verif_matrix/v5_resume_4368/rev26_e2_fixed/excl_fields_r6.py",
+      "sha256_prefix": "ce5208a8",
+      "use": "rev26 appendix A categories I, S, F excluded; NT, NM normalised; each side with its own arguments"
+    },
+    "j2_exclusions": [
+      "every v5_options subtree",
+      "head_check blocks (path 1 head_check.json, path 2 harness.json :: head_check), checked by expectation instead (rules r15 3 J-2 exclusion 2)",
+      "argv element --allowed-src-changes and the element right after it"
+    ]
+  },
+  "expected_inputs": {
+    "t45_provenance": {
+      "path": "06_analysis/02_control/verif_matrix/v5paper_imua/t45_provenance.json",
+      "sha256": "f922e5cbeb5ce30285fab7be99e125aed489ee2b9b32da55c86bec006695c7bb"
+    },
+    "allowed_src_changes": {
+      "path": "06_analysis/02_control/verif_matrix/v5paper_imua/allowed_src_changes.txt",
+      "sha256": "<fill when the main session writes the file (rules r15 10)>"
+    }
+  },
+  "path1": {
+    "new_outputs_not_compared": [
+      {
+        "what": "resume4368_judge source-check output file (stage source_check of the J-2c path 1 runbook j2c_path1_run_path1_ta_r14.ps1); file name as written by the runbook",
+        "blocks": {
+          "allowed_src_changes": ["file", "sha256", "sha256_given", "paths", "equal_to_changed", "changed_not_listed", "listed_not_changed", "git_exit"],
+          "runner_code_A10": ["run_commit_head", "r2", "blob_sha256_at_head", "b_run_S6C", "c_run_S8C_commits", "d_judge_branch", "t45_provenance"],
+          "runner_code_A10.d_judge_branch": ["block_sha256", "names_sha256", "names_same", "same", "problems"]
+        },
+        "expect": [
+          "exit code 0 and no stop marker",
+          "run_commit_head = TA full hash",
+          "allowed_src_changes.equal_to_changed is true, changed_not_listed and listed_not_changed are empty, sha256 = expected_inputs.allowed_src_changes.sha256",
+          "b_run_S6C: run_S6C.py diff R2..HEAD is empty",
+          "c_run_S8C_commits = t45_provenance.run_S8C_commits (set and count)",
+          "d_judge_branch.same is true, d_judge_branch.names_same is true, d_judge_branch.problems is empty",
+          "t45_provenance path and sha256 = expected_inputs.t45_provenance"
+        ]
+      },
+      {
+        "what": "t45_pairing_basis.txt (sha of this run's judge_C5.json used as the t45 pairing reference)",
+        "expect": ["file exists; the sha in it equals the sha256 of this run's judge_C5.json"]
+      },
+      {
+        "what": "pre/ (first row-judgement pass, record only, input folder list for the runner judge)",
+        "expect": ["exit code 0"]
+      }
+    ],
+    "compare_target_override": [
+      {
+        "output": "runner_judge/ (runner judge recomputed at TA)",
+        "against": "06_analysis/02_control/verif_matrix/v5_resume_4368/judge_f9bc3c7/chrono_path1/runner_judge/ (R3c)",
+        "rule": "base_rules.r6"
+      },
+      {
+        "output": "t45 outputs recomputed at TA",
+        "against": "the t45 outputs R3f used (R3c run, reused by R3f)",
+        "rule": "base_rules.r6"
+      }
+    ],
+    "excluded_fields_in_compared_outputs": [
+      {
+        "where": "second row-judgement pass and grade outputs: fields that record the runner judge folder path or the t45 pairing reference sha",
+        "why": "the reference is this run's recomputed output (folder token and sha differ from R3f by construction)",
+        "expect": "path points to this run's runner_judge/ and sha equals t45_pairing_basis.txt",
+        "key_names": "not listed in the path 1 report; path 1 author lists them before J-2c (rules r15 3.3.2); until then any such difference counts as a mismatch"
+      }
+    ]
+  },
+  "path2": {
+    "excluded_blocks": [
+      {
+        "where": "p2_chrono judge outputs (p2_C1.json, p2_C2.json, p2_C5.json) :: cd2_judge_provenance",
+        "keys": {
+          "cd2_judge_provenance": ["clause", "reference", "checkout_commit", "a", "b", "c", "d", "judge_files_sha256", "ok", "stop"],
+          "cd2_judge_provenance.a": ["src_params_changed", "list_form_ok", "equal_to_list"],
+          "cd2_judge_provenance.b": ["run_S6C_diff", "ok"],
+          "cd2_judge_provenance.c": ["run_S8C_commits", "provenance", "ok"],
+          "cd2_judge_provenance.d": ["block_sha256.reference", "block_sha256.head", "defs_sha256.reference", "defs_sha256.head", "why", "ok"]
+        },
+        "expect": [
+          "ok is true and stop is absent or false",
+          "a.equal_to_list is true and a.list_form_ok is true",
+          "b.ok is true",
+          "c.ok is true and c.run_S8C_commits = t45_provenance.run_S8C_commits (set and count)",
+          "d.ok is true",
+          "checkout_commit = TA full hash"
+        ]
+      },
+      {
+        "where": "t45_path2.json :: tool_gate",
+        "keys": {
+          "tool_gate": ["clause", "head", "base", "files", "a9", "limitation", "ok"],
+          "tool_gate.a9": ["a_blobs.<file>.head_blob", "a_blobs.<file>.provenance_blob", "a_blobs.<file>.equal", "b_commits.head", "b_commits.provenance", "b_commits.equal", "c"]
+        },
+        "expect": [
+          "ok is true",
+          "every a9.a_blobs.<file>.equal is true for the two files of t45_provenance.t45_blobs",
+          "a9.b_commits.equal is true",
+          "a9.c shows R4-A2 condition 2 passed at HEAD",
+          "head = TA full hash",
+          "limitation equals the [A-9] limitation sentence"
+        ]
+      },
+      {
+        "where": "t45_path2.json :: t45_provenance",
+        "keys": {"t45_provenance": ["path", "sha256"]},
+        "expect": ["path and sha256 = expected_inputs.t45_provenance"]
+      }
+    ],
+    "new_outputs_not_compared": [
+      {
+        "what": "code_check_A10.json (runbook stage file, p2_chrono code-check output)",
+        "keys": "same form as cd2_judge_provenance",
+        "expect": ["exit code 0", "same expectations as cd2_judge_provenance"]
+      }
+    ],
+    "not_files": [
+      "[A-5] record of path 2 is the stdout summary allowed_src_changes (no JSON file); the argument pair stays in argv and r6 already removes it"
+    ]
+  }
+}

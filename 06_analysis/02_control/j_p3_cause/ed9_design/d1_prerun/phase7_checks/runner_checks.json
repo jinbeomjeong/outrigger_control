@@ -1,0 +1,87 @@
+[
+  {
+    "case": "l1ref template: key files ok, then the identity stop",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): worktree C:\\workspace\\outrigger_control\\.claude\\worktrees\\ed9-c9c HEAD a756d5cc0d3656bc3fde6eabe9a33903310dcecb clean True, expected 0000000000000000000000000000000000000000 clean"
+  },
+  {
+    "case": "l1ref: another keys sha256",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): run L1_VBN0: keys file sha256 9f815533c0deb44925134465fe90e0f508c1819ae2c4c34bf4f3b651b6a63ca5 is not the stated 0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+    "case": "l1ref: another key count",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): run L1a_VBN0: 102 keys, 101 expected"
+  },
+  {
+    "case": "l1ref: a decision is refused",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): -DecisionFile belongs to the 12b_vbkn / 12b_vbkn0_b4 steps"
+  },
+  {
+    "case": "12b_vbkn: no decision",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): 12b_vbkn needs -DecisionFile and -DecisionSha256 (the decide record)"
+  },
+  {
+    "case": "12b_vbkn: another sha256",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): decision sha256 cf4dde76fcd3058e57b0f18c6ce5834f773a68cf3d63f9cd2179b35e755e56f9 is not the given 1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  {
+    "case": "12b_vbkn: status needs_b4",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): decision status 'needs_b4' is not decided (12b_vbkn)"
+  },
+  {
+    "case": "12b_vbkn: runs not the decided blocks",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): runs b1 are not the decision blocks b2"
+  },
+  {
+    "case": "12b_vbkn: decision accepted, then the identity stop",
+    "exit": 3,
+    "ok": true,
+    "stop": "STOP (3): worktree C:\\workspace\\outrigger_control\\.claude\\worktrees\\ed9-c9c HEAD a756d5cc0d3656bc3fde6eabe9a33903310dcecb clean True, expected 0000000000000000000000000000000000000000 clean"
+  },
+  {
+    "case": "l1ref at C9' with an existing step folder",
+    "exit": 2,
+    "ok": true,
+    "stop": "STOP (2): C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\python-ed9impl\\rc\\r10\\l1ref_a1 exists (every output path is new)"
+  },
+  {
+    "case": "after-run: good",
+    "problems": 0,
+    "ok": true
+  },
+  {
+    "case": "after-run: errors",
+    "problems": 1,
+    "ok": true
+  },
+  {
+    "case": "after-run: nosidecar",
+    "problems": 1,
+    "ok": true
+  },
+  {
+    "case": "after-run: otherbatch",
+    "problems": 1,
+    "ok": true
+  },
+  {
+    "case": "after-run: nometa",
+    "problems": 1,
+    "ok": true
+  }
+]

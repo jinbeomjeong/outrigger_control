@@ -1,0 +1,180 @@
+{
+ "step": "l1ref",
+ "exit_code": 0,
+ "commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+ "identity_start": {
+  "head": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+  "is_clean": true,
+  "time": "2026-11-29 01:39:37 +09:00"
+ },
+ "identity_end": {
+  "head": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+  "is_clean": true,
+  "time": "2026-11-29 01:41:09 +09:00"
+ },
+ "batch": "ed9_l1ref",
+ "d1_median": true,
+ "runs": [
+  {
+   "label": "L1_VBN0",
+   "setting": "VBN0",
+   "exit": 0,
+   "mask": "0x0100",
+   "workers": 1,
+   "lines": 1,
+   "error_lines": 0,
+   "controller_tags": [
+    "final_C4G2_LAS_K1_LSB_CM_ED8"
+   ],
+   "d1_settings": [
+    "{\"imu_residual_median_check\": true}"
+   ],
+   "sidecar": {
+    "batch": "ed9_l1ref",
+    "d1_median": true
+   },
+   "meta_git_head": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+   "t4h_files": 1
+  },
+  {
+   "label": "L1_VBN",
+   "setting": "VBN",
+   "exit": 0,
+   "mask": "0x0200",
+   "workers": 1,
+   "lines": 1,
+   "error_lines": 0,
+   "controller_tags": [
+    "final_C4G2_P3X_LAS_K1_LSB_CM_ED8"
+   ],
+   "d1_settings": [
+    "{\"imu_residual_median_check\": true}"
+   ],
+   "sidecar": {
+    "batch": "ed9_l1ref",
+    "d1_median": true
+   },
+   "meta_git_head": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+   "t4h_files": 1
+  },
+  {
+   "label": "L1a_VBN0",
+   "setting": "VBN0",
+   "exit": 0,
+   "mask": "0x0400",
+   "workers": 1,
+   "lines": 1,
+   "error_lines": 0,
+   "controller_tags": [
+    "final_C4G2_LAS_K1_LSB_CM_ED8"
+   ],
+   "d1_settings": [
+    "{\"imu_residual_median_check\": true}"
+   ],
+   "sidecar": {
+    "batch": "ed9_l1ref",
+    "d1_median": true
+   },
+   "meta_git_head": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+   "t4h_files": 1
+  },
+  {
+   "label": "L1a_VBN",
+   "setting": "VBN",
+   "exit": 0,
+   "mask": "0x0800",
+   "workers": 1,
+   "lines": 1,
+   "error_lines": 0,
+   "controller_tags": [
+    "final_C4G2_P3X_LAS_K1_LSB_CM_ED8"
+   ],
+   "d1_settings": [
+    "{\"imu_residual_median_check\": true}"
+   ],
+   "sidecar": {
+    "batch": "ed9_l1ref",
+    "d1_median": true
+   },
+   "meta_git_head": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+   "t4h_files": 1
+  }
+ ],
+ "judges": [
+  {
+   "report": "dg3_wrong_batch.json",
+   "status": "setting_defect",
+   "command": "dg3-judge",
+   "setting_defects": [
+    "L1_VBN.d1_switch.json: batch 'ed9_l1ref', d1_median True"
+   ],
+   "not_judgeable": null,
+   "failures_count": 0,
+   "run_commit": null,
+   "design_reading": null,
+   "judge_head": "340c362278411bb1aaa3dd1bb6f5c2267bfeb42a"
+  },
+  {
+   "report": "l1hash_ed8.json",
+   "status": "setting_defect",
+   "command": "l1-hash-record",
+   "setting_defects": [
+    "l1ref.done: commit 'a756d5cc0d3656bc3fde6eabe9a33903310dcecb'",
+    "l1ref.done: end identity 'a756d5cc0d3656bc3fde6eabe9a33903310dcecb' / is_clean True"
+   ],
+   "not_judgeable": null,
+   "failures_count": 0,
+   "run_commit": null,
+   "design_reading": null,
+   "judge_head": "340c362278411bb1aaa3dd1bb6f5c2267bfeb42a"
+  },
+  {
+   "report": "l1hash_ed9.json",
+   "status": "pass",
+   "command": "l1-hash-record",
+   "setting_defects": [],
+   "not_judgeable": null,
+   "failures_count": 0,
+   "run_commit": null,
+   "design_reading": null,
+   "judge_head": "340c362278411bb1aaa3dd1bb6f5c2267bfeb42a"
+  },
+  {
+   "report": "l1hash_no_design.json",
+   "status": "setting_defect",
+   "command": "l1-hash-record",
+   "setting_defects": [
+    "spec_sha256 '<ED9_SPEC_SHA256>' is not a sealed sha256 (64 hex digits); --design-reading runs it as a pre-seal measurement"
+   ],
+   "not_judgeable": null,
+   "failures_count": 0,
+   "run_commit": null,
+   "design_reading": null,
+   "judge_head": "340c362278411bb1aaa3dd1bb6f5c2267bfeb42a"
+  },
+  {
+   "report": "l1ref_ed8.json",
+   "status": "setting_defect",
+   "command": "l1ref",
+   "setting_defects": [
+    "run step record: [\"l1ref.done: commit 'a756d5cc0d3656bc3fde6eabe9a33903310dcecb'\", \"l1ref.done: end identity 'a756d5cc0d3656bc3fde6eabe9a33903310dcecb' / is_clean True\"]"
+   ],
+   "not_judgeable": [],
+   "failures_count": 0,
+   "run_commit": "56849248371b4916e2fe683265e7abffdd6fb8d7",
+   "design_reading": null,
+   "judge_head": "340c362278411bb1aaa3dd1bb6f5c2267bfeb42a"
+  },
+  {
+   "report": "l1ref_ed9.json",
+   "status": "pass",
+   "command": "l1ref",
+   "setting_defects": [],
+   "not_judgeable": [],
+   "failures_count": 0,
+   "run_commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+   "design_reading": true,
+   "judge_head": "340c362278411bb1aaa3dd1bb6f5c2267bfeb42a"
+  }
+ ]
+}
