@@ -2857,6 +2857,7 @@ class C2Config:
         flat_soil_margin_order_gate: bool = True,
         touch_creep_latch: bool = False,
         lock_start_b_components: Sequence[str] = (),
+        imu_residual_median_check: bool = False,
     ) -> C2Config:
         """Copy with the R8-D1 design C2 (spec rev. 30 136 / 139, user decisions 2026-10-24).
 
@@ -2958,6 +2959,11 @@ class C2Config:
                 :meth:`with_lock_start_b` with the default thresholds). Empty by default (not
                 sealed); empty keeps the preset bit for bit. The v5 harness turns them on
                 through ``HydraulicOptions.lsb_components`` instead.
+            imu_residual_median_check: D1'' median check C-m
+                (``TwoPressureSettings.imu_residual_median_check``, 436.9 edition 9 design
+                ``ed9_design/control_cm_switch/report.md`` 1.3). Off by default (not adopted);
+                the v5 harness turns it on for the edition 9 batches only
+                (``run_v5.D1_MEDIAN_BATCHES``). Set here once, every later stage ``replace``s.
         """
         retrigger_samples = R8_RETRIGGER_CONFIRM_SAMPLES if reapproach_retrigger_two_samples else 1
         config = self.with_r8_diagnostics()
@@ -2966,6 +2972,7 @@ class C2Config:
             imu_mass_before_ready=str(ImuMassSource.YAML),
             crawler_recontact_watch=True,
             suspend_steps_after_head_fault=True,
+            imu_residual_median_check=bool(imu_residual_median_check),
         )
         if extend_start_tracked:
             two_pressure = replace(two_pressure,

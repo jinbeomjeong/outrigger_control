@@ -63,6 +63,12 @@ an edition 8 change on (``C2Config.has_ed8_changes``: PSW, warning range, H3', L
 witness record) ends its tag with this, after every other suffix:
 ``final_C4G2_P3X_LAS_K1_LSB_ED8``. Not ``verdict_runs._ED8_RECORD`` (a process switch of the
 records), not the touch-phase K1, the K1 order gate or the harness token ``K1``."""
+D1_MEDIAN_TAG_SUFFIX = "_CM"
+"""436.9 edition 9 design (``ed9_design/control_cm_switch/report.md`` 1.4, user decision
+2026-11-28 (가')): a controller with the D1'' median check C-m on
+(``two_pressure.imu_residual_median_check``) adds this after ``_TCL`` and before ``_ED8``
+(``final_C4G2_LAS_K1_CM``, ``final_C4G2_P3X_LAS_K1_LSB_CM_ED8``), so ``_ED8`` stays last. No
+other tag token is ``CM`` (control grep 2026-11-28)."""
 EXTEND_START_TAGS = (EXTEND_START_CONTROLLER_TAG, EXTEND_START_LAS_CONTROLLER_TAG,
                      EXTEND_START_LAS_K1_CONTROLLER_TAG)
 """Tags of a run with the ③ start bound (before LAS-b, LAS-b, LAS-b + K1). A list only: the ③
@@ -855,6 +861,14 @@ def is_lock_start_b_on(config: Any | None) -> bool:
     return bool(getattr(settings, "is_enabled", False))
 
 
+def is_d1_median_on(config: Any | None) -> bool:
+    """The C2 configuration has the C-m median check on
+    (``two_pressure.imu_residual_median_check``; False for ``None`` and a config from code
+    before it)."""
+    two_pressure = getattr(config, "two_pressure", None)
+    return bool(getattr(two_pressure, "imu_residual_median_check", False))
+
+
 def is_ed8_on(config: Any | None) -> bool:
     """The C2 configuration has an edition 8 controller change on (``has_ed8_changes``;
     False for ``None`` and a config from code before edition 8)."""
@@ -884,23 +898,38 @@ def _split_touch_creep_suffix(tag: str) -> tuple[str, bool]:
     return _split_suffix(tag, TOUCH_CREEP_TAG_SUFFIX)
 
 
-def _split_tail(tag: str) -> tuple[str, bool, bool, bool]:
-    """``(tag without a trailing _ED8, then _TCL, then _LSB; had _LSB, had _TCL, had _ED8)``:
-    the suffixes that follow ``_LAS`` / ``_K1`` (:data:`LOCK_START_B_TAG_SUFFIX` before the K-2
-    one, :data:`ED8_TAG_SUFFIX` last of all)."""
+@dataclass(frozen=True)
+class _TagTail:
+    """The suffixes that follow ``_LAS`` / ``_K1``, in tag order: ``_LSB``, ``_TCL``, ``_CM``,
+    ``_ED8``."""
+
+    has_lock_start_b: bool = False
+    has_touch_creep: bool = False
+    has_d1_median: bool = False
+    has_ed8: bool = False
+
+
+def _split_tail(tag: str) -> tuple[str, _TagTail]:
+    """``(tag without a trailing _ED8, then _CM, then _TCL, then _LSB; which it had)``:
+    :data:`LOCK_START_B_TAG_SUFFIX` before the K-2 one, :data:`D1_MEDIAN_TAG_SUFFIX` after it,
+    :data:`ED8_TAG_SUFFIX` last of all."""
     tag, has_ed8 = _split_suffix(tag, ED8_TAG_SUFFIX)
+    tag, has_d1_median = _split_suffix(tag, D1_MEDIAN_TAG_SUFFIX)
     tag, has_touch_creep = _split_touch_creep_suffix(tag)
     tag, has_lock_start_b = _split_suffix(tag, LOCK_START_B_TAG_SUFFIX)
-    return tag, has_lock_start_b, has_touch_creep, has_ed8
+    return tag, _TagTail(has_lock_start_b, has_touch_creep, has_d1_median, has_ed8)
 
 
-def _with_tail(tag: str, has_lock_start_b: bool, has_touch_creep: bool,
-               has_ed8: bool = False) -> str:
-    if has_lock_start_b:
+def _with_tail(tag: str, tail: _TagTail) -> str:
+    if tail.has_lock_start_b:
         tag += LOCK_START_B_TAG_SUFFIX
-    if has_touch_creep:
+    if tail.has_touch_creep:
         tag += TOUCH_CREEP_TAG_SUFFIX
-    return tag + ED8_TAG_SUFFIX if has_ed8 else tag
+    if tail.has_d1_median:
+        tag += D1_MEDIAN_TAG_SUFFIX
+    if tail.has_ed8:
+        tag += ED8_TAG_SUFFIX
+    return tag
 
 
 def with_liftoff_slow_tag(tag: str | None) -> str:
@@ -911,12 +940,12 @@ def with_liftoff_slow_tag(tag: str | None) -> str:
     after both."""
     if tag is None:
         return LAS_CONTROLLER_TAG
-    tag, has_lock_start_b, has_touch_creep, has_ed8 = _split_tail(tag)
+    tag, tail = _split_tail(tag)
     base, has_order_gate = _split_order_gate_suffix(tag)
     if not base.endswith(LIFTOFF_SLOW_TAG_SUFFIX):
         base += LIFTOFF_SLOW_TAG_SUFFIX
     tag = base + ORDER_GATE_TAG_SUFFIX if has_order_gate else base
-    return _with_tail(tag, has_lock_start_b, has_touch_creep, has_ed8)
+    return _with_tail(tag, tail)
 
 
 def with_order_gate_tag(tag: str | None) -> str:
@@ -924,9 +953,9 @@ def with_order_gate_tag(tag: str | None) -> str:
     any other tag gets :data:`ORDER_GATE_TAG_SUFFIX` once (``ABL_LAS`` -> ``ABL_LAS_K1``); an
     edition 6 ``_LSB`` and a K-2 suffix stay last."""
     base = FINAL_CONTROLLER_TAG if tag is None else tag
-    base, has_lock_start_b, has_touch_creep, has_ed8 = _split_tail(base)
+    base, tail = _split_tail(base)
     tag = base if base.endswith(ORDER_GATE_TAG_SUFFIX) else base + ORDER_GATE_TAG_SUFFIX
-    return _with_tail(tag, has_lock_start_b, has_touch_creep, has_ed8)
+    return _with_tail(tag, tail)
 
 
 def with_lock_start_b_tag(tag: str | None) -> str:
@@ -935,8 +964,8 @@ def with_lock_start_b_tag(tag: str | None) -> str:
     (``final_C4G2_P3W_LAS_K1`` -> ``final_C4G2_P3W_LAS_K1_LSB``); an edition 8 tag keeps
     ``_ED8`` last (``..._LSB_ED8`` is returned as it is)."""
     base = FINAL_CONTROLLER_TAG if tag is None else tag
-    base, _, has_touch_creep, has_ed8 = _split_tail(base)
-    return _with_tail(base, True, has_touch_creep, has_ed8)
+    base, tail = _split_tail(base)
+    return _with_tail(base, replace(tail, has_lock_start_b=True))
 
 
 def with_touch_creep_tag(tag: str | None) -> str:
@@ -944,8 +973,17 @@ def with_touch_creep_tag(tag: str | None) -> str:
     any other tag gets :data:`TOUCH_CREEP_TAG_SUFFIX` once (``final_C4G2_LAS_K1`` ->
     ``final_C4G2_LAS_K1_TCL``), before an edition 8 ``_ED8``."""
     base = FINAL_CONTROLLER_TAG if tag is None else tag
-    base, has_lock_start_b, _, has_ed8 = _split_tail(base)
-    return _with_tail(base, has_lock_start_b, True, has_ed8)
+    base, tail = _split_tail(base)
+    return _with_tail(base, replace(tail, has_touch_creep=True))
+
+
+def with_d1_median_tag(tag: str | None) -> str:
+    """The C-m tag of a run tag: ``None`` -> ``final_C4G2_CM``, any other tag gets
+    :data:`D1_MEDIAN_TAG_SUFFIX` once, after a K-2 ``_TCL`` and before an edition 8 ``_ED8``
+    (``final_C4G2_P3X_LAS_K1_LSB_ED8`` -> ``final_C4G2_P3X_LAS_K1_LSB_CM_ED8``)."""
+    base = FINAL_CONTROLLER_TAG if tag is None else tag
+    base, tail = _split_tail(base)
+    return _with_tail(base, replace(tail, has_d1_median=True))
 
 
 def with_ed8_tag(tag: str | None) -> str:
@@ -962,7 +1000,7 @@ def is_liftoff_slow_tag(tag: str | None) -> bool:
     edition 6 / K-2 / edition 8 suffix after that."""
     if tag is None:
         return False
-    tag, _, _, _ = _split_tail(tag)
+    tag, _ = _split_tail(tag)
     base, _ = _split_order_gate_suffix(tag)
     return base.endswith(LIFTOFF_SLOW_TAG_SUFFIX)
 
@@ -972,7 +1010,7 @@ def is_order_gate_tag(tag: str | None) -> bool:
     edition 6, K-2 or edition 8 suffix when there is one)."""
     if tag is None:
         return False
-    tag, _, _, _ = _split_tail(tag)
+    tag, _ = _split_tail(tag)
     return tag.endswith(ORDER_GATE_TAG_SUFFIX)
 
 
@@ -981,8 +1019,7 @@ def is_lock_start_b_tag(tag: str | None) -> bool:
     or edition 8 suffix when there is one). Which components: the run's ``lsb_components``."""
     if tag is None:
         return False
-    _, has_lock_start_b, _, _ = _split_tail(tag)
-    return has_lock_start_b
+    return _split_tail(tag)[1].has_lock_start_b
 
 
 def is_touch_creep_tag(tag: str | None) -> bool:
@@ -990,8 +1027,15 @@ def is_touch_creep_tag(tag: str | None) -> bool:
     edition 8 ``_ED8`` when there is one)."""
     if tag is None:
         return False
-    _, _, has_touch_creep, _ = _split_tail(tag)
-    return has_touch_creep
+    return _split_tail(tag)[1].has_touch_creep
+
+
+def is_d1_median_tag(tag: str | None) -> bool:
+    """A recorded tag of a run with the C-m median check on (suffix ``_CM``, before an
+    edition 8 ``_ED8`` when there is one)."""
+    if tag is None:
+        return False
+    return _split_tail(tag)[1].has_d1_median
 
 
 def is_ed8_tag(tag: str | None) -> bool:
@@ -1003,9 +1047,9 @@ def switch_base_tag(tag: str) -> str:
     """``tag`` without the switch suffixes :func:`with_switch_tags` adds (a trailing ``_ED8``,
     then ``_TCL``, then ``_LSB``, then ``_K1``, then ``_LAS``): ``final_C4G2_P3_LAS_K1`` /
     ``final_C4G2_P3_K1`` -> ``final_C4G2_P3``, ``final_C4G2_P3W_LAS_K1_LSB`` ->
-    ``final_C4G2_P3W``, ``final_C4G2_P3X_LAS_K1_LSB_ED8`` -> ``final_C4G2_P3X``, ``ABL_LAS``
-    -> ``ABL``."""
-    tag, _, _, _ = _split_tail(tag)
+    ``final_C4G2_P3W``, ``final_C4G2_P3X_LAS_K1_LSB_ED8`` / ``..._LSB_CM_ED8`` ->
+    ``final_C4G2_P3X``, ``ABL_LAS`` -> ``ABL``."""
+    tag, _ = _split_tail(tag)
     base, _ = _split_order_gate_suffix(tag)
     if base.endswith(LIFTOFF_SLOW_TAG_SUFFIX):
         base = base[: -len(LIFTOFF_SLOW_TAG_SUFFIX)]
@@ -1033,7 +1077,8 @@ def extend_start_revision_of_tag(tag: str | None) -> int | None:
 def with_switch_tags(tag: str | None, config: Any | None) -> str | None:
     """``tag`` with the suffixes of the switches ``config`` has on: ``_LAS`` (LAS-b), then
     ``_K1`` (order gate), then the edition 6 ``_LSB``, then the K-2 ``_TCL`` (TOUCH creep
-    latch), then the edition 8 ``_ED8``. Unchanged (possibly None) when all are off."""
+    latch), then the C-m ``_CM`` (the run's own ``two_pressure`` setting, never the batch
+    switch), then the edition 8 ``_ED8``. Unchanged (possibly None) when all are off."""
     if is_liftoff_slow_on(config):
         tag = with_liftoff_slow_tag(tag)
     if is_order_gate_on(config):
@@ -1042,6 +1087,8 @@ def with_switch_tags(tag: str | None, config: Any | None) -> str | None:
         tag = with_lock_start_b_tag(tag)
     if is_touch_creep_on(config):
         tag = with_touch_creep_tag(tag)
+    if is_d1_median_on(config):
+        tag = with_d1_median_tag(tag)
     if is_ed8_on(config):
         tag = with_ed8_tag(tag)
     return tag

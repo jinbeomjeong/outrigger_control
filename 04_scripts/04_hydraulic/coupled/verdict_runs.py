@@ -340,6 +340,72 @@ def is_ed8_record_on() -> bool:
     return _ED8_RECORD[0]
 
 
+D1_SETTINGS_KEY = "d1_settings"
+"""436.9 edition 9 (``ed9_design/control_cm_switch/report.md`` 1.3 (5)): the line key that
+carries the C-m state next to the tag, only when C-m is on (``{"imu_residual_median_check":
+true}``), so other lines keep their keys."""
+_D1_MEDIAN_EXPECTED: list[bool] = [False]
+"""The C-m state every run finished in this process must have (:func:`install_d1_median`;
+False = the preset default, every process that never installs it)."""
+
+
+def install_d1_median(is_on: bool) -> None:
+    """Edition 9 batch switch (control 1.3 (2)-(3)): every ``C2Config.with_10hz_d1`` preset of
+    this process gets ``imu_residual_median_check=is_on``, and every run finished later must
+    have that state (:func:`d1_median_record`). Called once per worker by ``run_v5``'s pool
+    initializer (a spawned worker inherits no parent flag).
+
+    The wrapper only passes the argument (the preset sets it once, every later stage
+    ``replace``s), so it stacks with the lock-window wrapper in either order.
+
+    Raises:
+        RuntimeError: Another state is installed in this process already, or a caller passes
+            another ``imu_residual_median_check`` than the installed one.
+    """
+    from outrigger_sim.control import c2
+
+    installed = getattr(c2.C2Config, "_v5_d1_median", None)
+    if installed is not None:
+        if installed != is_on:
+            raise RuntimeError(f"C-m {installed} is installed in this process already, "
+                               f"{is_on} asked")
+        return
+    _D1_MEDIAN_EXPECTED[0] = bool(is_on)
+    c2.C2Config._v5_d1_median = bool(is_on)
+    if not is_on:
+        return
+    preset = c2.C2Config.with_10hz_d1
+
+    def with_10hz_d1(self, *args, **kwargs):
+        if kwargs.get("imu_residual_median_check", True) is not True:
+            raise RuntimeError("a preset asked imu_residual_median_check=False in a C-m process")
+        kwargs["imu_residual_median_check"] = True
+        return preset(self, *args, **kwargs)
+
+    c2.C2Config.with_10hz_d1 = with_10hz_d1
+
+
+def d1_median_record(config) -> dict:
+    """After a run (control 1.3 (7)): the run's own C2 config has the C-m state this process
+    expects; the line record ``d1_settings`` when it is on, empty when off.
+
+    Raises:
+        RuntimeError: No config while C-m is expected, or another state than expected (a
+            preset path that skipped the switch, or a switch applied where it was not asked).
+    """
+    from outrigger_sim.hydraulics.v5_options import is_d1_median_on
+
+    expected = _D1_MEDIAN_EXPECTED[0]
+    if config is None:
+        if expected:
+            raise RuntimeError("no C2 configuration was built in a C-m process")
+        return {}
+    actual = is_d1_median_on(config)
+    if actual != expected:
+        raise RuntimeError(f"the run's C-m state {actual} is not the batch's {expected}")
+    return {D1_SETTINGS_KEY: {"imu_residual_median_check": True}} if actual else {}
+
+
 ED8_SETTINGS_KEY = "ed8_settings"
 ED8_RECORD_KEY = "ed8_record"
 """Edition 8 controller keys (``jp3_remedy_spec_v8_rules.md`` 3.5, 3.6): a line and a T4h meta
@@ -872,9 +938,10 @@ def plant_options_record(hydraulics=None, t_lift_s: float | None = None, *,
 
     if config is None:
         config = _LAST_FINISHED_CONFIG[0]
+    d1_record = d1_median_record(config)  # edition 9 C-m gate, both branches (control 1.3 (7))
     if hydraulics is None or not hydraulics.is_any_on:
         tag = controller_tag(None, config)
-        return {} if tag is None else {"controller_tag": tag}
+        return d1_record if tag is None else {"controller_tag": tag, **d1_record}
     import harness_hydraulics
 
     if hydraulics.lock_window_follows_plant:
@@ -891,7 +958,7 @@ def plant_options_record(hydraulics=None, t_lift_s: float | None = None, *,
     tag = controller_tag(hydraulics, config)
     if tag is not None:  # criteria revision 8: key only with ③ (or LAS-b) on
         record["controller_tag"] = tag
-    return record
+    return {**record, **d1_record}
 
 
 def warm_numba_cache() -> None:

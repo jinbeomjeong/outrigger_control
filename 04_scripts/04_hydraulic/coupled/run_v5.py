@@ -466,8 +466,31 @@ ED9_HELDOUT_SAME_SHAPE_BATCH = "ed9_heldout_same_shape"
 2026-11-28 "같은 형상 후보가 없는 슬롯만 새로 돌림"): per held-out slot whose first same-shape
 A/A candidate lies beyond the edition 8 stage 5 batches (``aa_order`` index > 2), that
 candidate's V0 job, slot order (:func:`heldout_same_shape_jobs`)."""
+ED9_HELDOUT_V0_BATCH = "ed9_heldout_v0"
+ED9_HELDOUT_AA_BATCHES = {"ed9_heldout_aa2": "ed8_heldout_aa2",
+                          "ed9_heldout_aa3": "ed8_heldout_aa3"}
+"""Edition 9 stage 5 (control ``ed9_design/control_cm_switch/report.md`` 1.3 (2)): the jobs of
+the edition 8 batch of the same role (:func:`heldout_v0_jobs`), run with C-m on."""
+ED9_CENSUS_V0_BATCH = "ed9_census_v0"
+"""Edition 9 (user decision 2026-11-28): the V0 jobs of the ``main`` batch (the census V0 base,
+``v5/main.jsonl`` V0 100 lines), run with C-m on for the identity check against the stored
+lines (P9-D1-2, S = 0)."""
+D1_MEDIAN_BATCHES = (ED9_HELDOUT_V0_BATCH, *ED9_HELDOUT_AA_BATCHES,
+                     ED9_HELDOUT_SAME_SHAPE_BATCH, ED9_CENSUS_V0_BATCH)
+"""The batches whose workers run with the D1'' median check C-m on (control 1.3 (2), user
+decision (가') 2026-11-28; every setting of the process, all arms alike). Every other batch,
+``ed8_*`` included, keeps it off."""
+ED9_OFF_TWIN_BATCHES = {"ed9_heldout_same_shape_off": ED9_HELDOUT_SAME_SHAPE_BATCH,
+                        "ed9_census_v0_off": ED9_CENSUS_V0_BATCH}
+"""C-m off twins of the C-m batches without a stored C8 counterpart (stats
+``stats_impl_check/report.md`` 3 condition 3; the census V0 base is a stored line of an older
+run, so its off twin separates the C9 harness identity from the C-m effect): the same jobs,
+C-m off."""
+ED9_JOBS_FILE_BATCHES = (ED9_HELDOUT_V0_BATCH, *ED9_HELDOUT_AA_BATCHES,
+                         ED9_HELDOUT_SAME_SHAPE_BATCH, "ed9_heldout_same_shape_off")
 ED8_BATCHES = (ED8_T8_BATCH, ED8_CASES_BATCH, ED8_KEYS_BATCH, ED8_HELDOUT_V0_BATCH,
-               *ED8_HELDOUT_AA_BATCHES, ED9_HELDOUT_SAME_SHAPE_BATCH)
+               *ED8_HELDOUT_AA_BATCHES, ED9_HELDOUT_SAME_SHAPE_BATCH, ED9_HELDOUT_V0_BATCH,
+               *ED9_HELDOUT_AA_BATCHES, ED9_CENSUS_V0_BATCH, *ED9_OFF_TWIN_BATCHES)
 RE1BF_TWIN_SHAPE = (0.030, 0.05)
 """(``depth_m``, ``ramp_s``) of a twin without its own shape (``r67.EVENTS["RE1bF"]``; the
 judge's ``DEFAULT_RE1BF_SHAPE``)."""
@@ -492,9 +515,24 @@ def ed8_batch_jobs(name: str) -> list[dict]:
                 for setting in ED8_JUDGED_SETTINGS]
     if name == ED8_KEYS_BATCH:
         return sealed_key_jobs(ED8_KEYS_FILE[0], ED8_KEY_FILE_SHA256, ED8_KEYS_BATCH)
+    name = ED9_OFF_TWIN_BATCHES.get(name, name)  # the off twin runs the same jobs
     if name == ED9_HELDOUT_SAME_SHAPE_BATCH:
         return heldout_same_shape_jobs(ED8_KEYS_FILE[0])
+    if name == ED9_CENSUS_V0_BATCH:
+        return [job for job in batch_jobs("main") if job["setting"] == V0_SETTING_NAME]
+    if name == ED9_HELDOUT_V0_BATCH:
+        return heldout_v0_jobs(ED8_KEYS_FILE[0], ED8_HELDOUT_V0_BATCH)
+    if name in ED9_HELDOUT_AA_BATCHES:
+        return heldout_v0_jobs(ED8_KEYS_FILE[0], ED9_HELDOUT_AA_BATCHES[name])
     return heldout_v0_jobs(ED8_KEYS_FILE[0], name)
+
+
+V0_SETTING_NAME = "V0"
+
+
+def is_d1_median_batch(name: str) -> bool:
+    """Whether a batch runs with C-m on (:data:`D1_MEDIAN_BATCHES`)."""
+    return name in D1_MEDIAN_BATCHES
 
 
 def _twin_shape(job: dict) -> tuple[float, float]:
@@ -1007,14 +1045,24 @@ def run_one(job: dict) -> dict:
                 "wall_s": round(time.perf_counter() - t_start, 1)}
 
 
-def _check_stored_definition(path: Path, record: dict) -> None:
-    """A finished line counts as done only with the options its setting has now.
+def stored_d1_median_state(record: dict) -> bool:
+    """The C-m state of a stored line: its ``_CM`` tag or its ``d1_settings`` record."""
+    from outrigger_sim.hydraulics.v5_options import is_d1_median_tag
+
+    settings = record.get("d1_settings") or {}
+    return (is_d1_median_tag(record.get("controller_tag"))
+            or bool(settings.get("imu_residual_median_check")))
+
+
+def _check_stored_definition(path: Path, record: dict, is_d1_median: bool = False) -> None:
+    """A finished line counts as done only with the options its setting has now and the C-m
+    state of the batch (edition 9, control 1.3 (6): the job key has no C-m state).
 
     Raises:
         RuntimeError: The stored options differ (criteria revision 8: VB / LS lines written
-            before the ③ start bound joined their definition). Archive the file first; the
-            stored lines stay valid as ``final_C4G2_P3`` results once the 7.2 hash check
-            (``p3_hash_check.py``) passed.
+            before the ③ start bound joined their definition), or the stored C-m state is
+            not the batch's. Archive the file first; the stored lines stay valid as
+            ``final_C4G2_P3`` results once the 7.2 hash check (``p3_hash_check.py``) passed.
     """
     _, options = options_of(record["job"]["setting"])
     current = None if options is None else options.to_dict()
@@ -1022,10 +1070,15 @@ def _check_stored_definition(path: Path, record: dict) -> None:
         raise RuntimeError(f"{path.name}: {record['job']} was run with other options "
                            f"({record.get('hydraulic_options')} != {current}); archive the "
                            "file before running this definition")
+    stored = stored_d1_median_state(record)
+    if stored != is_d1_median:
+        raise RuntimeError(f"{path.name}: {record['job']} was run with C-m {stored}, this "
+                           f"batch runs C-m {is_d1_median}; use another --out")
 
 
-def _done_keys(path: Path) -> set[str]:
-    """Job keys of the finished runs in ``path``.
+def _done_keys(path: Path, is_d1_median: bool = False) -> set[str]:
+    """Job keys of the finished runs in ``path`` (each checked against the batch's options and
+    C-m state, :func:`_check_stored_definition`).
 
     Raises:
         RuntimeError: The file holds an M2 run of another M2 law (the job key has no law: it
@@ -1043,7 +1096,7 @@ def _done_keys(path: Path) -> set[str]:
             raise RuntimeError(f"{path.name}: M2 law {stored_law!r} is not one of "
                                f"{RERUNNABLE_LAWS}; archive the file before running this law")
         if "error" not in record:
-            _check_stored_definition(path, record)
+            _check_stored_definition(path, record, is_d1_median)
             done.add(job_key(record["job"]))
     return done
 
@@ -1059,10 +1112,11 @@ LINE_RECORD_KEYS = ("overlap_found", "soil_stop_crawler", "lock_window_alignment
                     "controller_tag", "head_only_declared", "d1", RESUME_K1_KEY,
                     HARNESS_HASH_KEY, "lsb_components", "lsb_settings", "lsb_record",
                     "probe_d6_settings", "probe_d6_record", "probe_stiffness_record",
-                    "ib_block_record", "ed8_settings", "ed8_record")
-"""Result keys a line copies when the run has them (in this order); the last four are the
-edition 8 records (``verdict_runs.enable_ed8_record`` or an edition 8 controller, record
-only)."""
+                    "ib_block_record", "ed8_settings", "ed8_record", "d1_settings")
+"""Result keys a line copies when the run has them (in this order); ``probe_stiffness_record``
+.. ``ed8_record`` are the edition 8 records (``verdict_runs.enable_ed8_record`` or an edition 8
+controller, record only); ``d1_settings`` is the edition 9 C-m state (only when on,
+``verdict_runs.D1_SETTINGS_KEY``)."""
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -1097,7 +1151,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     jobs_file_batches = (J9_V0_SAMPLE_BATCH, ED6_KEYS_BATCH, ED7_KEYS_BATCH, ED8_KEYS_BATCH,
                          ED8_HELDOUT_V0_BATCH, *ED8_HELDOUT_AA_BATCHES,
-                         ED9_HELDOUT_SAME_SHAPE_BATCH)
+                         *ED9_JOBS_FILE_BATCHES)
     if (args.jobs_file is not None) != (args.batch in jobs_file_batches):
         parser.error(f"--jobs-file belongs to the {jobs_file_batches} batches (and they need it)")
     J9_V0_SAMPLE_FILE[0] = args.jobs_file
@@ -1179,15 +1233,16 @@ def output_paths(args: argparse.Namespace) -> tuple[Path, Path]:
     return out, out.with_name(f"{out.stem}_t4h")
 
 
-def _write_identity(path: Path, moment: str) -> None:
-    """D8x rules I-1: run identity at the start / end, next to the output."""
+def _write_identity(path: Path, moment: str, switch: dict | None = None) -> None:
+    """D8x rules I-1: run identity at the start / end, next to the output; with ``switch`` the
+    batch name and its C-m state (edition 9, control 1.3 (2))."""
     import d1_rows
 
     record = d1_rows._d8x_record_module()
     sidecar = path.with_name(path.stem + ".identity.json")
     stored = json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else {}
     stored.setdefault(moment, []).append({"time": time.strftime("%Y-%m-%d %H:%M:%S %z"),
-                                          **record.run_identity(ROOT)})
+                                          **record.run_identity(ROOT), **(switch or {})})
     sidecar.write_text(json.dumps(stored, indent=1), encoding="utf-8")
 
 
@@ -1205,7 +1260,8 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit("--one-per-setting needs --out (a G-S folder)")
         jobs = first_job_per_setting(jobs)
     path, t4h_dir = output_paths(args)
-    done = _done_keys(path)
+    is_d1_median = is_d1_median_batch(args.batch)
+    done = _done_keys(path, is_d1_median)
     todo = [job for job in jobs if job_key(job) not in done]
     print(f"{args.batch}: {len(jobs)} runs, {len(todo)} to do", flush=True)
     if args.list:
@@ -1229,15 +1285,25 @@ def main(argv: list[str] | None = None) -> None:
               f"{overlap_reference_path()}", flush=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     has_identity = args.group is not None or args.out is not None
+    switch = {"batch": args.batch, "d1_median": is_d1_median}
     if has_identity:
-        _write_identity(path, "start")
-    _run_pool(args, todo, path)
+        _write_identity(path, "start", switch)
+    _run_pool(args, todo, path, is_d1_median)
     if has_identity:
-        _write_identity(path, "end")
+        _write_identity(path, "end", switch)
 
 
-def _run_pool(args: argparse.Namespace, todo: list[dict], path: Path) -> None:
-    with get_context("spawn").Pool(args.workers, maxtasksperchild=1) as pool, \
+def _init_worker(is_d1_median: bool) -> None:
+    """Pool initializer: the batch's C-m state in this spawned worker (control 1.3 (3))."""
+    import verdict_runs
+
+    verdict_runs.install_d1_median(is_d1_median)
+
+
+def _run_pool(args: argparse.Namespace, todo: list[dict], path: Path,
+              is_d1_median: bool = False) -> None:
+    with get_context("spawn").Pool(args.workers, maxtasksperchild=1, initializer=_init_worker,
+                                   initargs=(is_d1_median,)) as pool, \
             path.open("a", encoding="utf-8") as handle:
         for count, record in enumerate(pool.imap_unordered(run_one, todo), 1):
             for key in RUNTIME_JOB_KEYS:
