@@ -1036,4 +1036,4 @@ $o = '<M4 checkout>\06_analysis\02_control\verif_matrix\v5_resume_4368\judge_<M4
 | [A-12] | `p2_4368 anchors`(imua) | (가) "해당 없음(A형)"(종료 0, `imua_not_applicable`), 판정 불가로 세지 않음 |
 | [A-13] | A형 하네스 실행본 | G-3 = 이 경로의 436.8 R4 H-11 출력 `judge_932f1fb/harness_path2/g3.json`(실행본이 복사·sha 기록 뒤 `G-3` 참 확인) |
 
-- 시험: `test_p2a_imua.py` 19개로 늘렸다(JSON 값 같음, 봉인 sha, [A-11] 행 목록·속성·L2b 폴더, anchors 해당 없음, chrono_c2 null).
+- 시험: `test_p2a_imua.py` 18개로 늘렸다(JSON 값 같음, 봉인 sha, [A-11] 행 목록·속성·L2b 폴더, anchors 해당 없음, chrono_c2 null).
