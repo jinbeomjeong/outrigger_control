@@ -36,6 +36,9 @@ a clean end identity at that head, every output inside the step folder) and writ
            (user decision 2026-11-27).
 ``t8``     P8-1: ``run_v5 ed8_t8`` (22 jobs x VBN, VBN0): a pair without
            ``WARN_ROD_PRESSURE_FALLBACK`` on both lines has the same ``commands_sha256``.
+           ``--rule-set ed9`` (436.9 edition 9 P9-1, :data:`T8_RULE_SETS`): the same rule on
+           ``run_v5 ed9_t8`` at the edition 9 run commit, with the C-m identity; a spec
+           placeholder is a setting defect unless ``--design-reading``.
 
 A record the arm-pair rules read is looked up in the line, then in the line's T4h meta
 (``<rows stem>_t4h/<t4h_file>``, ``meta_json``); missing in both is "not judgeable" for that
@@ -535,12 +538,52 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--reference", type=Path, required=True)
         if name == "t8":
             command.add_argument("--main-jsonl", type=Path, required=True)
+            command.add_argument("--rule-set", choices=T8_RULE_SETS, default="ed8",
+                                 help="ed9: the run_v5 ed9_t8 lines of C9'' (C-m on)")
+            command.add_argument("--design-reading", action="store_true",
+                                 help="a pre-seal measurement of a reading whose spec is a "
+                                      "placeholder (jp3_ed8_judge.spec_problem)")
     return parser
+
+
+T8_RULE_SETS = ("ed8", "ed9")
+"""``t8 --rule-set`` (436.9 edition 9, Q9-1 (a)): ``ed8`` = P8-1 at C8 (the default, its
+report keys unchanged); ``ed9`` = P9-1 on ``run_v5 ed9_t8`` at the edition 9 run commit of
+``jp3_ed8_judge.RULE_SETS["ed9"]``: every line has the C-m treatment tag of its setting and
+``d1_settings`` on (``jp3_ed8_judge.identity_defects``), the run identity sidecar names
+``ed9_t8`` with C-m on, and the spec is sealed unless ``--design-reading``."""
+
+
+def _edition9_reading(args: argparse.Namespace):
+    """The ``jp3_ed8_judge`` rule set of ``t8 --rule-set ed9`` (None for the edition 8
+    reading); imported here, the judge imports this module."""
+    if getattr(args, "rule_set", "ed8") == "ed8":
+        return None
+    import jp3_ed8_judge as judge
+
+    return judge, judge.RULE_SETS[args.rule_set]
+
+
+def _edition9_t8_problems(args: argparse.Namespace, rows: list[dict], reading) -> list[str]:
+    """P9-1 identity (module docstring of :data:`T8_RULE_SETS`) as setting-defect texts."""
+    judge, rule_set = reading
+    problems = []
+    identity = judge.identity_defects([row for row in rows if "error" not in row], rule_set)
+    if identity:
+        problems.append(f"identity: {len(identity)} lines")
+    problems += judge.batch_switch_problems(args.rows, judge.ED9_T8_BATCH, rule_set)
+    return problems
 
 
 def run_command(args: argparse.Namespace) -> dict:
     """The report of one sub-command (inputs, identity, status)."""
-    step = checked_step(args.step_done, [args.rows])
+    reading = _edition9_reading(args)
+    if reading is not None:  # audit M-7: nothing is judged on an unsealed (or misread) spec
+        spec = reading[0].spec_problem(reading[1].spec_sha256, bool(args.design_reading))
+        if spec is not None:
+            raise SettingDefect(spec)
+    run_commit = RUN_COMMIT if reading is None else reading[1].run_commit
+    step = checked_step(args.step_done, [args.rows], run_commit)
     rows = read_rows(args.rows)
     inputs: dict = {"rows": step}
     if args.command == "p80":
@@ -566,6 +609,15 @@ def run_command(args: argparse.Namespace) -> dict:
 
         inputs["main_jsonl"] = pinned_input(args.main_jsonl, MAIN_JSONL_SHA256, "main_jsonl")
         report = judge_t8(rows, [job for _, job in run_v5.p3_hash_jobs(args.main_jsonl)])
+        if reading is not None:
+            judge, rule_set = reading
+            report["status_basis"]["setting_defects"] += _edition9_t8_problems(args, rows,
+                                                                               reading)
+            report["status"] = rules.status_of(report["status_basis"])
+            report.update(rule="spec v9 12 P9-1 (ed9_t8, C-m on)", rule_set=rule_set.name,
+                          run_commit=rule_set.run_commit, spec_sha256=rule_set.spec_sha256)
+            if args.design_reading:
+                report["design_reading"] = True
     else:
         report = judge_arm_pairs(args.command, rows, line_lookup(args.rows))
     report["inputs"] = inputs

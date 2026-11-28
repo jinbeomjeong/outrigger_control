@@ -185,7 +185,7 @@ def test_j7_warning_outside_the_list_still_fails() -> None:
     assert only["exclusive_group"] == "closed_list_only"
 
 
-def test_ed9_reading_names_c9_and_a_spec_placeholder() -> None:
+def test_ed9_reading_names_c9_and_a_placeholder_or_sealed_spec() -> None:
     import subprocess
 
     ed9 = ed8.RULE_SETS["ed9"]
@@ -193,7 +193,10 @@ def test_ed9_reading_names_c9_and_a_spec_placeholder() -> None:
     kind = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-t", ed9.run_commit],
                           capture_output=True, text=True, timeout=60, check=True).stdout
     assert kind.strip() == "commit"
-    assert ed9.spec_sha256.startswith("<") and ed9.spec_sha256.endswith(">")
+    # T9'' carries the placeholder, T9''' the sealed sha (audit B2-1): both are valid
+    assert ed9.spec_sha256 == ed8.ED9_SPEC_SHA256
+    assert ed9.spec_sha256 == "<ED9_SPEC_SHA256>" or ed8.spec_problem(
+        ed9.spec_sha256, False) is None
     assert ed9.rule_text("7.3") == "jp3_remedy_spec_v9_rules.md 7.3, T9"
     assert ed8.RULE_SETS["ed8"].rule_text("7.3 .. 7.5 (stage 5, V0 only)") == (
         "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8")
@@ -274,7 +277,7 @@ def test_stage5_main_ed9_without_design_reading_is_a_setting_defect_and_judges_n
     assert code == 2 and report["status"] == "setting_defect"
     assert "spec_sha256" in report["status_basis"]["setting_defects"][0]
     assert "slot_count" not in report and "design_reading" not in report
-    assert report["spec_sha256"] == ed8.ED9_SPEC_SHA256
+    assert report["spec_sha256"] == DESIGN_SPEC
 
 
 def test_stage5_main_ed9_design_reading_is_recorded(tmp_path: Path, monkeypatch,
@@ -286,15 +289,27 @@ def test_stage5_main_ed9_design_reading_is_recorded(tmp_path: Path, monkeypatch,
 
 
 def test_stage5_main_ed9_design_reading_on_a_sealed_spec_is_refused(tmp_path: Path, monkeypatch,
-                                                                    ed9_commit) -> None:
-    from dataclasses import replace
-
-    monkeypatch.setitem(ed8.RULE_SETS, "ed9",
-                        replace(ed8.RULE_SETS["ed9"], spec_sha256=SEALED_LOOKING_SHA))
+                                                                    ed9_sealed) -> None:
     code, report = t8pp.run_stage5(tmp_path, monkeypatch,
-                                   ed9_stage5_arguments(tmp_path, ed9_commit))
+                                   ed9_stage5_arguments(tmp_path, ed9_sealed))
     assert code == 2 and report["status"] == "setting_defect"
     assert "--design-reading" in report["status_basis"]["setting_defects"][0]
+
+
+def test_stage5_main_ed9_sealed_reading_runs_to_the_end(tmp_path: Path, monkeypatch,
+                                                        ed9_sealed) -> None:
+    """Audit B2-1: the T9''' state (64 hex spec) judges stage 5 without ``--design-reading``
+    and reaches the same verdict shape as the design reading, with no ``design_reading``."""
+    arguments = [a for a in ed9_stage5_arguments(tmp_path, ed9_sealed)
+                 if a != "--design-reading"]
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, arguments)
+    assert report["status"] in ("frozen", "stop") and code in (0, 1), report["status_basis"]
+    assert report["slot_count"] == KEY_LINES
+    assert report["status_basis"]["setting_defects"] == []
+    assert report["status_basis"]["not_judgeable"] == []
+    assert report["identity_defects"] == []
+    assert report["run_commit"] == ed9_sealed and report["spec_sha256"] == SEALED_SPEC
+    assert "design_reading" not in report
 
 
 def test_stage5_main_ed8_keeps_its_report_keys(tmp_path: Path, monkeypatch) -> None:
@@ -308,15 +323,19 @@ def test_stage5_main_ed8_keeps_its_report_keys(tmp_path: Path, monkeypatch) -> N
 C8_RUN_COMMIT = "56849248371b4916e2fe683265e7abffdd6fb8d7"
 RUN_PATH_LIST = ROOT / "05_tests" / "data" / "ed8_run_path_modules_56849248.json"
 ED9_JUDGE_TOOLS = frozenset(f"04_scripts/04_hydraulic/coupled/{name}" for name in (
-    "jp3_ed8_judge.py", "jp3_ed8_gate_judge.py", "jp3_ed8_rules.py"))
-"""The judge tools T9 / T9' change after the run commit (audit M-6 (a))."""
+    "jp3_ed8_judge.py", "jp3_ed8_gate_judge.py", "jp3_ed8_rules.py", "jp3_tjr_judge_ed8.py",
+    "jp3_12b_judge_ed8.py"))
+"""The judge tools the edition 9 judge commit changes after the run commit (audit M-6 (a);
+T9'' adds the 12a / 12b wrappers, user decision 2026-11-29)."""
 C8_TO_ED9_RUN_PATH_CHANGES = frozenset({
     "03_src/outrigger_sim/control/c2.py", "03_src/outrigger_sim/control/two_pressure.py",
     "03_src/outrigger_sim/hydraulics/v5_options.py",
     "04_scripts/04_hydraulic/coupled/run_v5.py",
-    "04_scripts/04_hydraulic/coupled/verdict_runs.py"})
+    "04_scripts/04_hydraulic/coupled/verdict_runs.py",
+    "04_scripts/04_hydraulic/coupled/las_t3_dg3.py",
+    "04_scripts/03_control/s8/r79_sensor_screen.py"})
 """Audit M-6 (b): the run path files C8 -> the edition 9 run commit changes (C-m, the batch
-switch, the treated-arm batches, the C-m-needs-soil gate)."""
+switch, the treated-arm batches, the C-m-needs-soil gate, the r79-path switch of C9'')."""
 
 
 def _git_lines(*args: str) -> list[str]:
@@ -494,12 +513,30 @@ ED9_TEST_COMMIT = "9" * 40
 placeholder until T9)."""
 
 
+DESIGN_SPEC = "<ED9_SPEC_SHA256>"
+"""The spec of a design-reading test, set by the fixture and never read from the module
+constant: the same tests pass at T9'' (placeholder) and T9''' (sealed sha; audit B2-1)."""
+SEALED_SPEC = "5" * 64
+"""The spec of a sealed-reading test (64 hex digits; run without ``--design-reading``)."""
+
+
 @pytest.fixture
 def ed9_commit(monkeypatch):
+    """The ed9 reading at the test run commit with a placeholder spec (design reading)."""
     from dataclasses import replace
 
-    monkeypatch.setitem(ed8.RULE_SETS, "ed9",
-                        replace(ed8.RULE_SETS["ed9"], run_commit=ED9_TEST_COMMIT))
+    monkeypatch.setitem(ed8.RULE_SETS, "ed9", replace(
+        ed8.RULE_SETS["ed9"], run_commit=ED9_TEST_COMMIT, spec_sha256=DESIGN_SPEC))
+    return ED9_TEST_COMMIT
+
+
+@pytest.fixture
+def ed9_sealed(monkeypatch):
+    """The ed9 reading at the test run commit with a sealed (64 hex) spec."""
+    from dataclasses import replace
+
+    monkeypatch.setitem(ed8.RULE_SETS, "ed9", replace(
+        ed8.RULE_SETS["ed9"], run_commit=ED9_TEST_COMMIT, spec_sha256=SEALED_SPEC))
     return ED9_TEST_COMMIT
 
 
@@ -672,7 +709,7 @@ def test_stage5_main_ed9_with_the_same_shape_batch_is_judgeable(tmp_path: Path, 
     assert report["status_basis"]["setting_defects"] == []
     assert report["identity_defects"] == []
     assert report["run_commit"] == ed9_commit
-    assert report["spec_sha256"] == ed8.ED9_SPEC_SHA256
+    assert report["spec_sha256"] == DESIGN_SPEC
     assert sum(report["aa_summary"][layer]["pairs"] for layer in rules.LAYERS) == sum(
         report["aa_breakdown"][layer]["n"] for layer in rules.LAYERS)
     assert report["j7_closed_list_flips"]["applied"] is True
