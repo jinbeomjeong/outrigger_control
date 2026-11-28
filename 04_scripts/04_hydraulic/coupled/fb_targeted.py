@@ -1399,7 +1399,13 @@ def _parse_args(argv: list[str] | None):
     run.add_argument("--out", type=Path, default=None)
     run.add_argument("--keys", default=None, help="comma-separated keys (subset, checks)")
     run.add_argument("--limit", type=int, default=None, help="first N runs only (checks)")
-    return parser.parse_args(argv)
+    import imu_a_harness
+
+    imu_a_harness.add_arguments(run)
+    args = parser.parse_args(argv)
+    if args.command == "run":  # A-type IMU (v5 paper), exported to the spawned workers
+        imu_a_harness.setting_from_arguments(run, args)
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:

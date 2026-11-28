@@ -23,6 +23,17 @@ installs the setting once (:func:`install_in_worker`). Each run record gets a ``
 Outputs (rules rev2 1 #9 / #10): the default file of a rerun is in ``v5_rerun/las/``
 (:func:`default_out_path`); :func:`check_out_path` refuses an existing file without
 ``--overwrite`` and never writes a file directly in ``v5_rerun/`` (the pre-switch outputs).
+
+A-type IMU (v5 paper rerun, P-2 / P-5 / P-6 of ``v5paper_imua_rules_draft.md``):
+``--imu-model inclinometer --imu-gains v5_A`` with ``--v5-setting`` puts the inclinometer of
+``imu_a_harness`` in front of every controller of the run (C2 and ABL with the A-type config and
+gains, IND / IND_LAS with their own C8 constants). The parent exports the setting when it parses
+the options (:func:`options_from_args`, :func:`split_argv`), the workers install it before the
+``verdict_runs`` log (:func:`install_in_worker`). Tags get ``_IMUA`` (C2 / ABL from the built
+config, IND / IND_LAS from the controller: ``IND_IMUA``, ``IND_LAS_IMUA``); the ``v5`` block of a
+run adds ``imu_sensor``, ``imua_check_g5`` and ``imua_record_file`` (``imua_records``; the record
+folder is ``<output stem>_imua/``, named by :func:`check_out_path`). Without the options nothing
+changes.
 """
 
 from __future__ import annotations
@@ -40,6 +51,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 S9_DIR = ROOT / "04_scripts" / "03_control" / "s9"
+if str(HERE) not in sys.path:  # the screens append this folder; a direct import has it first
+    sys.path.append(str(HERE))
+
+import imu_a_harness  # noqa: E402
 
 SETTINGS = ("V0", "VB")
 SETTING_ENV = "V5_RERUN_SETTING"
@@ -48,6 +63,9 @@ IDS_FROM_OPTION = "--ids-from"
 PAD_OPTION = "--pad"
 REUSE_OPTION = "--reuse-d1"
 OVERWRITE_OPTION = "--overwrite"
+IMU_MODEL_OPTION = "--imu-model"
+IMU_GAINS_OPTION = "--imu-gains"
+"""``imu_a_harness.add_arguments`` options (the A-type IMU of the v5 paper rerun)."""
 TAG_V0 = "final_C4G2"
 TAG_VB = "final_C4G2_P3"
 TAG_ABL = "ABL"
@@ -103,6 +121,8 @@ class RerunOptions:
     reuse_d1: Path | None = None
     overwrite: bool = False
     """``--overwrite``: a rerun may replace its existing output file (:func:`check_out_path`)."""
+    imu: imu_a_harness.ImuSetting = imu_a_harness.ImuSetting()
+    """``--imu-model`` / ``--imu-gains`` (default: the full IMU, nothing changes)."""
 
     @property
     def is_active(self) -> bool:
@@ -130,26 +150,57 @@ def add_arguments(parser: argparse.ArgumentParser, *, with_reuse: bool = False) 
         group.add_argument(REUSE_OPTION, dest="reuse_d1", type=Path, default=None,
                            help="reuse D-1 runs (run_v5 v5/d1_las.jsonl, LAS tags only, "
                                 "rules rev2 1 #6) under rules 6 Q-1 .. Q-5")
+    imu_a_harness.add_arguments(group)  # --imu-model / --imu-gains (needs --v5-setting)
 
 
 def options_from_args(args: argparse.Namespace) -> RerunOptions:
-    """The :class:`RerunOptions` of parsed arguments (checked).
+    """The :class:`RerunOptions` of parsed arguments (checked); the IMU setting is exported for
+    the spawned workers here (``imu_a_harness.set_environment``, as ``run_v5`` does).
 
     Raises:
-        SystemExit: ``--reuse-d1`` without ``--v5-setting``, or ``--pad`` without
-            ``--ids-from``.
+        SystemExit: ``--reuse-d1`` without ``--v5-setting``, ``--pad`` without ``--ids-from``,
+            or an IMU option that :func:`_imu_setting` refuses.
     """
+    imu = _imu_setting(getattr(args, "imu_model", None), getattr(args, "imu_gains", None))
     options = RerunOptions(setting=getattr(args, "v5_setting", None),
                            ids_from=getattr(args, "ids_from", None),
                            pad=getattr(args, "pad", None),
                            reuse_d1=getattr(args, "reuse_d1", None),
-                           overwrite=bool(getattr(args, "overwrite", False)))
+                           overwrite=bool(getattr(args, "overwrite", False)), imu=imu)
     _check_options(options)
+    _export_imu(options)
     return options
 
 
+def _imu_setting(model: str | None, gains: str | None) -> imu_a_harness.ImuSetting:
+    """The IMU setting of ``--imu-model`` / ``--imu-gains`` (both None: the full IMU).
+
+    Raises:
+        SystemExit: A gain preset without the inclinometer, the inclinometer without a preset,
+            or an unknown model / preset (no silent default).
+    """
+    model = model or imu_a_harness.FULL_MODEL
+    if model == imu_a_harness.FULL_MODEL:
+        if gains is not None:
+            raise SystemExit("--imu-gains needs --imu-model inclinometer")
+        return imu_a_harness.ImuSetting()
+    if gains is None:
+        raise SystemExit(f"--imu-model {model} needs --imu-gains "
+                         f"(one of {tuple(imu_a_harness.GAINS)})")
+    try:
+        return imu_a_harness.ImuSetting(model, gains)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
+
+def _export_imu(options: RerunOptions) -> None:
+    """Parent: the IMU setting for the spawned workers (the full IMU clears it)."""
+    imu_a_harness.set_environment(options.imu.model, options.imu.gains)
+
+
 def split_argv(argv: list[str]) -> tuple[list[str], RerunOptions]:
-    """``argv`` without the rerun options and the options (positional CLIs, ``r72``).
+    """``argv`` without the rerun options and the options (positional CLIs, ``r72``); the IMU
+    setting is exported for the workers as in :func:`options_from_args`.
 
     Raises:
         SystemExit: An option without its value, an unknown setting or an invalid combination.
@@ -157,7 +208,7 @@ def split_argv(argv: list[str]) -> tuple[list[str], RerunOptions]:
     values: dict[str, str] = {}
     rest = []
     index = 0
-    names = (SETTING_OPTION, IDS_FROM_OPTION, PAD_OPTION)
+    names = (SETTING_OPTION, IDS_FROM_OPTION, PAD_OPTION, IMU_MODEL_OPTION, IMU_GAINS_OPTION)
     overwrite = False
     while index < len(argv):
         if argv[index] == OVERWRITE_OPTION:
@@ -179,9 +230,11 @@ def split_argv(argv: list[str]) -> tuple[list[str], RerunOptions]:
     if pad is not None and pad not in ("A", "B"):
         raise SystemExit(f"{PAD_OPTION} must be A or B, got {pad!r}")
     ids_from = values.get(IDS_FROM_OPTION)
+    imu = _imu_setting(values.get(IMU_MODEL_OPTION), values.get(IMU_GAINS_OPTION))
     options = RerunOptions(setting=setting, ids_from=None if ids_from is None else Path(ids_from),
-                           pad=pad, overwrite=overwrite)
+                           pad=pad, overwrite=overwrite, imu=imu)
     _check_options(options)
+    _export_imu(options)
     return rest, options
 
 
@@ -190,6 +243,9 @@ def _check_options(options: RerunOptions) -> None:
         raise SystemExit(f"{REUSE_OPTION} needs {SETTING_OPTION}")
     if options.pad is not None and options.ids_from is None:
         raise SystemExit(f"{PAD_OPTION} needs {IDS_FROM_OPTION}")
+    if options.imu.is_active and options.setting is None:
+        raise SystemExit(f"{IMU_MODEL_OPTION} {options.imu.model} needs {SETTING_OPTION} "
+                         "(the A-type IMU belongs to the v5 paper rerun)")
 
 
 def default_out_path(bundle: str, setting: str, *, study: str = "u3") -> Path:
@@ -228,6 +284,10 @@ def check_out_path(path: Path, options: RerunOptions) -> None:
     there (its LAS-tag output belongs in ``v5_rerun/las/``) and an existing file anywhere
     unless ``--overwrite``. Without ``--v5-setting`` other paths behave as before.
 
+    With the A-type IMU it also names the attitude record folder ``<stem>_imua/`` for the
+    workers (``imua_records.prepare_record_dir``: a non-empty one is refused, ``--overwrite``
+    included, since records are never replaced).
+
     Raises:
         SystemExit: One of the refusals above.
     """
@@ -240,6 +300,10 @@ def check_out_path(path: Path, options: RerunOptions) -> None:
                          f"{PRE_SWITCH_OUT_DIR.name}/ (rules rev2 1 #9)")
     if Path(path).exists() and not options.overwrite:
         raise SystemExit(f"{path} exists; pass {OVERWRITE_OPTION} to replace it")
+    if options.imu.is_active:
+        import imua_records
+
+        imua_records.prepare_record_dir(Path(path))
 
 
 # ---------------------------------------------------------------------------------- key lists
@@ -338,9 +402,10 @@ def options_of(setting: str, *, extend_start: bool = True):
 
 
 def install_in_worker(*, extend_start: bool = True):
-    """Install the named setting in this worker once (plant options and the record-only 10 Hz
-    controller log of ``verdict_runs``); returns its ``HydraulicOptions`` (None: no setting or
-    no plant option).
+    """Install the named setting in this worker once (plant options, the parent's A-type IMU
+    and the record-only 10 Hz controller log of ``verdict_runs``, in that order: the log stays
+    the outermost layer); returns its ``HydraulicOptions`` (None: no setting or no plant
+    option).
 
     Raises:
         RuntimeError: Another setting or ③ choice is installed in this process already.
@@ -356,9 +421,34 @@ def install_in_worker(*, extend_start: bool = True):
     _, verdict_runs = _coupled_modules()
     flow, options = options_of(name, extend_start=extend_start)
     verdict_runs.install_plant_options(flow, options)
+    imu = imu_a_harness.install_from_environment()  # before the log wraps c2.C2Controller
     verdict_runs.install_logged_controller()
-    _STATE.update(installed=wanted, options=options, flow=flow)
+    _STATE.update(installed=wanted, options=options, flow=flow, imu=imu)
     return options
+
+
+def installed_imu() -> imu_a_harness.ImuSetting:
+    """The IMU setting of this worker (the full IMU before :func:`install_in_worker`)."""
+    return _STATE.get("imu") or imu_a_harness.ImuSetting()
+
+
+def industry_class(base, sample_period_s: float, phase_values: dict[str, str]):
+    """``base`` (a C8 controller class) for this worker: its A-type subclass when the parent
+    asked for the inclinometer (P-6, ``imu_a_harness.make_industry_class``), else ``base``.
+
+    Args:
+        base: ``IndustryC8`` / ``IndustryC8Las`` of ``b5_baseline_compare``.
+        sample_period_s: The harness IMU sample period [s].
+        phase_values: C8 phase value -> C2 phase value (the record's phase column).
+    """
+    setting = imu_a_harness.setting_from_environment()
+    if not setting.is_active:
+        return base
+    classes = _STATE.setdefault("industry_classes", {})
+    if base not in classes:
+        classes[base] = imu_a_harness.make_industry_class(base, setting, sample_period_s,
+                                                          phase_values)
+    return classes[base]
 
 
 def installed_options():
@@ -427,10 +517,15 @@ def j_p3_status(tag: str, bound_check: dict | None, rod_reading: bool,
     """J-P3 of one run (v5 criteria revision 8 / 9): ``pass`` / ``H-7`` / ``no_rod_reading`` /
     ``setting_defect`` with the ③ bound (``v5_options.is_extend_start_tag``: base tag
     ``final_C4G2_P3`` with any LAS-b / K1 suffixes), else ``not_applicable``."""
-    from outrigger_sim.hydraulics.v5_options import is_extend_start_tag
+    from outrigger_sim.hydraulics.v5_options import (
+        extend_start_revision_of_tag,
+        is_extend_start_tag,
+    )
 
     if not is_extend_start_tag(tag):
         return J_P3_NOT_APPLICABLE
+    if extend_start_revision_of_tag(tag) != 4:  # 436.9: revision 5 rows are not judged here
+        return "setting_defect"
     from outrigger_sim.control.extend_start_bound import (
         J_P3_JUDGED,
         J_P3_NO_ROD_READING,
@@ -475,7 +570,8 @@ def _lift_time_s(plant, period: dict) -> float | None:
 
 
 def run_record(plant, controller, *, harness_commands_sha256: str | None,
-               controller_name: str = "C2", head_only_declared: bool = True) -> dict:
+               controller_name: str = "C2", head_only_declared: bool = True,
+               record_key: str | None = None) -> dict:
     """The ``v5`` block of one run (empty without a setting).
 
     Args:
@@ -485,6 +581,11 @@ def run_record(plant, controller, *, harness_commands_sha256: str | None,
         controller_name: ``C2`` (U-3, U-6 C2), ``ABL`` or ``IND``.
         head_only_declared: The run was set up without rod readings (criteria revision 9 3.1;
             every U-3 / U-6 screen reads head pressures only, rules 1).
+        record_key: The run's key in its output (with the suite where one output file holds
+            several); names the A-type attitude record (:func:`a_type_record`).
+
+    Raises:
+        ValueError: An A-type run without ``record_key`` or without a 10 Hz series.
     """
     name = setting_name()
     if name is None:
@@ -496,6 +597,8 @@ def run_record(plant, controller, *, harness_commands_sha256: str | None,
     period = verdict_runs.period_arrays(controller) if hasattr(controller, "__dict__") else None
     t_lift_s = None if plant is None or period is None else _lift_time_s(plant, period)
     tag = controller_tag(options, controller_name, getattr(controller, "config", None))
+    if controller_name in INDUSTRY_NAMES:  # no C2 config: the IMU suffix comes from the C8
+        tag = imu_a_harness.with_industry_imu_tag(tag, controller)
     hydraulics = harness_hydraulics.plant_record(plant, t_lift_s) if options is not None else {}
     bound_check = hydraulics.get("extend_bound_check")
     rod_reading = has_rod_reading(controller)
@@ -525,7 +628,44 @@ def run_record(plant, controller, *, harness_commands_sha256: str | None,
         record["lock_window_alignment"] = verdict_runs.lock_window_record(plant, controller,
                                                                           period)
     _check_built_preset(options, controller_name)
+    record.update(a_type_record(plant, controller, tag=tag, controller_name=controller_name,
+                                record_key=record_key))
     return record
+
+
+def a_type_record(plant, controller, *, tag: str, controller_name: str,
+                  record_key: str | None) -> dict:
+    """The A-type keys of a run's ``v5`` block (P-5; empty behind the full IMU): ``imu_sensor``
+    (``imu_a_harness``), ``imua_check_g5`` and ``imua_record_file`` (``imua_records``).
+
+    Raises:
+        ValueError: The worker installed the A-type IMU but the controller was not built
+            behind it, no ``record_key``, or no record folder (the parent's
+            :func:`check_out_path` names it).
+    """
+    setting = installed_imu()
+    if not setting.is_active:
+        return {}
+    built = imu_a_harness.a_type_setting_of(controller)
+    if built != setting:
+        raise ValueError(f"A-type run: the {controller_name} controller was built with "
+                         f"{built}, not {setting} (the screen built it before the install?)")
+    if record_key is None:
+        raise ValueError("A-type run without a record_key (the screen must name the run)")
+    import imua_records
+
+    folder = imua_records.record_dir_from_environment()
+    if folder is None:
+        raise ValueError(f"A-type run without {imua_records.RECORD_DIR_ENV} "
+                         "(check_out_path names it in the parent)")
+    is_industry = controller_name in INDUSTRY_NAMES
+    imu_sensor = setting.industry_meta() if is_industry else setting.to_meta()
+    identity = {"key": record_key, "controller": controller_name, "v5_setting": setting_name(),
+                "imu_sensor": imu_sensor}
+    fields = imua_records.line_fields(plant, controller, label=f"{record_key}_{controller_name}",
+                                      identity=identity, controller_tag=tag,
+                                      imu_sensor=imu_sensor, folder=folder)
+    return {imu_a_harness.RECORD_KEY: imu_sensor, **fields}
 
 
 def _worker_code_commit() -> dict:
@@ -585,10 +725,19 @@ def text_sha256(path: Path) -> str | None:
 
 def file_meta(options: RerunOptions, keys: list[str] | None = None,
               controllers: tuple[str, ...] = ("C2",)) -> dict:
-    """The ``v5`` meta of an output file (empty without a setting)."""
+    """The ``v5`` meta of an output file (empty without a setting); an A-type run adds
+    ``imu_sensor`` and ``imua_record_dir`` (the keys of a full-IMU run stay as they were)."""
     if options.setting is None:
         return {}
-    return {"v5_setting": options.setting,
+    imu_meta = {}
+    if options.imu.is_active:
+        import imua_records
+
+        folder = imua_records.record_dir_from_environment()
+        imu_meta = {imu_a_harness.RECORD_KEY: options.imu.to_meta(),
+                    "imu_sensor_industry": options.imu.industry_meta(),
+                    "imua_record_dir": None if folder is None else folder.name}
+    return {**imu_meta, "v5_setting": options.setting,
             "controller_tags": {name: definition(options.setting, name)["controller_tag"]
                                 for name in controllers},
             "definitions": {name: definition(options.setting, name) for name in controllers},

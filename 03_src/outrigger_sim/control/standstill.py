@@ -95,6 +95,9 @@ class GyroBiasOutcome(StrEnum):
     """Above the plausibility limit: not removed (WARN_GYRO_BIAS_IMPLAUSIBLE)."""
     NO_CHECK = "no_check"
     """``check_time_s = 0``: no standstill, nothing measured."""
+    NO_GYRO = "no_gyro"
+    """The IMU delivers attitude only (``imu_outputs = attitude``): nothing to measure, CHECK is
+    not extended (INFO_GYRO_BIAS_NO_GYRO)."""
 
 
 @dataclass(frozen=True)
