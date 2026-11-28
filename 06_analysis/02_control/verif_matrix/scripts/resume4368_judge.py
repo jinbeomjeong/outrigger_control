@@ -168,6 +168,28 @@ Rev26 (``v5_resume_4368_rules_rev26.md``, sealed f6591836, path 1 part of its st
          split) carry ``_IMUA``; the mode is not written into the output (:func:`mode_tag`).
   RD-2   rev26 is the 27th seal of ``rules_seal.revisions`` (not in the rev13 .. rev25 map).
 
+TA path 1 (P1A; v5 paper A-type rules draft ``v5paper_imua_rules_draft_r11.md`` 3.3.1 / 3.3.2):
+  A-5    ``head-check --allowed-src-changes <allowed_src_changes.txt>``: with ``--r4`` the
+         ``b9f5707..<expect> -- 03_src 02_params`` change set must equal the list exactly (else
+         the same ``S-11 (RD-1 4)``); the list and its sha256 are recorded under
+         ``allowed_src_changes``. Without the option nothing changes (no change allowed).
+  A-1..4 ``--tag-mode imua`` only runs the A-type scope: H-1 / H-3 / H-4 (C-5 in the Chrono
+         grader); the subcommands of other bundles (:data:`IMUA_REFUSED_COMMANDS`) stop with
+         exit 2. ``r4-inputs`` / ``r4-lists`` read the A-type files (``--imua-h1``,
+         ``--imua-rerun-dir``: the 436.8 file names under the A-type folder); ``r4-inputs``
+         also compares every line's whole ``imu_sensor`` block with ``--imu-sensor-expected``
+         (S-2) and checks the judged rows H-1 868 / H-3 2,228 / H-4 726 + IND_LAS 242 (S-15);
+         ``item-list`` writes the three harness lists. The A-type options are refused in 4368
+         mode, so the 436.8 outputs are those of T26'.
+  r14    ``source-check`` (new): HEAD = ``--expect`` (S-12), [정의 A-5] on ``b9f5707..HEAD``,
+         [정의 A-10] (b) ``run_S6C.py`` unchanged, (c) the ``run_S8C.py`` commits = the sealed
+         ``run_S8C_commits`` of ``--t45-provenance``, (d) the ``run_S8C.py`` judge branch and the
+         definitions it names unchanged (S-11); record blocks ``allowed_src_changes`` and
+         ``runner_code_A10``. [정의 A-6]: ``--imu-sensor-expected-sha256`` (required with the
+         file in imua mode), ``--allowed-src-changes-sha256`` (checked when given), both sha of
+         ``source-check`` required; a different sha is exit 2. [정의 A-12] (가): ``anchor-map``
+         and ``k1-class --anchor-map`` stop with exit 2 in imua mode.
+
 Exit codes: 0 no finding, 1 a finding (stop condition, mismatch, missing key), 2 input error, 3
 internal error.
 The tool reads only; it never runs a simulation. Tag judgements use
@@ -186,8 +208,8 @@ import sys
 import traceback
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
-from pathlib import Path
+from dataclasses import dataclass, replace
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
@@ -3297,6 +3319,16 @@ def _coupled_modules():
     return judge4368_common, judge_stage1_4368
 
 
+def _imua_mode():
+    """``imua_judge_mode`` (TA path 1: the A-type readers shared with the other path 1 tools;
+    imported only by the A-type code paths and ``head-check --allowed-src-changes``)."""
+    if str(COUPLED_DIR) not in sys.path:
+        sys.path.append(str(COUPLED_DIR))
+    import imua_judge_mode
+
+    return imua_judge_mode
+
+
 # ------------------------------------------------------------------ RD-7 / RD-8 / RD-9 / RD-10
 U3_NAMES = ("C", "D", "g6", "g8", "h6", "h9", "p3b", "slope", "x426b")
 U3_STRUCTURE = {"C": 34, "D": 33, "g6": 116, "g8": 516, "h6": 26, "h9": 24, "p3b": 171,
@@ -3507,14 +3539,15 @@ def rd8_unit(common, unit: ListUnit) -> dict:
 
 
 def _bundle_lists(common, stage1, bundle: str, root: Path, table,
-                  dg3_keys: set[str] | None = None) -> dict:
-    """RD-7 lists and RD-8 / RD-9 / RD-10 counts of one bundle."""
+                  dg3_keys: set[str] | None = None, paths: list[Path] | None = None) -> dict:
+    """RD-7 lists and RD-8 / RD-9 / RD-10 counts of one bundle (``paths``: the result files,
+    default the named R2 files of :data:`BUNDLE_FILES`; TA ``imua`` gives the A-type ones)."""
     out: dict[str, Any] = {"files": [], "missing_files": [], "units": 0, "p3_units_RD9": 0,
                            "J-P3": [], "J11": [], "S-6": [], "markers": []}
     if bundle == H8_BUNDLE:
         out["dg3_replaced_excluded"] = {}
     counts: Counter = Counter()
-    for path in bundle_paths(root, bundle):
+    for path in bundle_paths(root, bundle) if paths is None else paths:
         if not path.is_file():
             out["missing_files"].append(common.repo_relative(path, root))
             continue
@@ -3587,9 +3620,12 @@ def r4_lists(args: argparse.Namespace) -> dict:
     common, stage1 = _coupled_modules()
     root = Path(args.root)
     table = read_family_table(Path(args.family_table))
-    names = [name for name in BUNDLE_FILES if not args.bundles or name in args.bundles]
+    is_imua = is_imua_mode(args)
+    scope = IMUA_HARNESS_BUNDLES if is_imua else tuple(BUNDLE_FILES)  # [정의 A-4]
+    names = [name for name in scope if not args.bundles or name in args.bundles]
     dg3_keys = read_dg3_keys(root) if H8_BUNDLE in names else None
-    bundles = {name: _bundle_lists(common, stage1, name, root, table, dg3_keys)
+    bundles = {name: _bundle_lists(common, stage1, name, root, table, dg3_keys,
+                                   imua_bundle_paths(root, name, args) if is_imua else None)
                for name in names}
     lists = {name: sorted((row for part in bundles.values() for row in part[name]),
                           key=common.list_sort_key) for name in ("J-P3", "J11", "S-6")}
@@ -3797,8 +3833,23 @@ def unit_kind_check(spec: InputFile, unit: dict, job: dict | None) -> tuple[str 
     return kind, [] if problem is None else [problem]
 
 
-def check_input_file(spec: InputFile, root: Path) -> dict:
-    """Supplement 4-1 .. 4-3 for one original file: units, kinds and tag stops."""
+def imua_unit_problem(spec: InputFile, unit: dict, imu_cells: dict) -> str | None:
+    """Rules draft r11 [정의 A-2] for one A-type harness unit: the whole ``imu_sensor`` block
+    (D-1 line top level, U-3 / U-6 record ``v5``) against its cell (IND / IND_LAS
+    ``harness_ind``, every other line ``harness_c2``); the reason of the S-2, else None."""
+    imua = _imua_mode()
+    if spec.bundle == "H-1":
+        container, where = unit, "line"
+    else:
+        container, where = unit.get("v5"), "v5"
+    controller = unit.get("controller") if spec.field == "controller" else None
+    cell = imua.imu_sensor_cell(controller)
+    return imua.imu_sensor_problem(container, imu_cells[cell], cell, where)
+
+
+def check_input_file(spec: InputFile, root: Path, imu_cells: dict | None = None) -> dict:
+    """Supplement 4-1 .. 4-3 for one original file: units, kinds and tag stops (TA ``imua``:
+    also the [정의 A-2] block of every unit when ``imu_cells`` is given, S-2)."""
     path = root / spec.name
     out: dict[str, Any] = {"bundle": spec.bundle, "part": spec.part, "result_file": spec.name,
                            "exists": path.is_file()}
@@ -3809,6 +3860,8 @@ def check_input_file(spec: InputFile, root: Path) -> dict:
     stops: list[dict] = []
     for location, unit, job in units:
         kind, problems = unit_kind_check(spec, unit, job)
+        if imu_cells is not None and (block := imua_unit_problem(spec, unit, imu_cells)):
+            problems = [*problems, ("S-2", block)]
         kinds[str(kind)] += 1
         stops += [{"location": location, "stop": stop, "reason": reason}
                   for stop, reason in problems]
@@ -3821,9 +3874,11 @@ def check_input_file(spec: InputFile, root: Path) -> dict:
     return out
 
 
-def input_count_checks(files: list[dict]) -> list[dict]:
+def input_count_checks(files: list[dict], specs: tuple[InputFile, ...] = INPUT_FILES,
+                       bundles: tuple[str, ...] = INPUT_BUNDLES) -> list[dict]:
     """Supplement 4-2 / 4-4 S-15 checks: per file, the H-4 / H-1 / 𝓕 kind counts, the H-9
-    parts, the bundle set and no zero bundle or part."""
+    parts, the bundle set and no zero bundle or part (TA ``imua``: ``specs`` / ``bundles`` of
+    the [정의 A-4] scope only)."""
     checks = []
 
     def add(what: str, actual: Any, expected: Any) -> None:
@@ -3831,7 +3886,7 @@ def input_count_checks(files: list[dict]) -> list[dict]:
                        "ok": actual == expected})
 
     by_name = {f["result_file"]: f for f in files}
-    for spec in INPUT_FILES:
+    for spec in specs:
         found = by_name[spec.name]
         if spec.expected is not None:
             add(f"units {spec.name}", found.get("units"), spec.expected)
@@ -3842,26 +3897,88 @@ def input_count_checks(files: list[dict]) -> list[dict]:
         if spec.name.endswith("h9_family_F.jsonl"):
             add(f"events {spec.name}", found.get("events"), {FAMILY_F_EVENT: 64})
     for bundle, part, wanted in KIND_COUNT_CHECKS:
+        if bundle not in bundles:
+            continue
         counts: Counter = Counter()
         for f in files:
             if (f["bundle"], f["part"]) == (bundle, part):
                 counts.update(f.get("kinds") or {})
         add(f"kinds {bundle} {part}".strip(), {k: counts.get(k, 0) for k in wanted}, wanted)
     for part, expected in H9_PARTS.items():
+        if "H-9" not in bundles:
+            break
         add(f"units H-9 {part}", sum(f.get("units") or 0 for f in files
                                      if (f["bundle"], f["part"]) == ("H-9", part)), expected)
     totals = Counter()
     for f in files:
         totals[f["bundle"]] += f.get("units") or 0
-    add("bundle set", sorted(b for b in totals if totals[b] > 0), sorted(INPUT_BUNDLES))
+    add("bundle set", sorted(b for b in totals if totals[b] > 0), sorted(bundles))
     add("H-3 total", totals["H-3"], 2228)
     add("H-4 total (C2 / ABL / IND + IND_LAS)", totals["H-4"], 726 + 242)
     return checks
 
 
+def imua_judged_row_checks(files: list[dict]) -> list[dict]:
+    """Rules draft r11 [정의 A-3]: the judged rows of H-1 / H-3 / H-4 (H-4 = C2 + ABL + IND
+    lines; the IND_LAS record lines are counted apart); another number is a setting defect."""
+    imua = _imua_mode()
+    kinds_h4: Counter = Counter()
+    totals: Counter = Counter()
+    for f in files:
+        totals[f["bundle"]] += f.get("units") or 0
+        if f["bundle"] == "H-4":
+            kinds_h4.update(f.get("kinds") or {})
+    actual = {"H-1": totals["H-1"], "H-3": totals["H-3"],
+              "H-4": sum(kinds_h4.get(kind, 0) for kind in (KIND_P3_VB, KIND_ABL, KIND_IND))}
+    checks = [{"check": f"[정의 A-3] judged rows {bundle}", "actual": actual[bundle],
+               "expected": imua.IMUA_JUDGED_ROWS[bundle],
+               "ok": actual[bundle] == imua.IMUA_JUDGED_ROWS[bundle] and actual[bundle] > 0}
+              for bundle in IMUA_HARNESS_BUNDLES]
+    ind_las = kinds_h4.get(KIND_IND_LAS, 0)
+    checks.append({"check": "[정의 A-3] IND_LAS record rows H-4", "actual": ind_las,
+                   "expected": imua.IMUA_IND_LAS_RECORD_ROWS,
+                   "ok": ind_las == imua.IMUA_IND_LAS_RECORD_ROWS})
+    return checks
+
+
+def r4_inputs_imua(args: argparse.Namespace) -> dict:
+    """TA ``imua`` mode of ``r4-inputs`` (rules draft r11 2.1, [정의 A-2] .. [A-4]): the H-1 /
+    H-3 / H-4 files at the A-type locations (same names as the 436.8 files), per-line kinds and
+    ``_IMUA`` tags (4-3), the whole ``imu_sensor`` block of every line (S-2), the S-15 counts
+    of these three bundles and the [정의 A-3] judged rows. No key source or V0 grid is read
+    (H-8 / H-9 are outside the A-type scope)."""
+    imua = _imua_mode()
+    root = Path(args.root)
+    imua.check_sealed_sha256(Path(args.imu_sensor_expected), args.imu_sensor_expected_sha256,
+                             "--imu-sensor-expected")
+    cells = imua.read_expected_imu_sensor(Path(args.imu_sensor_expected))
+    specs = imua_input_files(args.imua_h1, args.imua_rerun_dir)
+    files = [check_input_file(spec, root, cells) for spec in specs]
+    missing = [f["result_file"] for f in files if not f["exists"]]
+    checks = input_count_checks(files, specs, IMUA_HARNESS_BUNDLES) + imua_judged_row_checks(files)
+    stops = Counter(stop["stop"] for f in files for stop in f.get("stops") or [])
+    markers = []
+    if missing:
+        markers.append(f"S-15 (supplement 4-4: {len(missing)} input files missing)")
+    if any(not check["ok"] for check in checks):
+        markers.append("S-15 (supplement 4-2 / 4-4 counts, [정의 A-3])")
+    markers += [f"{stop} ({n} lines, supplement 4-3 / [정의 A-2])"
+                for stop, n in sorted(stops.items())]
+    return {"rules": RULES_NAME, "section": f"R4 supplement 4 (4-1 .. 4-4), {imua.IMUA_RULES}",
+            "supplement_4_sha256": SUPPLEMENT_4_SHA256, "root": str(root),
+            "imu_sensor_expected": {"path": str(args.imu_sensor_expected),
+                                    "sha256": file_sha256(Path(args.imu_sensor_expected))},
+            "files": files, "checks": checks,
+            "failed_checks": [c for c in checks if not c["ok"]], "missing": missing,
+            "markers": markers, "exit_code": 1 if markers else 0}
+
+
 def r4_inputs(args: argparse.Namespace) -> dict:
     """Supplement 4-1 .. 4-4: the 43 original files, 5 key sources and 4 stored V0 grids exist;
-    per-line kinds and tags (4-3: S-2 / S-3 / S-11); the S-15 counts and the bundle set."""
+    per-line kinds and tags (4-3: S-2 / S-3 / S-11); the S-15 counts and the bundle set
+    (``--tag-mode imua``: :func:`r4_inputs_imua`)."""
+    if is_imua_mode(args):
+        return r4_inputs_imua(args)
     root = Path(args.root)
     files = [check_input_file(spec, root) for spec in INPUT_FILES]
     missing = [f["result_file"] for f in files if not f["exists"]]
@@ -5141,11 +5258,13 @@ def item_list_bytes(bundle: str) -> bytes:
 
 
 def item_list(args: argparse.Namespace) -> dict:
-    """RD-13: write ``items_<bundle>.json`` per bundle and report their sha256."""
+    """RD-13: write ``items_<bundle>.json`` per bundle and report their sha256 (TA ``imua``:
+    the H-1 / H-3 / H-4 lists only, rules draft r11 [정의 A-4]; C-5 is the Chrono tools')."""
     folder = Path(args.out_dir)
     folder.mkdir(parents=True, exist_ok=True)
     files = {}
-    for bundle in ITEM_LISTS:
+    is_imua = is_imua_mode(args)
+    for bundle in IMUA_HARNESS_BUNDLES if is_imua else ITEM_LISTS:
         data = item_list_bytes(bundle)
         path = folder / f"items_{bundle}.json"
         path.write_bytes(data)
@@ -5194,7 +5313,19 @@ def _git(root: Path, *arguments: str) -> tuple[int, bytes]:
 def head_check(args: argparse.Namespace) -> dict:
     """RD-1 5: the judgement checkout's ``HEAD`` is the full M4 hash (else S-12); with ``--r4``
     also RD-1 4: every listed file has the same LF-byte sha256 at M4 and R4, and
-    ``git diff --name-only b9f5707..M4 -- 03_src 02_params`` is empty (else S-11)."""
+    ``git diff --name-only b9f5707..M4 -- 03_src 02_params`` is empty (else S-11).
+
+    TA (rules draft r11 [정의 A-5]): with ``--allowed-src-changes <file>`` the 03_src /
+    02_params change set must equal that list exactly (a change outside it or a listed file that
+    did not change is the same S-11); the list is recorded under ``allowed_src_changes``.
+    Without ``--r4`` the list is only recorded (no 03_src comparison is made)."""
+    imua = _imua_mode()
+    allowed_path = getattr(args, "allowed_src_changes", None)
+    allowed = None
+    if allowed_path is not None:  # [정의 A-6]: a given sealed sha is checked (J-2 gives none)
+        imua.check_sealed_sha256(allowed_path, getattr(args, "allowed_src_changes_sha256", None),
+                                 "--allowed-src-changes")
+        allowed = imua.read_allowed_src_changes(allowed_path)
     root = Path(args.root)
     code, out = _git(root, "rev-parse", "HEAD")
     head = out.decode("utf-8").strip() if code == 0 else None
@@ -5218,10 +5349,225 @@ def head_check(args: argparse.Namespace) -> dict:
                                  "--", "03_src", "02_params")
         changed = [line for line in diff.decode("utf-8").splitlines() if line.strip()]
         result.update(blobs=blobs, src_params_changed=changed, diff_exit=diff_status)
-        if not blobs or not all(blob["same"] for blob in blobs) or changed or diff_status != 0:
+        if allowed is None:
+            is_src_outside_allowed = bool(changed)
+        else:  # [정의 A-5]: exactly the listed set, no more and no less
+            result["allowed_src_changes"] = imua.allowed_src_record(allowed_path, allowed,
+                                                                      changed)
+            is_src_outside_allowed = not result["allowed_src_changes"]["equal_to_changed"]
+        if (not blobs or not all(blob["same"] for blob in blobs) or is_src_outside_allowed
+                or diff_status != 0):
             result["markers"].append("S-11 (RD-1 4)")
+    elif allowed is not None:  # record only: no 03_src comparison without --r4
+        result["allowed_src_changes"] = {"file": str(allowed_path), "paths": allowed,
+                                         "compared": False}
+    if allowed is not None:  # [정의 A-6]: the sealed list's sha (given = checked)
+        result["allowed_src_changes"]["sha256_given"] = getattr(
+            args, "allowed_src_changes_sha256", None)
     result["exit_code"] = 1 if result["markers"] else 0
     return result
+
+
+# ---------------------------------------- TA path 1: Chrono source check ([정의 A-5] / [A-10])
+RUN_S8C_PATH = "04_scripts/02_chrono/run_S8C.py"
+RUN_S6C_PATH = "04_scripts/02_chrono/run_S6C.py"
+A10_SECTION = "rules draft r14 [정의 A-5] / [정의 A-10] (TA path 1, 3.3.2)"
+
+
+def _text_sha256(text: str | None) -> str | None:
+    return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _git_lines(root: Path, *arguments: str) -> tuple[int, list[str]]:
+    code, out = _git(root, *arguments)
+    return code, [line for line in out.decode("utf-8").splitlines() if line.strip()]
+
+
+def judge_branch_check(root: Path, r2: str, head: str) -> dict:
+    """[정의 A-10] (d): the ``run_S8C.py`` judge branch and the top-level definitions it names,
+    R2 blob against HEAD blob (LF bytes); ``same`` only when both parse and every part is equal."""
+    imua = _imua_mode()
+    parts = {}
+    for name, commit in (("R2", r2), ("HEAD", head)):
+        code, blob = _git(root, "show", f"{commit}:{RUN_S8C_PATH}")
+        parts[name] = (imua.judge_branch_segments(blob) if code == 0 else
+                       {"block": None, "names": {}, "problem": f"git show exit {code}"})
+    old, new = parts["R2"], parts["HEAD"]
+    names = sorted(set(old["names"]) | set(new["names"]))
+    same_names = {name: old["names"].get(name) is not None
+                  and old["names"].get(name) == new["names"].get(name) for name in names}
+    return {"block_sha256": {"R2": _text_sha256(old["block"]), "HEAD": _text_sha256(new["block"])},
+            "problems": [p for p in (old["problem"], new["problem"]) if p],
+            "names_sha256": {name: {"R2": _text_sha256(old["names"].get(name)),
+                                    "HEAD": _text_sha256(new["names"].get(name))}
+                             for name in names},
+            "same": (old["block"] is not None and old["block"] == new["block"]
+                     and all(same_names.values())),
+            "names_same": same_names}
+
+
+def runner_code_check(root: Path, r2: str, head: str, sealed: list[str]) -> dict:
+    """[정의 A-10] (b) .. (d) and the blob sha256 of both runners at HEAD (judgement record)."""
+    code_b, diff_b = _git_lines(root, "diff", "--name-only", r2, head, "--", RUN_S6C_PATH)
+    code_c, log_c = _git_lines(root, "log", "--format=%H", f"{r2}..{head}", "--", RUN_S8C_PATH)
+    blobs = {}
+    for path in (RUN_S8C_PATH, RUN_S6C_PATH):
+        code, blob = _git(root, "show", f"{head}:{path}")
+        blobs[path] = hashlib.sha256(blob).hexdigest() if code == 0 else None
+    return {"run_commit_head": head, "r2": r2, "blob_sha256_at_head": blobs,
+            "b_run_S6C": {"diff": diff_b, "git_exit": code_b, "ok": code_b == 0 and not diff_b},
+            "c_run_S8C_commits": {"log": log_c, "sealed": sealed, "git_exit": code_c,
+                                  "ok": code_c == 0 and sorted(log_c) == sorted(sealed)
+                                  and len(log_c) == len(set(log_c))},
+            "d_judge_branch": judge_branch_check(root, r2, head)}
+
+
+def source_check(args: argparse.Namespace) -> dict:
+    """TA path 1 (rules draft r14 3.3.2): the checks a Chrono run script (J-2c, A-type C-5)
+    makes before the original runner judge and the t45 replay, which it has no head-check for.
+
+    HEAD = ``--expect`` (else S-12); [정의 A-5]: ``git diff --name-only b9f5707..<expect> --
+    03_src 02_params`` equals ``--allowed-src-changes`` exactly; [정의 A-10] (b) ``run_S6C.py``
+    unchanged since R2, (c) the ``run_S8C.py`` commits since R2 = ``run_S8C_commits`` of
+    ``--t45-provenance``, (d) the ``run_S8C.py`` judge branch and the definitions it names
+    unchanged. Any failure is S-11. Record blocks: ``allowed_src_changes``, ``runner_code_A10``.
+    Both sealed inputs are checked against the given sha256 ([정의 A-6])."""
+    imua = _imua_mode()
+    root = Path(args.root)
+    imua.check_sealed_sha256(args.allowed_src_changes, args.allowed_src_changes_sha256,
+                             "--allowed-src-changes")
+    imua.check_sealed_sha256(args.t45_provenance, args.t45_provenance_sha256,
+                             "--t45-provenance")
+    allowed = imua.read_allowed_src_changes(args.allowed_src_changes)
+    sealed = imua.read_run_s8c_commits(args.t45_provenance)
+    code, out = _git(root, "rev-parse", "HEAD")
+    head = out.decode("utf-8").strip() if code == 0 else None
+    result: dict[str, Any] = {"rules": RULES_NAME, "section": A10_SECTION, "head": head,
+                              "expected_head": args.expect, "markers": []}
+    if head != args.expect:
+        result["markers"].append("S-12 (HEAD is not the expected commit)")
+        result["exit_code"] = 1
+        return result
+    diff_code, changed = _git_lines(root, "diff", "--name-only", f"{R2_COMMIT}..{head}", "--",
+                                    "03_src", "02_params")
+    record = imua.allowed_src_record(args.allowed_src_changes, allowed, changed)
+    record.update(sha256_given=args.allowed_src_changes_sha256, git_exit=diff_code)
+    result["allowed_src_changes"] = record
+    if diff_code != 0 or not record["equal_to_changed"]:
+        result["markers"].append("S-11 ([정의 A-5] 03_src / 02_params change set)")
+    a10 = runner_code_check(root, R2_COMMIT, head, sealed)
+    a10["t45_provenance"] = {"file": str(args.t45_provenance),
+                             "sha256_given": args.t45_provenance_sha256}
+    result["runner_code_A10"] = a10
+    for part in ("b_run_S6C", "c_run_S8C_commits"):
+        if not a10[part]["ok"]:
+            result["markers"].append(f"S-11 ([정의 A-10] {part[0]})")
+    if not a10["d_judge_branch"]["same"]:
+        result["markers"].append("S-11 ([정의 A-10] d)")
+    result["exit_code"] = 1 if result["markers"] else 0
+    return result
+
+
+# ------------------------------------------------- TA path 1: v5 paper A-type mode (P1A, r11)
+IMUA_HARNESS_BUNDLES = ("H-1", "H-3", "H-4")
+"""Rules draft r11 [정의 A-4]: the harness bundles of ``--tag-mode imua`` (C-5 is graded by
+``chrono_bundle_grade_4368``)."""
+IMUA_STROKE_BUNDLES = (*IMUA_HARNESS_BUNDLES, "C-5")
+IMUA_REFUSED_COMMANDS = ("jp-reuse", "oc5", "fmin-time", "keyset", "dg3-hash",
+                         "grid-v0-sample", "family-f-trigger", "family-f", "grid-h10", "h11",
+                         "h12", "x16-records")
+"""[정의 A-4]: subcommands whose cells belong only to bundles outside the A-type scope (J_P,
+C-8, H-6 .. H-12, C-9 .. C-11). In ``imua`` mode they stop with an input error (exit 2) rather
+than make such a cell."""
+IMUA_LAYOUT_COMMANDS = ("r4-inputs", "r4-lists")
+"""Subcommands that read the bundle files by name: ``imua`` needs the A-type locations."""
+IMUA_OPTIONS = {"imua_h1": "--imua-h1", "imua_rerun_dir": "--imua-rerun-dir",
+                "imu_sensor_expected": "--imu-sensor-expected",
+                "imu_sensor_expected_sha256": "--imu-sensor-expected-sha256"}
+IMUA_ANCHOR_COMMANDS = ("anchor-map",)
+"""Rules draft r14 [정의 A-12] (가): the 436.8 P-1 / P-2 bit anchors do not apply to A-type
+lines (their command hashes differ by definition): ``anchor-map`` and ``k1-class --anchor-map``
+stop with exit 2 in ``imua`` mode; ``k1-class`` without anchors is the (다) part."""
+
+
+def is_imua_mode(args: argparse.Namespace) -> bool:
+    """``--tag-mode imua`` (a namespace built without the option is the 436.8 mode)."""
+    return getattr(args, "tag_mode", TAG_MODE_4368) == TAG_MODE_IMUA
+
+
+def is_coupled_input_error(exc: Exception) -> bool:
+    """An input error raised by the ``judge4368_common`` / ``imua_judge_mode`` readers (exit 2,
+    not 3; ``imua_judge_mode.InputError`` is ``judge4368_common.InputError``)."""
+    module = sys.modules.get("judge4368_common")
+    return module is not None and isinstance(exc, module.InputError)
+
+
+def imua_scope_check(args: argparse.Namespace) -> None:
+    """Rules draft r11 2.1 / [정의 A-2] / [정의 A-4] before any subcommand runs.
+
+    Raises:
+        InputError: An A-type option in the 4368 mode; in ``imua`` mode a refused subcommand,
+            a missing A-type location or expected-block file, or a bundle outside the scope.
+    """
+    given = [option for name, option in IMUA_OPTIONS.items()
+             if getattr(args, name, None) is not None]
+    if not is_imua_mode(args):
+        if given:
+            raise InputError(f"{given} only with --tag-mode imua (rules draft r11 2.1)")
+        return
+    if args.command in IMUA_REFUSED_COMMANDS:
+        raise InputError(f"--tag-mode imua: {args.command} makes cells of bundles outside "
+                         f"{IMUA_HARNESS_BUNDLES} + C-5 (rules draft r11 [정의 A-4])")
+    if args.command in IMUA_ANCHOR_COMMANDS or getattr(args, "anchor_map", None) is not None:
+        raise InputError(f"--tag-mode imua: the 436.8 P-1 / P-2 anchors ({args.command}) do not "
+                         "apply to A-type lines (rules draft r14 [정의 A-12] (가))")
+    if args.command in IMUA_LAYOUT_COMMANDS and (args.imua_h1 is None
+                                                 or args.imua_rerun_dir is None):
+        raise InputError(f"--tag-mode imua {args.command} needs --imua-h1 and --imua-rerun-dir "
+                         "(rules draft r11 2.1 A-type locations)")
+    if args.command == "r4-inputs" and (args.imu_sensor_expected is None
+                                        or args.imu_sensor_expected_sha256 is None):
+        raise InputError("--tag-mode imua r4-inputs needs --imu-sensor-expected and "
+                         "--imu-sensor-expected-sha256 ([정의 A-2] / [A-6])")
+    if args.command == "r4-lists" and set(args.bundles) - set(IMUA_HARNESS_BUNDLES):
+        raise InputError(f"--tag-mode imua r4-lists: --bundles {args.bundles} outside "
+                         f"{IMUA_HARNESS_BUNDLES} ([정의 A-4])")
+    if args.command == "stroke-exposure" and args.bundle not in IMUA_STROKE_BUNDLES:
+        raise InputError(f"--tag-mode imua stroke-exposure: --bundle {args.bundle} outside "
+                         f"{IMUA_STROKE_BUNDLES} ([정의 A-4])")
+
+
+def imua_file_names(bundle: str, h1: str, rerun_dir: str) -> tuple[str, ...]:
+    """Rules draft r11 2.1: the A-type result files of one harness bundle (H-1 = the given
+    file, H-3 / H-4 = the 436.8 file names under the A-type rerun folder)."""
+    if bundle == "H-1":
+        return (str(h1),)
+    folder = str(rerun_dir).replace("\\", "/").rstrip("/")
+    return tuple(f"{folder}/{PurePosixPath(name).name}" for name in BUNDLE_FILES[bundle])
+
+
+def imua_bundle_paths(root: Path, bundle: str, args: argparse.Namespace) -> list[Path]:
+    return [root / name for name in imua_file_names(bundle, args.imua_h1, args.imua_rerun_dir)]
+
+
+def imua_input_files(h1: str, rerun_dir: str) -> tuple[InputFile, ...]:
+    """The supplement 4-2 rows of H-1 / H-3 / H-4 with the A-type locations (kinds, fields and
+    counts unchanged: [정의 A-3] has the 436.8 numbers)."""
+    specs = []
+    for spec in INPUT_FILES:
+        if spec.bundle not in IMUA_HARNESS_BUNDLES:
+            continue
+        index = BUNDLE_FILES[spec.bundle].index(spec.name)
+        name = imua_file_names(spec.bundle, h1, rerun_dir)[index]
+        specs.append(replace(spec, name=name))
+    return tuple(specs)
+
+
+def _add_imua_layout_arguments(subparser: argparse.ArgumentParser) -> None:
+    subparser.add_argument("--imua-h1", default=None,
+                           help="imua only: the A-type H-1 file (rules draft r11 2.1)")
+    subparser.add_argument("--imua-rerun-dir", default=None,
+                           help="imua only: the A-type v5_rerun/imua_<RA7> folder (r11 2.1)")
 
 
 # --------------------------------------------------------------------------------------------- main
@@ -5336,6 +5682,11 @@ def _add_r4_parsers(sub) -> None:
     """The R4 subcommands (R4 common block e451f067, rev16 .. rev25)."""
     p = sub.add_parser("r4-inputs", help="supplement 4-1 .. 4-4: inputs, kinds, S-15 counts")
     p.add_argument("--root", type=Path, default=ROOT, help="checkout with the R2 results")
+    _add_imua_layout_arguments(p)
+    p.add_argument("--imu-sensor-expected", default=None,
+                   help="imua only: v5paper_imua/imua_expected_imu_sensor.json ([정의 A-2])")
+    p.add_argument("--imu-sensor-expected-sha256", default=None,
+                   help="imua only: its sealed sha256 ([정의 A-6], required with the file)")
     p.add_argument("--out", type=Path, required=True)
     p = sub.add_parser("grid-h10", help="supplement 5: grid pass -> fail, v5 criteria H-10 term")
     p.add_argument("--root", type=Path, default=ROOT,
@@ -5346,6 +5697,7 @@ def _add_r4_parsers(sub) -> None:
     p.add_argument("--family-table", type=Path, required=True,
                    help="resume_k1_family.py table (rev1 RV1-6; a key not in it = 균일 연약)")
     p.add_argument("--bundles", nargs="*", default=[], help="limit to these bundles (H-1 ...)")
+    _add_imua_layout_arguments(p)
     p.add_argument("--out", type=Path, required=True)
     p = sub.add_parser("h11", help="rev16 R16-8: H-11 G-3 gate (8 pairs)")
     p.add_argument("--h11-dir", type=Path, required=True, help="<OUT>/H-11")
@@ -5377,6 +5729,21 @@ def _add_r4_parsers(sub) -> None:
     p.add_argument("--r4", default=None, help="R4 full hash (RD-1 4 blob comparison)")
     p.add_argument("--files", nargs="*", default=[],
                    help="R4 allow-list files of both paths (RD-1 4)")
+    p.add_argument("--allowed-src-changes", type=Path, default=None,
+                   help="TA: allowed_src_changes.txt, the exact 03_src / 02_params change set "
+                        "(rules draft r11 [정의 A-5]); default: no change allowed")
+    p.add_argument("--allowed-src-changes-sha256", default=None,
+                   help="TA: the sealed sha256 of that file ([정의 A-6]; checked when given)")
+    p.add_argument("--out", type=Path, required=True)
+    p = sub.add_parser("source-check",
+                       help="TA: [정의 A-5] / [A-10] checks before the runner judge and t45")
+    p.add_argument("--root", type=Path, default=ROOT, help="the TA checkout (its HEAD)")
+    p.add_argument("--expect", required=True, help="TA full hash")
+    p.add_argument("--allowed-src-changes", type=Path, required=True)
+    p.add_argument("--allowed-src-changes-sha256", required=True)
+    p.add_argument("--t45-provenance", type=Path, required=True,
+                   help="v5paper_imua/t45_provenance.json of the main checkout (run_S8C_commits)")
+    p.add_argument("--t45-provenance-sha256", required=True)
     p.add_argument("--out", type=Path, required=True)
 
 
@@ -5408,6 +5775,7 @@ COMMANDS = {
     "item-list": item_list,
     "key-map": key_map,
     "head-check": head_check,
+    "source-check": source_check,
 }
 
 
@@ -5456,11 +5824,15 @@ def main(argv: list[str] | None = None) -> int:
                   "rules_seal": seal, "exit_code": 1}
     else:
         try:
+            imua_scope_check(args)
             report = COMMANDS[args.command](args)
         except InputError as exc:
             print(json.dumps({"exit_code": 2, "error": str(exc)}, ensure_ascii=True))
             return 2
         except Exception as exc:  # report the failure in the contract form, keep the trace
+            if is_coupled_input_error(exc):  # judge4368_common readers (TA [정의 A-2] / [A-5])
+                print(json.dumps({"exit_code": 2, "error": str(exc)}, ensure_ascii=True))
+                return 2
             print(traceback.format_exc(), file=sys.stderr)
             print(json.dumps({"exit_code": 3, "error": repr(exc)}, ensure_ascii=True))
             return 3

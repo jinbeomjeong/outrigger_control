@@ -31,9 +31,15 @@ Usage (python-dev, project root):
   python -I -B 04_scripts/04_hydraulic/coupled/u3_judge_4368.py --out <report.json>
       --u3-dir <resume_k1 U-3 folder> --v4-dir 06_analysis/02_control/s9 --h1-d1 <h1_d1.jsonl>
       [--g3 <g3.json>] [--bundles slope,h6,...] [--no-u6] [--k1-report <u3_judge_k1 report>]
-      [--rules-dir <verif_matrix>] [--tag-mode {4368,imua}]
+      [--rules-dir <verif_matrix>] [--tag-mode {4368,imua}] [--imu-sensor-expected <json>]
   ``--tag-mode`` (rev26, default 4368): the U-3 G-2 expected tag as rules 4.1 gives it, or with
-  ``_IMUA`` (A-type TA only). The U-6 tags are those of ``u3_judge_k1.judge_u6`` (not switched).
+  ``_IMUA`` (A-type TA only). TA path 1 (rules draft ``v5paper_imua_rules_draft_r11.md``
+  3.3.1): ``imua`` also switches the U-6 G-2 tags (C2 / ABL / IND + ``_IMUA``, [정의 A-1];
+  :func:`judge_u6`, the ``u3_judge_k1.judge_u6`` computation with the mode tags) and needs
+  ``--imu-sensor-expected``: every U-3 / U-6 record's whole ``v5.imu_sensor`` block is a G-2
+  field ([정의 A-2], :func:`g2_problems`). 4368 refuses ``--imu-sensor-expected``; its U-6 part
+  is ``u3_judge_k1.judge_u6`` as before. ``u3_judge_k1`` itself is not changed (rules 7.1: a
+  copy of ``u3_judge.py`` that differs only in tags and paths), so it has no ``imua`` mode.
   The settle table is the file each ``settle_v2.inputs.table`` names (its sha256 is checked).
 Exit codes: 0 judged, 1 a gate / stop / 판정 불가 finding, 2 input error, 3 internal error.
 """
@@ -53,6 +59,7 @@ for _path in (HERE, ROOT / "04_scripts" / "03_control" / "s9", ROOT / "03_src"):
     if str(_path) not in sys.path:
         sys.path.append(str(_path))
 
+import imua_judge_mode as imua  # noqa: E402
 import judge4368_common as common  # noqa: E402
 import u3_judge_k1 as base  # noqa: E402
 
@@ -307,6 +314,88 @@ def reuse_check(
     }
 
 
+# ------------------------------------------------------- TA path 1: A-type mode (P1A, r11)
+def imua_cells_of(args: argparse.Namespace) -> dict | None:
+    """The expected ``imu_sensor`` cells of an ``imua`` run, None in the 436.8 mode.
+
+    Raises:
+        common.InputError: ``--imu-sensor-expected`` missing in ``imua`` mode, given in 4368
+            mode, or unreadable (rules draft r11 [정의 A-2]).
+    """
+    path = getattr(args, "imu_sensor_expected", None)
+    sha = getattr(args, "imu_sensor_expected_sha256", None)
+    if getattr(args, "tag_mode", common.TAG_MODE_4368) == common.TAG_MODE_4368:
+        if path is not None or sha is not None:
+            raise common.InputError("--imu-sensor-expected(-sha256) is only for --tag-mode imua")
+        return None
+    if path is None or sha is None:
+        raise common.InputError("--tag-mode imua needs --imu-sensor-expected and "
+                                "--imu-sensor-expected-sha256 ([정의 A-2] / [A-6])")
+    imua.check_sealed_sha256(Path(path), sha, "--imu-sensor-expected")
+    return imua.read_expected_imu_sensor(Path(path))
+
+
+def g2_problems(entry: dict, setting: str, expected_tag: str, *, needs_bound: bool,
+                imu_sensor_cells: dict | None = None) -> list:
+    """G-2 fields of one record: ``u3_judge_k1.run_v5_problems`` (unchanged; it stays the
+    rules 7.1 copy of ``u3_judge.py``) and, in ``imua`` mode (``imu_sensor_cells``), the whole
+    ``v5.imu_sensor`` block against the cell of the record's controller (rules draft r11
+    [정의 A-2]: IND / IND_LAS ``harness_ind``, every other record ``harness_c2``)."""
+    problems = base.run_v5_problems(entry, setting, expected_tag, needs_bound=needs_bound)
+    if imu_sensor_cells is not None:
+        cell = imua.imu_sensor_cell(entry.get("controller"))
+        block = imua.imu_sensor_problem(entry.get("v5"), imu_sensor_cells[cell], cell, "v5")
+        if block is not None:
+            problems.append(block)
+    return problems
+
+
+def u6_expected_tag(controller: str, tag_mode: str = common.TAG_MODE_4368) -> str:
+    """The U-6 G-2 tag of a controller in the tag mode ([정의 A-1]: C2 / ABL / IND with
+    ``_IMUA``); ``?`` for an unknown controller (it then fails G-2, as in ``u3_judge_k1``)."""
+    tag = base.U6_TAGS.get(controller)
+    return "?" if tag is None else common.tag_in_mode(tag, tag_mode)
+
+
+def judge_u6(u3_dir: Path, v4_dir: Path, tag_mode: str = common.TAG_MODE_4368,
+             imu_sensor_cells: dict | None = None) -> dict:
+    """Rules 5.2 tables and the U-6 gates (G-1, G-2, G-4).
+
+    The 436.8 mode is ``u3_judge_k1.judge_u6`` itself. ``imua`` mode is the same computation
+    with the G-2 tags of :func:`u6_expected_tag` and the [정의 A-2] blocks (:func:`g2_problems`);
+    the G-1 count (C2 + ABL + IND = 3 x cases, 726 over both files) is [정의 A-3].
+    """
+    if tag_mode == common.TAG_MODE_4368 and imu_sensor_cells is None:
+        return base.judge_u6(u3_dir, v4_dir)
+    report = {}
+    for name, v4_file, cases, pad in base.U6_BUNDLES:
+        payload = base.read_json(u3_dir / f"u6_{name}_VB.json")
+        items = base.entries_of(payload)
+        keys = sorted({e["case"] for e in items})
+        v4_keys = base.v5_rerun.ids_from(v4_dir / v4_file, pad)
+        v4_items = [e for e in base.entries_of(base.read_json(v4_dir / v4_file))
+                    if e["case"] in set(keys)]
+        problems = [{"key": e["case"], "controller": e["controller"], "problems": p}
+                    for e in items
+                    if (p := g2_problems(e, "VB", u6_expected_tag(e["controller"], tag_mode),
+                                         needs_bound=e["controller"] == "C2",
+                                         imu_sensor_cells=imu_sensor_cells))]
+        j_p3_stops = base.gate_j_p3(items, cases)
+        report[name] = {
+            "VB": base._u6_counts(items),  # noqa: SLF001 (the shared U-6 counter)
+            "v4_same_keys_record": base._u6_counts(v4_items),  # noqa: SLF001
+            "gates": {
+                "G-1": {"pass": (len(items) == 3 * cases and len(keys) == cases
+                                 and set(keys) <= set(v4_keys)
+                                 and not any("error" in e for e in items)),
+                        "runs": len(items), "cases": len(keys), "expected_cases": cases},
+                "G-2": {"pass": not problems and bool(base._file_commit(payload)),  # noqa: SLF001
+                        "problems": problems[:20],
+                        "code_commit": base._file_commit(payload)},  # noqa: SLF001
+                "G-4": {"pass": not j_p3_stops, "stops": j_p3_stops[:20]}}}
+    return report
+
+
 # ----------------------------------------------------------------------------------- bundles
 def transition_table(pairs: list[tuple[str, str]]) -> dict:
     table = {a: dict.fromkeys(GRADES, 0) for a in GRADES}
@@ -316,9 +405,10 @@ def transition_table(pairs: list[tuple[str, str]]) -> dict:
 
 
 def judge_bundle(bundle: Bundle4368, u3_dir: Path, v4_dir: Path, d1_keys, table_sha256,
-                 tag_mode: str = common.TAG_MODE_4368) -> dict:
+                 tag_mode: str = common.TAG_MODE_4368,
+                 imu_sensor_cells: dict | None = None) -> dict:
     """Grades, tables and gates of one U-3 bundle with the 436.8 definitions (G-2 tags in the
-    rev26 tag mode)."""
+    rev26 tag mode; A-type ``imu_sensor`` blocks when ``imu_sensor_cells`` is given)."""
     v4_path = v4_dir / bundle.v4_file
     v4_keys = base.v5_rerun.ids_from(
         v4_path, "B", suites=None if bundle.suite is None else (bundle.suite,)
@@ -348,7 +438,8 @@ def judge_bundle(bundle: Bundle4368, u3_dir: Path, v4_dir: Path, d1_keys, table_
         gate2 += [
             {"setting": setting, "key": k, "problems": p}
             for k, e in zip(keys, items, strict=True)
-            if (p := base.run_v5_problems(e, setting, tag, needs_bound=setting == "VB"))
+            if (p := g2_problems(e, setting, tag, needs_bound=setting == "VB",
+                                 imu_sensor_cells=imu_sensor_cells))
         ]
         if setting == "VB":
             j_p3_stops = base.gate_j_p3(items, bundle.expected)
@@ -562,10 +653,12 @@ def judge(args: argparse.Namespace) -> dict:
     ]
     if missing:
         raise common.InputError(f"missing inputs: {missing[:10]}")
+    cells = imua_cells_of(args)
     d1_keys = read_d1_keys(args.h1_d1)
     table_sha256: dict[str, str | None] = {}
     report: dict[str, Any] = {
-        "u3": {b.name: judge_bundle(b, u3_dir, v4_dir, d1_keys, table_sha256, args.tag_mode)
+        "u3": {b.name: judge_bundle(b, u3_dir, v4_dir, d1_keys, table_sha256, args.tag_mode,
+                                    cells)
                for b in bundles}
     }
     report["R4"] = {
@@ -579,7 +672,8 @@ def judge(args: argparse.Namespace) -> dict:
     if any(b.name == "x426b" for b in bundles):
         report["study_B_keyset"] = study_b_keyset_record(v4_dir)
     if not args.no_u6:
-        report["u6"] = base.judge_u6(u3_dir, v4_dir)  # rev3 R3-B4: same official_verdict count
+        # rev3 R3-B4: same official_verdict count; G-2 tags / blocks in the tag mode (P1A)
+        report["u6"] = judge_u6(u3_dir, v4_dir, args.tag_mode, cells)
     g3 = common.read_json(Path(args.g3)) if args.g3 else {"pass": False, "note": "no G-3 record"}
     report["G-3"] = g3
     report["vs_u3_judge_k1"] = compare_with_k1(report, args.k1_report)
@@ -622,6 +716,17 @@ def parser() -> argparse.ArgumentParser:
         choices=common.TAG_MODES,
         default=common.TAG_MODE_4368,
         help="rev26: U-3 G-2 tags as in rules 4.1 (4368, default) or with _IMUA (imua, TA only)",
+    )
+    out.add_argument(
+        "--imu-sensor-expected",
+        type=Path,
+        default=None,
+        help="imua only: v5paper_imua/imua_expected_imu_sensor.json (rules draft r11 [정의 A-2])",
+    )
+    out.add_argument(
+        "--imu-sensor-expected-sha256",
+        default=None,
+        help="imua only: the sealed sha256 of that file (rules draft r14 [정의 A-6])",
     )
     return out
 
