@@ -64,6 +64,21 @@ it runs no simulation and no other judge:
   row of the manifest bundle, against :data:`EXPECTED_ROWS`; a mismatch is S-15 and the bundle
   gets no grade, a bundle without rows gets no grade either. A missing row input makes that row
   not judgeable (original 9.3).
+* TA path 1 (P1A, v5 paper A-type rules draft ``v5paper_imua_rules_draft_r14.md`` 3.3.1):
+  ``--tag-mode imua`` grades C-5 only ([정의 A-4]; another ``--bundle`` is exit 2). Sealed inputs
+  from the main checkout with their sha256 ([정의 A-6]): ``--imu-sensor-expected`` (non-null
+  ``chrono_c2``) and ``--manifest`` = ``imua_c5_manifest.json`` (the row list, [정의 A-11]);
+  ``--source-manifest`` is the 436.8 ``chrono_rows_manifest.json``. Per row ([정의 A-1] /
+  [A-2] / [A-11], :func:`imua_stops`, else S-2): the expected tag is the 436.8 row's
+  ``--expect-controller`` + ``_IMUA`` (bare tags fail), ``batch.json`` ``v5_setting`` and the
+  argv tail equal the 436.8 row's (with the A-type tag and ``--imu-model inclinometer
+  --imu-gains v5_A``), ``controller_meta.imu_sensor`` equals ``chrono_c2`` (JSON values). Each
+  batch's ``imua_rows.json`` must equal the manifest rows (S-15). An L2b row's folder is
+  ``s8c_check.batch_dir`` / ``<--only>`` = the case log's last ``batch wall`` folder; anything
+  else makes its input missing (:func:`apply_l2b_folders`). The 35 rows of [정의 A-3] are
+  :data:`EXPECTED_ROWS` (S-15). T4 / T5 of the A-type rows come from ``chrono_t45_replay``
+  (H_I, P-8) through ``--t45``, unchanged here. The 4368 mode is unchanged and refuses the
+  A-type options.
 
 CLI (Chrono-dev or python-dev, no simulation)::
 
@@ -90,6 +105,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import traceback
@@ -2320,9 +2336,255 @@ def commit_stops(rows: list[RowInput], git_at_start: str) -> tuple[list[dict], d
     return stops, by_case
 
 
+# =============================================================================== TA path 1 (P1A)
+TAG_MODE_4368, TAG_MODE_IMUA = "4368", "imua"
+TAG_MODES = (TAG_MODE_4368, TAG_MODE_IMUA)
+"""``--tag-mode`` values (same as ``resume4368_judge`` / ``judge4368_common``)."""
+IMUA_BUNDLE = "C-5"
+"""Rules draft ``v5paper_imua_rules_draft_r14.md`` [정의 A-4]: the only Chrono bundle of the
+A-type mode (judged rows 35, [정의 A-3] = :data:`EXPECTED_ROWS`)."""
+IMUA_BATCH = "V5-IMUA-C5"
+SOURCE_C5_BATCH = "V5-RESUME-K1-C5"
+"""[정의 A-11]: the A-type C-5 rows (``imua_c5_manifest.json``) and the 436.8 C-5 rows of the
+same case names (``chrono_rows_manifest.json``) whose attributes they keep."""
+IMUA_TAG_SUFFIX = "_IMUA"
+A_TYPE_ARGS = ("--imu-model", "inclinometer", "--imu-gains", "v5_A")
+"""Rules 2.1 C-5: appended to the 436.8 argv of every A-type C-5 row."""
+IMUA_ROWS_FILE = "imua_rows.json"
+RUNNER_SCRIPTS = ("run_S9.py", "run_S8C.py", "run_S6C.py")
+IMUA_RULE = "rules draft r14 [정의 A-1] / [A-2] / [A-11] (TA path 1)"
+
+
+def _imua_mode():
+    """``imua_judge_mode`` (the A-type readers shared with the harness tools; imported only in
+    ``imua`` mode, so the 436.8 mode imports nothing new)."""
+    rows_judge._coupled_imports()  # noqa: SLF001 (the module's own lazy path helper)
+    import imua_judge_mode  # noqa: PLC0415
+
+    return imua_judge_mode
+
+
+@dataclass
+class ImuaInputs:
+    """The sealed A-type inputs of one ``imua`` grade ([정의 A-2] / [A-6] / [A-11]).
+
+    Attributes:
+        cells: The expected ``imu_sensor`` cells (``chrono_c2`` not null).
+        manifest_rows: ``imua_c5_manifest.json`` ``batches.V5-IMUA-C5`` (the whole JSON value).
+        source_rows: The 436.8 ``V5-RESUME-K1-C5`` rows of ``chrono_rows_manifest.json`` by case.
+        files: path and sha256 of the three files (the report's input record).
+    """
+
+    cells: dict[str, Any]
+    manifest_rows: dict[str, Any]
+    source_rows: dict[str, dict[str, Any]]
+    files: dict[str, Any]
+
+
+def _sealed_file(imua: Any, path: str | None, sha: str | None, what: str) -> str:
+    if path is None or sha is None:
+        raise InputError(f"--tag-mode imua needs {what} and its sha256 ([정의 A-6])")
+    try:
+        return imua.check_sealed_sha256(Path(path), sha, what)
+    except imua.InputError as exc:
+        raise InputError(str(exc)) from exc
+
+
+def imua_inputs(args: argparse.Namespace) -> ImuaInputs | None:
+    """The sealed A-type inputs of an ``imua`` grade, None in the 436.8 mode.
+
+    ``imua``: ``--bundle C-5`` only ([정의 A-4]); ``--imu-sensor-expected`` and ``--manifest``
+    (= ``imua_c5_manifest.json``, read from the main checkout) each with its sealed sha256
+    ([정의 A-6]); a null ``chrono_c2`` cell is an input error ([정의 A-2]); the 436.8 rows come
+    from ``--source-manifest`` (``chrono_rows_manifest.json``, [정의 A-11]).
+
+    Raises:
+        InputError: Any of the above does not hold, or an A-type option in the 4368 mode.
+    """
+    given = [name for name in ("imu_sensor_expected", "imu_sensor_expected_sha256",
+                               "manifest_sha256")
+             if getattr(args, name, None) is not None]
+    if getattr(args, "tag_mode", TAG_MODE_4368) == TAG_MODE_4368:
+        if given:
+            raise InputError(f"{given} only with --tag-mode imua")
+        return None
+    if args.bundle != IMUA_BUNDLE:
+        raise InputError(f"--tag-mode imua grades {IMUA_BUNDLE} only ([정의 A-4]), not "
+                         f"{args.bundle}")
+    imua = _imua_mode()
+    files = {
+        "imu_sensor_expected": {"path": args.imu_sensor_expected, "sha256": _sealed_file(
+            imua, args.imu_sensor_expected, args.imu_sensor_expected_sha256,
+            "--imu-sensor-expected")},
+        "imua_c5_manifest": {"path": args.manifest, "sha256": _sealed_file(
+            imua, args.manifest, args.manifest_sha256, "--manifest")}}
+    try:
+        cells = imua.read_expected_imu_sensor(Path(args.imu_sensor_expected))
+    except imua.InputError as exc:
+        raise InputError(str(exc)) from exc
+    if cells[imua.CELL_CHRONO_C2] is None:
+        raise InputError(f"{args.imu_sensor_expected}: chrono_c2 is null: the C-5 rows cannot be "
+                         "compared ([정의 A-2])")
+    manifest_rows = (rows_judge.load_manifest(Path(args.manifest))["batches"]).get(IMUA_BATCH)
+    if not isinstance(manifest_rows, dict) or not isinstance(manifest_rows.get("rows"), list):
+        raise InputError(f"{args.manifest}: no batches.{IMUA_BATCH}.rows ([정의 A-11])")
+    source_path = Path(args.source_manifest)
+    source = (rows_judge.load_manifest(source_path)["batches"]).get(SOURCE_C5_BATCH) or {}
+    files["source_manifest"] = {"path": str(source_path),
+                                "sha256": rows_judge.sha256_file(source_path)}
+    source_rows = {str(row.get("case")): row for row in source.get("rows") or []}
+    if not source_rows:
+        raise InputError(f"{source_path}: no batches.{SOURCE_C5_BATCH}.rows ([정의 A-11])")
+    return ImuaInputs(cells, manifest_rows, source_rows, files)
+
+
+def argv_tail(argv: list[Any]) -> list[str]:
+    """The tokens after the runner script (the manifests' ``argv_tail`` form)."""
+    tokens = [str(token) for token in argv]
+    for index, token in enumerate(tokens):
+        if Path(token).name in RUNNER_SCRIPTS:
+            return tokens[index + 1:]
+    return tokens
+
+
+def expected_a_type_tail(source_tail: list[str]) -> tuple[list[str] | None, str | None]:
+    """[정의 A-1] / rules 2.1 C-5: (the A-type argv tail, the A-type tag) of a 436.8 C-5 row:
+    its one ``--expect-controller`` value + ``_IMUA``, :data:`A_TYPE_ARGS` appended; (None,
+    None) when the 436.8 row has not exactly one ``--expect-controller <value>``."""
+    tail = [str(token) for token in source_tail]
+    option = rows_judge.EXPECT_OPTION
+    if tail.count(option) != 1 or tail.index(option) + 1 >= len(tail):
+        return None, None
+    tag = tail[tail.index(option) + 1] + IMUA_TAG_SUFFIX
+    out = list(tail)
+    out[out.index(option) + 1] = tag
+    return out + list(A_TYPE_ARGS), tag
+
+
+def imua_row_problems(row: RowInput, inputs: ImuaInputs) -> list[str]:
+    """[정의 A-1] / [A-2] / [A-11] of one A-type C-5 row; every problem is an S-2 of the bundle.
+
+    The 436.8 row of the same case gives the expected tag (its ``--expect-controller`` +
+    ``_IMUA``) and the row attributes: the row's ``batch.json`` ``v5_setting`` must equal it and
+    its argv tail must be the 436.8 tail with the A-type tag and :data:`A_TYPE_ARGS`. The row tag
+    (batch argv ``--expect-controller``, else ``result.json`` ``args.expect_controller``; the
+    recorded expect check name when there is one) must be that tag exactly, and
+    ``controller_meta.imu_sensor`` must equal ``chrono_c2`` (JSON values). A row without
+    ``result.json`` (input missing, [A-11] folder rule) is not judgeable and gets no S-2 here.
+    """
+    source = inputs.source_rows.get(row.case)
+    if source is None:
+        return [f"no 436.8 {SOURCE_C5_BATCH} row of case {row.case!r} ([정의 A-11])"]
+    want_tail, want_tag = expected_a_type_tail(source.get("argv_tail") or [])
+    if want_tag is None:
+        return [f"the 436.8 row {row.case!r} has not exactly one {rows_judge.EXPECT_OPTION}"]
+    problems = []
+    has_setting = "v5_setting" in row.entry
+    if not has_setting or row.entry.get("v5_setting") != source.get("v5_setting"):
+        problems.append(f"batch.json v5_setting "
+                        f"{row.entry.get('v5_setting') if has_setting else '<absent>'!r} != "
+                        f"436.8 {source.get('v5_setting')!r} ([정의 A-11])")
+    if argv_tail(row.entry.get("argv") or []) != want_tail:
+        problems.append("batch.json argv is not the 436.8 argv with the A-type tag and "
+                        f"{' '.join(A_TYPE_ARGS)} (rules 2.1, [정의 A-11])")
+    if row.result is None:
+        return problems
+    tag = rows_judge.row_tag({"result": row.result, "engine": row.engine}, row.entry)
+    if tag["tag"] != want_tag:
+        problems.append(f"tag {tag['tag']!r} != {want_tag!r} ([정의 A-1])")
+    if tag["expect_check_name"] not in (None, want_tag):
+        problems.append(f"expect_controller name {tag['expect_check_name']!r} != {want_tag!r}")
+    imua = _imua_mode()
+    block = imua.imu_sensor_problem(row.result.get("controller_meta"),
+                                    inputs.cells[imua.CELL_CHRONO_C2], imua.CELL_CHRONO_C2,
+                                    "controller_meta")
+    if block is not None:
+        problems.append(block)
+    return problems
+
+
+def imua_rows_file_stops(batches: list[Path], inputs: ImuaInputs) -> list[dict[str, str]]:
+    """[정의 A-11] (rules draft r15): each A-type batch folder's ``imua_rows.json`` equals the
+    whole sealed manifest block ``batches.V5-IMUA-C5`` (every key: ``n``, ``rows``,
+    ``list_sha256``, ``est_sum_s``, ``engines`` ...; JSON value equality); missing or different
+    = a setting defect (S-15)."""
+    imua = _imua_mode()
+    stops = []
+    for batch in batches:
+        path = batch / IMUA_ROWS_FILE
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            document = None
+        if document is None or not imua.json_values_equal(document, inputs.manifest_rows):
+            stops.append({"case": "*", "reason": (
+                f"S-15: {path} {'missing' if document is None else 'differs from'} "
+                f"imua_c5_manifest.json {IMUA_BATCH} (setting defect, [정의 A-11])")})
+    return stops
+
+
+def imua_case_set_stops(rows: list[RowInput], inputs: ImuaInputs) -> list[dict[str, str]]:
+    """[정의 A-11] (rules draft r15): the C-5 cases of the grade = the ``rows[].case`` set of the
+    manifest block; another set is a setting defect (S-15)."""
+    graded = {row.case for row in rows}
+    listed = {str(row.get("case")) for row in inputs.manifest_rows.get("rows") or []}
+    if graded == listed:
+        return []
+    return [{"case": "*", "reason": (
+        f"S-15: graded C-5 cases differ from imua_c5_manifest.json {IMUA_BATCH} rows[].case "
+        f"(missing {sorted(listed - graded)[:10]}, extra {sorted(graded - listed)[:10]}; "
+        "setting defect, [정의 A-11])")}]
+
+
+def l2b_row_folder(batch: Path, entry: dict[str, Any]) -> tuple[Path | None, str | None]:
+    """[정의 A-11]: an L2b row folder = ``batch.json`` ``cases[].s8c_check.batch_dir`` /
+    ``<--only>``, which must equal the last ``batch wall ... -> <dir>`` line of
+    ``<batch>/<case>.log``; (None, reason) when either is missing or they differ (no tag or
+    time-window search)."""
+    check = entry.get("s8c_check")
+    recorded = check.get("batch_dir") if isinstance(check, dict) else None
+    only = rows_judge._arg(argv_tail(entry.get("argv") or []), "--only")  # noqa: SLF001
+    log = batch / f"{entry.get('case')}.log"
+    logged = (rows_judge.runner_log_dir(log.read_text("utf-8", errors="replace"))
+              if log.is_file() else None)
+    if not recorded or not logged or only is None:
+        return None, (f"s8c_check.batch_dir {recorded!r}, case log dir {logged!r}, --only "
+                      f"{only!r}: one is missing ([정의 A-11])")
+    if os.path.normcase(os.path.abspath(recorded)) != os.path.normcase(os.path.abspath(logged)):
+        return None, f"s8c_check.batch_dir {recorded} != case log dir {logged} ([정의 A-11])"
+    return Path(recorded) / only, None
+
+
+def apply_l2b_folders(rows: list[RowInput]) -> None:
+    """[정의 A-11] on the L2b rows of an ``imua`` grade: the row reads ``result.json`` from the
+    folder of :func:`l2b_row_folder`; a missing rule folder, or a ``chrono_rows_judge`` ``dir``
+    other than it, makes the row's input missing (not judgeable)."""
+    for row in rows:
+        if row.engine != "L2b":
+            continue
+        folder, reason = l2b_row_folder(row.batch, row.entry)
+        judged_dir = (row.judged or {}).get("dir")
+        if folder is None or judged_dir is None or (
+                os.path.normcase(os.path.abspath(str(folder)))
+                != os.path.normcase(os.path.abspath(str(judged_dir)))):
+            row.missing.append(f"[정의 A-11] row folder: {reason or f'rows judge dir {judged_dir}'}"
+                               f" vs rule folder {folder}")
+            row.result, row.result_path = None, None
+            row.files.pop("result.json", None)
+
+
+def imua_stops(rows: list[RowInput], inputs: ImuaInputs) -> list[dict[str, str]]:
+    """S-2 stops of the A-type C-5 rows (:func:`imua_row_problems`)."""
+    return [{"case": row.case, "reason": f"S-2: {problem} ({IMUA_RULE})"}
+            for row in rows for problem in imua_row_problems(row, inputs)]
+
+
 def cmd_grade(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
-    """The ``grade`` subcommand: bundle rows, row grades, bundle grade and stops."""
+    """The ``grade`` subcommand: bundle rows, row grades, bundle grade and stops (``--tag-mode
+    imua``: C-5 only, the [정의 A-11] row folders and ``imua_rows.json``, and the A-type S-2 stops
+    of :func:`imua_stops`)."""
     bundle = args.bundle
+    imua_doc = imua_inputs(args)
     git_at_start = rows_judge.parse_git_at_start(args.git_at_start)
     seals = rows_judge.seal_check(Path(args.rules_dir))
     if seals["missing"]:
@@ -2339,15 +2601,23 @@ def cmd_grade(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     is_record = bundle in RECORD_BUNDLES
     inputs = [load_row_input(batch, entry, judged_by_case.get(str(entry.get("case"))), bundle)
               for batch, entry in entries]
+    if imua_doc is not None:  # [정의 A-11]: the L2b row folders by the batch record only
+        apply_l2b_folders(inputs)
     stops, identity = commit_stops(inputs, git_at_start)
     if not count["ok"]:
         stops.append({"case": "*", "reason": f"S-15: {count['found']} rows, expected "
                                              f"{count['expected']} (rules rev18 R18-2)"})
+    if imua_doc is not None:
+        stops += imua_rows_file_stops([Path(b) for b in args.batch], imua_doc)
+        stops += imua_case_set_stops(inputs, imua_doc)
+        stops += imua_stops(inputs, imua_doc)
     doc: dict[str, Any] = {
         "tool": TOOL_VERSION, "rules": RULES_TEXT, "bundle": bundle, "git_at_start": git_at_start,
         "seals": seals, "row_count_S15": count, "commit_identity_R11_4": identity,
         "manifest": {"path": str(manifest_path), "sha256": rows_judge.sha256_file(manifest_path)},
         "inputs": _input_files(args, judge_doc)}
+    if imua_doc is not None:  # [정의 A-6]: the sealed inputs and their checked sha256
+        doc["inputs"]["imua_sealed"] = imua_doc.files
     if is_record:
         stops = unique_stops(stops + _record_bundle(doc, bundle, inputs, args, count["ok"]))
     else:
@@ -2528,6 +2798,19 @@ def build_parser() -> argparse.ArgumentParser:
                        help="params YAML (head areas, F_min) for the 427.9 conditions (R19-1)")
     grade.add_argument("--manifest", default=str(rows_judge.MANIFEST_DEFAULT))
     grade.add_argument("--rules-dir", default=str(rows_judge.RULES_DIR_DEFAULT))
+    grade.add_argument("--tag-mode", choices=TAG_MODES, default=TAG_MODE_4368,
+                       help="TA: 436.8 rows (4368, default) or the v5 paper A-type C-5 rows "
+                            "(imua: _IMUA tags and imu_sensor blocks, rules draft r11 3.3.1)")
+    grade.add_argument("--imu-sensor-expected", default=None,
+                       help="imua only: v5paper_imua/imua_expected_imu_sensor.json ([정의 A-2])")
+    grade.add_argument("--imu-sensor-expected-sha256", default=None,
+                       help="imua only: its sealed sha256 ([정의 A-6])")
+    grade.add_argument("--manifest-sha256", default=None,
+                       help="imua only: sealed sha256 of --manifest = imua_c5_manifest.json "
+                            "([정의 A-6] / [A-11])")
+    grade.add_argument("--source-manifest", default=str(rows_judge.MANIFEST_DEFAULT),
+                       help="imua only: the 436.8 chrono_rows_manifest.json whose C-5 rows give "
+                            "the A-type row attributes and tags ([정의 A-1] / [A-11])")
     grade.add_argument("--out", required=True)
     seals = sub.add_parser("seals", help="rules seal check (the chrono_rows_judge seal list)")
     seals.add_argument("--rules-dir", default=str(rows_judge.RULES_DIR_DEFAULT))
