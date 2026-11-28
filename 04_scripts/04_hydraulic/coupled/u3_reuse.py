@@ -280,4 +280,4 @@ def _a_type_reuse_fields(plan_: Plan, line: dict) -> dict:
     return {imu_a_harness.RECORD_KEY: line[imu_a_harness.RECORD_KEY],
             imua_records.G5_KEY: line.get(imua_records.G5_KEY),
             imua_records.RECORD_FILE_KEY: line.get(imua_records.RECORD_FILE_KEY),
-            "imua_record_source": source}
+            imua_records.RECORD_SOURCE_KEY: source}

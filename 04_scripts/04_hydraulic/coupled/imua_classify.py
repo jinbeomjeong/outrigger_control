@@ -1,6 +1,6 @@
 """4.2 classification of A-type grade worsening (v5 paper rerun, P-7 part 1).
 
-Rules draft ``v5paper_imua_rules_draft.md`` revision 10, 4.2: a line whose grade got worse
+Rules draft ``v5paper_imua_rules_draft_r11.md`` (revision 11), 4.2: a line whose grade got worse
 against its 436.8 pair is "explained" by an expected A-type limit E-k only when all five
 conditions hold (pair passed the item, the failed item is in the E-k gate family, the E-k
 mechanism signature holds in the record, the size is within the cap, and for E-2 the line is in
@@ -20,18 +20,23 @@ This module holds
 Records: the T4h records of the confirmation runs (``imua_check_<arm>_t4h/``) and the A-type
 attitude records (``imua_records``, ``<stem>_imua/``) share the array names read here.
 
-E-2 signature (4.2 table; ``t_R`` = last READY entry, ``t_L`` = first READY -> LEVEL after it,
-``t_D`` = last DONE entry before ``t_R``; times are controller periods):
+E-2 signature (rules draft revision 11 4.2.1; ``t_R`` = last READY entry, ``t_L`` = first
+READY -> LEVEL after it, ``t_D`` = last DONE entry at or before ``t_R``; times are controller
+periods):
   (i)   0.3 s <= t_L - t_R <= 3.0 s;
   (ii)  max(|roll|, |pitch|) of ``attitude_filtered_deg`` at t_L >= 0.065 deg;
   (iii) max over the axes of |theta_true(t_R) - theta_true(t_D)| >= 0.05 deg;
-  (iv)  every inclinometer reading in [t_L - 0.1 s, t_L + 0.1 s]: |reading - true| <= 0.03 deg;
-  (v)   minimum ``true_force_min_N`` over [t_R, t_L], all legs >= F_min + 7.5 kN;
+  (iv)  every inclinometer reading with |t - t_L| <= 0.1 s: |reading - true| <= 0.03 deg per
+        axis; the window must hold exactly 21 readings (10 ms, both ends), else not evaluable;
+  (v)   minimum ``true_force_min_N`` over the periods k_R .. k_L, all legs >= F_min + 7.5 kN
+        (it covers (t_R - 0.1 s, t_L]);
   (vi)  no ``relevel_predicted``, ``probe_aborted_low_load``, ``WARN_SUPPORT_CHANGED`` or
         ``target_changed`` event in [t_R - 0.5 s, t_L + 0.5 s] and no ``leg_reapproach_start``
-        event in [t_D, t_L + 0.5 s].
-  No READY -> LEVEL after the last READY entry: not an E-2 target. A missing array or a NaN in
-  a window: not evaluable (never read as a pass or a fail).
+        event in [t_D, t_L + 0.5 s]; a window that ends after the last period of the record
+        (t_L + 0.5 s > t_s[-1]) is not evaluable (events past the record end cannot be seen).
+  No READY -> LEVEL after the last READY entry: not an E-2 target. A missing array, a NaN in
+  a window, no DONE, or one of the two window conditions above: not evaluable (never read as a
+  pass or a fail).
 
 Usage (python-dev or dynamics-dev, ``-I -B``):
   imua_classify.py signature <record.npz> [...]
@@ -61,6 +66,8 @@ E2_GAP_MIN_S, E2_GAP_MAX_S = 0.3, 3.0
 E2_FILTERED_MIN_DEG = 0.065
 E2_PROBE_CHANGE_MIN_DEG = 0.05
 E2_INCLINOMETER_WINDOW_S = 0.1
+E2_INCLINOMETER_READINGS = 21
+"""4.2.1 (iv): 10 ms readings in t_L +- 0.1 s, both ends included."""
 E2_INCLINOMETER_ERROR_MAX_DEG = 0.03
 E2_FORCE_MARGIN_N = 7500.0
 E2_EVENT_WINDOW_S = 0.5
@@ -223,18 +230,25 @@ def e2_signature(record: Record) -> SignatureResult:
     t = record.t_s
     t_ready, t_level, t_done = float(t[k_ready]), float(t[k_level]), float(t[k_done])
     values: dict[str, Any] = {"t_R_s": t_ready, "t_L_s": t_level, "t_D_s": t_done,
-                              "gap_s": t_level - t_ready}
-    measured = _e2_measured(record, k_ready, k_level, k_done)
-    if measured is None:
+                              "gap_s": t_level - t_ready, "t_end_s": float(t[-1])}
+    if t_level + E2_EVENT_WINDOW_S > float(t[-1]) + TIME_TOL_S:  # 4.2.1 (vi), revision 11
         return SignatureResult(Signature.NOT_EVALUABLE, values=values,
-                               note="NaN or no inclinometer reading in a window")
+                               note="event window t_L + 0.5 s ends after the record")
+    measured, problem = _e2_measured(record, k_ready, k_level, k_done)
     values.update(measured)
+    if problem is not None:
+        return SignatureResult(Signature.NOT_EVALUABLE, values=values, note=problem)
     failed = _e2_failed(record, values)
     return SignatureResult(Signature.FAILS if failed else Signature.HOLDS, failed, values)
 
 
-def _e2_measured(record: Record, k_ready: int, k_level: int, k_done: int) -> dict | None:
-    """The measured values of (ii) .. (v); None when a window holds a NaN or no reading."""
+def _e2_measured(record: Record, k_ready: int, k_level: int, k_done: int
+                 ) -> tuple[dict, str | None]:
+    """(the measured values of (ii) .. (v), why they cannot be evaluated or None).
+
+    Not evaluable: a NaN in a value or window, no force period, or an inclinometer window
+    without exactly :data:`E2_INCLINOMETER_READINGS` readings (4.2.1 (iv), revision 11).
+    """
     arrays = record.arrays
     t_level = float(record.t_s[k_level])
     filtered = np.abs(np.asarray(arrays["attitude_filtered_deg"], float)[k_level])
@@ -246,14 +260,19 @@ def _e2_measured(record: Record, k_ready: int, k_level: int, k_done: int) -> dic
                                   - np.asarray(arrays["attitude_true_at_inclinometer_rad"],
                                                float)[near]))
     forces = np.asarray(arrays["true_force_min_N"], float)[k_ready:k_level + 1]
+    n_readings = int(near.sum())
+    measured: dict[str, Any] = {"n_inclinometer_readings": n_readings}
+    if n_readings != E2_INCLINOMETER_READINGS:
+        return measured, (f"{n_readings} inclinometer readings in t_L +- 0.1 s "
+                          f"({E2_INCLINOMETER_READINGS} needed)")
     pieces = (filtered, probe_change, error_deg, forces)
-    if not near.any() or not forces.size or any(np.isnan(piece).any() for piece in pieces):
-        return None
-    return {"filtered_at_t_L_deg": float(filtered.max()),
-            "probe_change_deg": float(probe_change.max()),
-            "inclinometer_error_max_deg": float(error_deg.max()),
-            "n_inclinometer_readings": int(near.sum()),
-            "min_true_force_N": float(forces.min())}
+    if not forces.size or any(np.isnan(piece).any() for piece in pieces):
+        return measured, "NaN in a value or window, or no force period"
+    measured.update({"filtered_at_t_L_deg": float(filtered.max()),
+                     "probe_change_deg": float(probe_change.max()),
+                     "inclinometer_error_max_deg": float(error_deg.max()),
+                     "min_true_force_N": float(forces.min())})
+    return measured, None
 
 
 def _e2_failed(record: Record, values: dict) -> list[str]:
@@ -476,7 +495,8 @@ def main(argv: list[str] | None = None) -> int:
         traceback.print_exc()
         print(json.dumps({"status": "tool_error"}))
         return 3
-    report = {"rule": "v5paper_imua_rules_draft.md revision 10 4.2 end (E-2 controls)",
+    report = {"rule": ("v5paper_imua_rules_draft_r11.md revision 11 4.2 end (E-2 controls, "
+                       "4.2.1)"),
               "controls": [asdict(c) | {"as_expected": c.is_as_expected} for c in controls]}
     mismatches = sum(not c.is_as_expected for c in controls)
     args.out.parent.mkdir(parents=True, exist_ok=True)

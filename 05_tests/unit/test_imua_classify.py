@@ -114,6 +114,34 @@ def test_e2_is_not_evaluable_without_arrays_or_with_nan() -> None:
         ic.Signature.NOT_EVALUABLE)
 
 
+def test_e2_window_conditions_of_revision_11() -> None:
+    """4.2.1 (iv): exactly 21 readings in t_L +- 0.1 s; (vi): the event window must end inside
+    the record. Either missing is 'not evaluable', never a pass."""
+    record = synthetic_record()
+    result = ic.e2_signature(record)
+    assert result.values["n_inclinometer_readings"] == ic.E2_INCLINOMETER_READINGS
+    reading_t = record.arrays["inclinometer_t_s"]
+    keep = np.abs(reading_t - 21.05) > 1e-6  # drop one 10 ms reading inside the window
+    thinned = replace(record, arrays={
+        **record.arrays,
+        **{name: record.arrays[name][keep] for name in
+           ("inclinometer_t_s", "inclinometer_rad", "attitude_true_at_inclinometer_rad")}})
+    short = ic.e2_signature(thinned)
+    assert short.status is ic.Signature.NOT_EVALUABLE
+    assert short.values["n_inclinometer_readings"] == 20
+    cut = record.t_s <= 21.4 + 1e-9  # the record ends 0.4 s after t_L
+    ended = replace(record, t_s=record.t_s[cut], phase=record.phase[cut], arrays={
+        name: (values if name.startswith(("inclinometer", "attitude_true_at"))
+               else values[cut]) for name, values in record.arrays.items()})
+    late = ic.e2_signature(ended)
+    assert late.status is ic.Signature.NOT_EVALUABLE and "after the record" in late.note
+    exact = record.t_s <= 21.5 + 1e-9  # t_L + 0.5 s is the last period: evaluable
+    at_end = replace(record, t_s=record.t_s[exact], phase=record.phase[exact], arrays={
+        name: (values if name.startswith(("inclinometer", "attitude_true_at"))
+               else values[exact]) for name, values in record.arrays.items()})
+    assert ic.e2_signature(at_end).status is ic.Signature.HOLDS
+
+
 def test_a_line_that_keeps_ready_is_no_e2_target() -> None:
     record = synthetic_record()
     kept = record.phase.copy()

@@ -219,6 +219,50 @@ def write_record(folder: Path, name: str, arrays: dict, meta: dict) -> Path:
     return path
 
 
+RECORD_SOURCE_KEY = "imua_record_source"
+"""A reused D-1 record (``u3_reuse``): the name of the H-1 record folder (``h1_d1_imua``)."""
+RECORD_COMPLETE = "complete"
+RECORD_MISSING = "missing"
+RECORD_TAG_MISMATCH = "tag_mismatch"
+RECORD_KEYS_ABSENT = "keys_absent"
+
+
+def locate_record(result_path: Path, block: dict, *, h1_result_path: Path | None = None
+                  ) -> Path | None:
+    """The record file of one line (rules draft revision 11, 2.2).
+
+    Args:
+        result_path: The line's result file (``run_v5`` jsonl or a screen's json).
+        block: The line's A-type keys: the ``run_v5`` line itself or a screen record's ``v5``.
+        h1_result_path: The H-1 result file, for a reused D-1 line (``imua_record_source``):
+            its record is ``<H-1 result folder>/<imua_record_source>/<imua_record_file>``.
+
+    Returns:
+        The path, or None when the line has no ``imua_record_file`` or a reused line has no H-1
+        result path to resolve against.
+    """
+    name = block.get(RECORD_FILE_KEY)
+    if not name:
+        return None
+    source = block.get(RECORD_SOURCE_KEY)
+    if source is None:
+        return record_dir_of(Path(result_path)) / name
+    return None if h1_result_path is None else Path(h1_result_path).parent / source / name
+
+
+def record_status(path: Path | None, line_tag: str | None) -> str:
+    """2.2 key rule of one line: ``keys_absent`` (no record key: the 4.2 classification is
+    'signature not evaluable'), ``missing`` or ``tag_mismatch`` (record incomplete: a record
+    failure, not a judgement), else ``complete``."""
+    if path is None:
+        return RECORD_KEYS_ABSENT
+    if not Path(path).is_file():
+        return RECORD_MISSING
+    with np.load(path, allow_pickle=False) as data:
+        meta = json.loads(str(data["meta_json"]))
+    return RECORD_COMPLETE if meta.get("controller_tag") == line_tag else RECORD_TAG_MISMATCH
+
+
 def line_fields(plant, controller, *, label: str, identity: Any, controller_tag: str | None,
                 imu_sensor: dict, folder: Path | None) -> dict:
     """The A-type keys of one line: :data:`G5_KEY` and, with a record folder, the record.
