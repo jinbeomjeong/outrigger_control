@@ -69,6 +69,10 @@ Edition 9 implementation (436.9 판 9, not sealed; ``ed9_design/control_d1_rule/
   of a listed one-off warning into a record in C-J (i), the A/A pairs and G' alike.
 * Stage 5 record mode: ``aa_breakdown`` (x, n per layer and per source, phase, shape and item
   group, :data:`ITEM_GROUPS`) in every ``stage5`` report.
+* ``stage5 --same-shape-rows <jsonl> --same-shape-step-done <done>``: the ``run_v5``
+  ``ed9_heldout_same_shape`` output (the first same-shape candidates no edition 8 batch ran),
+  exactly that batch's jobs, which must be this tool's ``aa-candidates`` list; without it an
+  ``ed9`` slot whose candidate was not run makes stage 5 not judgeable.
 
 ======  ==================  ====================================================================
 exit    status              meaning
@@ -1365,12 +1369,21 @@ def judge_stage5(args: argparse.Namespace) -> dict:
         raise NotJudgeable("one --step-done per --v0-rows")
     steps = [gate.checked_step(done, [rows]) for done, rows in
              zip(args.step_done, args.v0_rows, strict=True)]
-    rows = [row for path in args.v0_rows for row in gate.read_rows(path)]
+    row_paths = list(args.v0_rows)
+    if (args.same_shape_rows is None) != (args.same_shape_step_done is None):
+        raise NotJudgeable("--same-shape-rows and --same-shape-step-done go together")
+    if args.same_shape_rows is not None:
+        steps.append(gate.checked_step(args.same_shape_step_done, [args.same_shape_rows]))
+        row_paths.append(args.same_shape_rows)
+    rows = [row for path in row_paths for row in gate.read_rows(path)]
     basis = _basis()
     identity = identity_defects([row for row in rows if "error" not in row])
     if identity:  # (b): never freeze k on lines of another identity
         basis["setting_defects"].append(f"identity: {len(identity)} lines")
     basis["not_judgeable"] += stage5_completeness(args.v0_rows, args.keys)  # (c)
+    if args.same_shape_rows is not None:
+        basis["not_judgeable"] += same_shape_completeness(args.same_shape_rows, document,
+                                                          args.keys)
     report = {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8",
               "rule_set": rule_set.name,
               "inputs": {"keys": keys_input, "grid_keys": grid_input, "v0_rows": steps},
@@ -1378,7 +1391,7 @@ def judge_stage5(args: argparse.Namespace) -> dict:
     if basis["setting_defects"] or basis["not_judgeable"]:
         return {**report, "status_basis": basis, "status": rules.status_of(basis)}
     rows_by = {run_v5.job_key(row["job"]): row for row in rows}  # 1:1 by (c)
-    folders = tuple(folder for path in args.v0_rows
+    folders = tuple(folder for path in row_paths
                     for folder in ed7.t4h_folders_of(path, gate.read_rows(path)))
     grid = GridStore(args.grid_root)
     hashes = stored_cluster_hashes(json.loads(Path(args.grid_keys).read_text("utf-8")), grid)
@@ -1431,6 +1444,28 @@ def stage5_completeness(paths: list[Path], keys_path: Path) -> list[str]:
         _, found = match_rows(jobs, gate.read_rows(path))
         problems += [f"{batch}: {problem}" for problem in found]
     return problems
+
+
+def same_shape_completeness(path: Path, document: Mapping, keys_path: Path) -> list[str]:
+    """Edition 9: the ``ed9_heldout_same_shape`` output holds exactly the not-run first
+    same-shape candidates of the key file, one line each. The job list is this tool's own
+    (:func:`aa_candidate_list`) and must be the harness batch's (``run_v5.
+    heldout_same_shape_jobs``).
+
+    Raises:
+        SettingDefect: The two job lists differ (the harness batch is not this reading).
+    """
+    import run_v5
+
+    expected = aa_candidate_list(document, RULE_SETS["ed9"])["not_run_jobs"]
+    try:
+        harness = run_v5.heldout_same_shape_jobs(Path(keys_path))
+    except SystemExit as exc:  # the run_v5 key-file refusal
+        raise SettingDefect(f"held-out key file for the same-shape batch: {exc}") from exc
+    if [run_v5.job_key(job) for job in expected] != [run_v5.job_key(job) for job in harness]:
+        raise SettingDefect("the same-shape batch of run_v5 is not the judge's candidate list")
+    _, found = match_rows(expected, gate.read_rows(path))
+    return [f"{run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH}: {problem}" for problem in found]
 
 
 # ------------------------------------------------------------------------------ G' stage 8
@@ -1635,6 +1670,9 @@ def _parser() -> argparse.ArgumentParser:
         stage5.add_argument(name, type=Path, required=True)
     stage5.add_argument("--v0-rows", type=Path, action="append", required=True)
     stage5.add_argument("--step-done", type=Path, action="append", required=True)
+    stage5.add_argument("--same-shape-rows", type=Path, default=None,
+                        help="edition 9: the ed9_heldout_same_shape output (with ed9 rules)")
+    stage5.add_argument("--same-shape-step-done", type=Path, default=None)
     heldout = commands.add_parser("heldout")
     for name in ("--keys", "--rows", "--step-done", "--v0-rows", "--v0-step-done",
                  "--selection", "--census-rows", "--census-step-done"):

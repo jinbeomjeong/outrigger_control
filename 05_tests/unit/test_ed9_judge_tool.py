@@ -265,6 +265,67 @@ def test_stage5_main_ed9_lists_the_not_run_same_shape_candidates(tmp_path: Path,
     assert report["slot_count"] == KEY_LINES
 
 
+def test_harness_same_shape_batch_is_the_judge_list() -> None:
+    import run_v5
+
+    listing = ed8.aa_candidate_list(_sealed_keys(), ed8.RULE_SETS["ed9"])
+    harness = run_v5.heldout_same_shape_jobs(HELDOUT_KEYS)
+    assert [run_v5.job_key(job) for job in harness] == [
+        run_v5.job_key(job) for job in listing["not_run_jobs"]]
+    assert len(harness) == listing["by_source"]["b_shape"]["not_run"] > 0
+    assert run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH in run_v5.ED8_BATCHES
+
+
+def _same_shape_arguments(tmp_path: Path, drop_one: bool = False) -> list[str]:
+    """The producer-shaped ``ed9_heldout_same_shape`` output and its step record."""
+    import hashlib
+
+    import run_v5
+
+    jobs = run_v5.heldout_same_shape_jobs(HELDOUT_KEYS)
+    rows = [t8pp.producer_v0_event_line(job, hashlib.sha256(run_v5.job_key(job).encode())
+                                        .hexdigest()) for job in jobs]
+    if drop_one:
+        rows = rows[1:]
+    folder = tmp_path / "runs" / "same_shape_a1"
+    folder.mkdir(parents=True)
+    path = folder / "ed9_heldout_same_shape.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    done = tmp_path / "runs" / "same_shape.done"
+    done.write_text(json.dumps({"exit_code": 0, "commit": t8pp.gate.RUN_COMMIT,
+                                "folder": str(folder),
+                                "codes": {"identity_end": {"head": t8pp.gate.RUN_COMMIT,
+                                                           "is_clean": True}}}),
+                    encoding="utf-8")
+    return ["--same-shape-rows", str(path), "--same-shape-step-done", str(done)]
+
+
+def test_stage5_main_ed9_with_the_same_shape_batch_is_judgeable(tmp_path: Path,
+                                                               monkeypatch) -> None:
+    arguments = [*t8pp.stage5_arguments(tmp_path), *_same_shape_arguments(tmp_path),
+                 "--rule-set", "ed9"]
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, arguments)
+    assert report["status"] in ("frozen", "stop") and code in (0, 1)
+    assert "candidate_not_run" not in report
+    assert report["pairing"] == rules.PAIRING_BASE_LAYER
+    assert report["slot_count"] == KEY_LINES
+    assert len(report["inputs"]["v0_rows"]) == 4
+    assert report["status_basis"]["not_judgeable"] == []
+    assert report["status_basis"]["setting_defects"] == []
+    assert sum(report["aa_summary"][layer]["pairs"] for layer in rules.LAYERS) == sum(
+        report["aa_breakdown"][layer]["n"] for layer in rules.LAYERS)
+
+
+def test_stage5_main_same_shape_batch_missing_a_line_is_not_judgeable(tmp_path: Path,
+                                                                      monkeypatch) -> None:
+    arguments = [*t8pp.stage5_arguments(tmp_path),
+                 *_same_shape_arguments(tmp_path, drop_one=True), "--rule-set", "ed9"]
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, arguments)
+    assert code == 2 and report["status"] == "not_judgeable"
+    assert any("ed9_heldout_same_shape" in reason
+               for reason in report["status_basis"]["not_judgeable"])
+
+
 def test_aa_candidates_main_writes_a_list(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "list.json"
