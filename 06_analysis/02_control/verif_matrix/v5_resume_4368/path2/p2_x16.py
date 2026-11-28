@@ -24,6 +24,9 @@ Sub-commands:
 rev26 (f6591836..., tool commit T26): B-5 ``--data-root`` (default ``--repo``) for the ``g3`` las_k1 default and the
 relative paths that ``g3`` / ``c16`` write; seals and HEAD stay on ``--repo``; ``d1`` does not pass it on. RD-2: the
 rev26 seal is checked (``p2_4368.check_seals``) and shown as the ``seals`` cell ``v5_resume_4368_rules_rev26.md``.
+v5 paper A-type P2A (rules draft r11 [정의 A-5]): ``--allowed-src-changes <file>`` (top level, or after ``g3`` /
+``c16`` / ``d1``) is recorded only (stdout summary; ``d1``: first stdout line, not passed to ``p2_d1.py``). This tool
+has no tag mode: the A-type H-1 / H-2 records come from ``d1`` as before, tags are judged by ``p2_4368.py harness``.
 
 Exit codes: 0 nothing stopped / incomplete; 1 a record incomplete or an undecidable item; 2 a stop (S-*, G-3 false)
 or a rules sha mismatch / not the M4 checkout (S-12); 3 tool error. Last stdout line: JSON summary with
@@ -598,6 +601,11 @@ def build_parser():
     ap.add_argument("--data-root", default=None,
                     help="rev26 B-5: root of the result inputs (g3 las_k1 default) and of the relative paths written "
                          "to the output (g3, c16); default --repo. Not passed on by 'd1'")
+    allowed_help = ("r11 [정의 A-5]: allowed 03_src / 02_params change list; this tool checks HEAD only, so the file "
+                    "is recorded (stdout), never checked or refused")
+    ap.add_argument("--allowed-src-changes", default=None, help=allowed_help)
+    sha_help = "r14 [정의 A-6]: sealed sha256 of the list file (given = checked; another sha = input error, exit 2)"
+    ap.add_argument("--allowed-src-changes-sha256", default=None, help=sha_help)
     sub = ap.add_subparsers(dest="cmd", required=True)
     head_help = "full 40-hex M4 commit; the judging checkout HEAD must equal it, else S-12 (R4 RD-1 5)"
     g = sub.add_parser("g3")
@@ -614,6 +622,9 @@ def build_parser():
     sub.add_parser("items")
     d = sub.add_parser("d1", help="RD-1 5 HEAD check, then p2_d1.py (H-1 / H-2) with the arguments after '--'")
     d.add_argument("--expect-head", required=True, help=head_help)
+    for sp in (g, c, d):     # after the sub-command too; SUPPRESS keeps a top-level value
+        sp.add_argument("--allowed-src-changes", default=argparse.SUPPRESS, help=allowed_help)
+        sp.add_argument("--allowed-src-changes-sha256", default=argparse.SUPPRESS, help=sha_help)
     d.add_argument("d1_args", nargs=argparse.REMAINDER, help="-- <p2_d1.py arguments> (--h1 ..., --out ...)")
     return ap
 
@@ -626,7 +637,16 @@ def run_d1(args, repo):
     rest = [a for a in (args.d1_args or []) if a != "--"]
     if "--repo" not in rest:
         rest = ["--repo", str(repo)] + rest
-    print(json.dumps({"tool": TOOL_NAME, "cmd": "d1", "head_check": hc, "p2_d1_argv": rest}, ensure_ascii=True))
+    first = {"tool": TOOL_NAME, "cmd": "d1", "head_check": hc, "p2_d1_argv": rest}
+    allowed = core.allowed_src_record(getattr(args, "allowed_src_changes", None))
+    if allowed is not None:
+        first["allowed_src_changes"] = allowed       # r11 [정의 A-5]: recorded only, not passed to p2_d1
+    print(json.dumps(first, ensure_ascii=True))
+    sha_problem = core.allowed_sha_problem(args)
+    if sha_problem:
+        print(json.dumps({"tool": TOOL_NAME, "cmd": "d1", "status": "input_error", "exit": 2, "stop_codes": ["S-11"],
+                          "why": sha_problem}, ensure_ascii=True))
+        return 2
     if not hc["ok"]:
         print(json.dumps({"tool": TOOL_NAME, "cmd": "d1", "status": "stop", "exit": 2, "stop_codes": ["S-12"],
                           "why": hc["why"]}, ensure_ascii=True))
@@ -650,6 +670,9 @@ def main(argv=None):
         hc = core.head_check(repo, args.expect_head) if args.cmd in ("g3", "c16") else None
         if not seals["ok"]:
             report, status = {"seals": seals, "stop_codes": ["S-1"]}, "stop"
+        elif sha_problem := core.allowed_sha_problem(args):
+            report, status = {"stop_codes": ["S-11"], "stops": [{"code": "S-11", "where": "sealed inputs",
+                                                                 "why": sha_problem}]}, "stop"
         elif hc is not None and not hc["ok"]:
             report, status = {"head_check": hc, "stop_codes": ["S-12"]}, "stop"
         else:
@@ -674,6 +697,9 @@ def main(argv=None):
                        stop_codes=report.get("stop_codes", []))
         if args.cmd == "items":
             summary["list_sha256"] = report.get("list_sha256")
+        allowed = core.allowed_src_record(getattr(args, "allowed_src_changes", None))
+        if allowed is not None:
+            summary["allowed_src_changes"] = allowed      # r11 [정의 A-5]: recorded only
     except Exception as exc:  # noqa: BLE001
         traceback.print_exc()
         code = 3

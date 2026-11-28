@@ -39,6 +39,11 @@ the screen ``id`` fallback is back, and keys that may hold None are sorted with 
 R26-3 every U-6 line is checked by its (``controller``, ``v5.controller_tag``) pair (``p2_4368.u6_pair_check``),
 else S-2. ``--tag-mode {4368,imua}`` (default 4368). B-5 ``--data-root``: study key files, settle tables and the RD-7
 result-file paths use it; seals, HEAD and 03_src use ``--repo``.
+
+v5 paper A-type, P2A (``v5paper_imua_rules_draft_r11.md`` 3.3.1, path 2): under ``--tag-mode imua`` the tags are
+``<436.8 tag>_IMUA`` exactly (``p2_4368.tag_matches``) and every U-3 / U-6 record's ``v5.imu_sensor`` must equal the
+expected cell (U-3 and U-6 C2 / ABL ``harness_c2``, IND / IND_LAS ``harness_ind``; else S-2, exit 2).
+``--allowed-src-changes`` is recorded only ([정의 A-5]). The 4368 output is unchanged.
 """
 from __future__ import annotations
 
@@ -70,6 +75,7 @@ ROD_SUITES = {"g8"}              # rev1 1
 TAG = {"V0": core.TAG_V0, "VB": core.TAG_VB, "C2": core.TAG_VB, "ABL": core.TAG_ABL, "IND": core.TAG_IND,
        "IND_LAS": core.TAG_IND_LAS}
 U6_CASES = 242                   # 3: wide 226 + main 16
+U6_CONTROLLER_KIND_OF = {"C2": "VB", "ABL": "ABL", "IND": "IND", "IND_LAS": "IND_LAS"}   # r11 [정의 A-2] cell
 GRADES = ("pass", "flag", "safe_stop", "fail")
 META_FIELDS = ("v5_setting", "controller_tag", "definition_sha256", "code", "head_only_declared", "has_rod_reading")
 # rev3 R3-B2: studies B / C / D are counted by their input key files (pad B), not by suite names
@@ -445,9 +451,17 @@ def att_max(x):
     return core.num(x)
 
 
-def recount_u3(files, h1_path, is_p3, data_root=None, tag_mode=core.TAG_MODE_4368):
+def imua_record_check(rec, cells, cell_name, where, fnd):
+    """r11 [정의 A-2] on one U-3 / U-6 record (imua mode): ``v5.imu_sensor`` against the expected cell (S-2 / S-11)."""
+    code, why = core.imu_sensor_check(v5_of(rec).get("imu_sensor", core.MISSING), cells, cell_name)
+    if code:
+        fnd.stop(code, where, why)
+
+
+def recount_u3(files, h1_path, is_p3, data_root=None, tag_mode=core.TAG_MODE_4368, imua_cells=None):
     """U-3 recount. ``data_root`` (rev26 B-5): study key files, settle tables and RD-7 result-file paths; None = the
-    study files and settle tables are not read and the result-file paths stay as given."""
+    study files and settle tables are not read and the result-file paths stay as given. ``imua_cells`` (r11, imua
+    mode): the expected imu_sensor cells; every record's ``v5.imu_sensor`` must equal ``harness_c2``."""
     fnd = core.Findings()
     sets = {"V0": {}, "VB": {}}
     locs = {"V0": {}, "VB": {}}          # R4 RD-7: (result file, position) of each record
@@ -480,6 +494,8 @@ def recount_u3(files, h1_path, is_p3, data_root=None, tag_mode=core.TAG_MODE_436
                 fnd.stop("G-2", where, f"tag {tag!r} != {TAG[setting]!r}")
             elif is_p3 is not None and is_p3(tag) != (setting == "VB"):
                 fnd.stop("G-2", where, f"is_extend_start_tag({tag}) wrong for {setting}")
+            if imua_cells is not None:
+                imua_record_check(rec, imua_cells, core.IMUA_CELL_HARNESS_C2, where, fnd)
             if v5.get("v5_setting") not in (None, setting):
                 fnd.stop("G-2", where, f"v5_setting {v5.get('v5_setting')!r} in a {setting} file")
         if len(tags) > 1:
@@ -695,7 +711,9 @@ def event_names_of(rec):
     return list(en) if isinstance(en, dict) else None
 
 
-def recount_u6(files, is_p3, tag_mode=core.TAG_MODE_4368):
+def recount_u6(files, is_p3, tag_mode=core.TAG_MODE_4368, imua_cells=None):
+    """U-6 recount. ``imua_cells`` (r11, imua mode): ``v5.imu_sensor`` of a C2 / ABL record must equal
+    ``harness_c2``, of an IND / IND_LAS record ``harness_ind`` ([정의 A-2])."""
     fnd = core.Findings()
     cols = {}
     hashes = {}
@@ -729,6 +747,12 @@ def recount_u6(files, is_p3, tag_mode=core.TAG_MODE_4368):
                 fnd.stop("G-2", where, f"tag {tag!r} != {want!r}")
             elif is_p3 is not None and is_p3(tag) != (ctrl == "C2"):
                 fnd.stop("G-2", where, "③ only on C2")
+            if imua_cells is not None:
+                cell = core.IMUA_CELL_OF_KIND.get(U6_CONTROLLER_KIND_OF.get(ctrl))
+                if cell is None:
+                    fnd.stop("S-2", where, f"[정의 A-2]: no expected imu_sensor cell for controller {ctrl!r}")
+                else:
+                    imua_record_check(rec, imua_cells, cell, where, fnd)
             hashes[(key, ctrl)] = rec.get("commands_sha256") or core.dig(rec, "v5.commands_sha256", None)
             las_names[(key, ctrl)] = event_names_of(rec)
     for ctrl in ("C2", "ABL", "IND", "IND_LAS"):
@@ -776,10 +800,13 @@ def main(argv=None):
                     help="rev26 B-5: root of the study key files, settle tables and RD-7 result-file paths "
                          "(default: --repo); seals, HEAD and 03_src stay on --repo")
     ap.add_argument("--tag-mode", choices=core.TAG_MODES, default=core.TAG_MODE_4368,
-                    help="rev26 1.1: 'imua' (TA only) also accepts the expected tag followed by exactly '_IMUA'")
+                    help="rev26 1.1 / r11 [정의 A-1]: 'imua' (TA only) expects the tag followed by exactly '_IMUA' "
+                         "and checks every record's v5.imu_sensor ([정의 A-2])")
+    core.add_imua_arguments(ap, top=True)
     args = ap.parse_args(argv)
     repo = Path(args.repo) if args.repo else _HERE.parents[4]
     data_root = core.data_root_of(args, repo)
+    imua = args.tag_mode == core.TAG_MODE_IMUA
     tool_sha = core.sha256_file(Path(__file__))
     summary = {"tool": TOOL_NAME, "version": TOOL_VERSION, "tool_sha256": tool_sha,
                "core_sha256": core.sha256_file(_HERE / "p2_4368.py")}
@@ -791,14 +818,22 @@ def main(argv=None):
             report, code = {"seals": seals, "u3_rules": rs, "stop_codes": ["S-1"]}, 2
         elif not hc["ok"]:
             report, code = {"head_check": hc, "stop_codes": ["S-12"]}, 2
+        elif sealed := core.sealed_input_problems(args, ("imua_expected",) if imua else ())[0]:
+            # r14 [정의 A-6]: a sealed input missing or with another sha256 = input error (exit 2)
+            report, code = {"head_check": hc, "stop_codes": ["S-11"], "sealed_input_problems": sealed}, 2
         else:
             is_p3, mod = core.load_is_extend_start(repo)
             report = {"u3_rules": rs, "v5_options": mod, "head_check": hc,
                       "r4_rev13_25_sha256": {Path(r).stem: w for r, w, _ in core.R4_SEALS_EXTRA}}
+            cells = None
+            if imua:
+                cells, expected = core.load_imua_expected(core.imua_expected_path(args, data_root))
+                report["imua"] = {"rules": "v5paper_imua_rules_draft_r11.md 3.3.1 [정의 A-1] / [A-2] (P2A)",
+                                  "expected_imu_sensor": expected}
             fnds = []
             if args.u3:
                 files = [{"setting": a.split("=", 1)[0], "path": a.split("=", 1)[1]} for a in args.u3]
-                body, f3 = recount_u3(files, args.h1, is_p3, data_root, args.tag_mode)
+                body, f3 = recount_u3(files, args.h1, is_p3, data_root, args.tag_mode, cells)
                 report["U-3"] = {**body, **f3.as_dict()}
                 fnds.append(f3)
             if args.u6:
@@ -806,7 +841,7 @@ def main(argv=None):
                 for a in args.u6:
                     c, p = a.split("=", 1)
                     files.append({"controller": None if c == "ALL" else c, "path": p})
-                body, f6 = recount_u6(files, is_p3, args.tag_mode)
+                body, f6 = recount_u6(files, is_p3, args.tag_mode, cells)
                 report["U-6"] = {**body, **f6.as_dict()}
                 fnds.append(f6)
             codes = sorted({s["code"] for f in fnds for s in f.stops})
@@ -821,6 +856,9 @@ def main(argv=None):
             Path(args.out).write_text(text + "\n", encoding="utf-8", newline="\n")
             out_sha = core.sha256_file(args.out)
         summary.update(exit=code, out=args.out, out_sha256=out_sha, stop_codes=report.get("stop_codes", []))
+        allowed = core.allowed_src_record(args.allowed_src_changes)
+        if allowed is not None:
+            summary["allowed_src_changes"] = allowed      # r11 [정의 A-5]: recorded only
     except Exception as exc:  # noqa: BLE001
         traceback.print_exc()
         code = 3
