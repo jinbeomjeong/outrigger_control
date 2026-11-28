@@ -55,6 +55,41 @@ def test_blocks_are_compared_whole() -> None:
     assert not expected.blocks_equal(block, {**block, "rate_noise_std": 0.0})
 
 
+@pytest.mark.parametrize(("left", "right", "equal"), [
+    (True, 1, False),  # [A-2]: true is not 1
+    (False, 0, False),
+    (1, 1.0, True),  # numbers by value
+    (0.08, 0.08, True),
+    (None, False, False),
+    ("1", 1, False),
+    ([1, 2], [1, 2.0], True),
+    ([1, 2], [2, 1], False),  # arrays keep their order
+    ({"a": 1, "b": [True]}, {"b": [True], "a": 1.0}, True),  # key order free
+    ({"a": 1}, {"a": 1, "b": None}, False),
+    ({"a": [True]}, {"a": [1]}, False),
+])
+def test_json_value_equality_of_definition_a2(left, right, equal) -> None:
+    assert expected.json_values_equal(left, right) is equal
+    assert expected.json_values_equal(right, left) is equal
+    assert expected.blocks_equal({"x": left}, {"x": right}) is equal
+
+
+def test_a_boolean_for_a_number_is_a_block_difference(tmp_path) -> None:
+    """Negative case of Q-U18: a block with ``true`` where the expected has ``1`` differs, in
+    the whole-block comparison and in the ``chrono_c2`` key check."""
+    harness = expected.harness_blocks()["harness_c2"]
+    flag = {**harness, "flag": 1}
+    assert not expected.blocks_equal(flag, {**harness, "flag": True})
+    assert expected.blocks_equal(flag, {**harness, "flag": 1.0})
+    sensor = harness["sensor"]
+    numeric_key = next(key for key, value in sensor.items()
+                       if isinstance(value, (int, float)) and not isinstance(value, bool)
+                       and value == 1)
+    changed = {**harness, "sensor": {**sensor, numeric_key: True}}
+    with pytest.raises(expected.BlockMismatch, match="sensor"):
+        expected.chrono_block(_chrono_result(tmp_path, changed), harness)
+
+
 def test_a_chrono_block_may_differ_in_raw_imu_only(tmp_path) -> None:
     harness = expected.harness_blocks()["harness_c2"]
     chrono = {**harness, "raw_imu": "Chrono truth, ideal grade"}

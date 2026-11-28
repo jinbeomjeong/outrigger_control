@@ -13,8 +13,9 @@ the code of the checkout it runs in (the run commit RA), never by hand. Cells:
   run has no GE1' noise).
 
 The file also records the checkout (HEAD, clean or not), this script's SHA-256 (LF form) and the
-source record of ``chrono_c2``. Comparing a line: :func:`blocks_equal` (JSON values, key order
-free).
+source record of ``chrono_c2``. Comparing a line: :func:`blocks_equal`, the rules draft
+revision 14 [definition A-2] "JSON value equality" (user decision Q-U18: key order free,
+``1`` equals ``1.0``, ``true`` is not ``1``); the ``chrono_c2`` key check uses the same.
 
 Usage (dynamics-dev or python-dev ``python.exe -I -B``, repo root of the run commit):
   imua_expected_sensor.py --out <new json> [--chrono-result <C-1 case>/result.json]
@@ -64,9 +65,36 @@ def as_json_value(block: Any) -> Any:
     return json.loads(json.dumps(block))
 
 
+def json_values_equal(left: Any, right: Any) -> bool:
+    """Rules draft revision 14 [definition A-2] 'JSON value equality' of two JSON values.
+
+    The JSON types must match (object, array, string, number, true/false, null); objects
+    have the same key set and equal values per key (order free), arrays the same length and
+    equal items in place, strings the same text, numbers the same value (``1`` equals
+    ``1.0``), booleans only booleans (``true`` is not ``1``), null only null. Python's ``==``
+    is not used on the values because it takes ``True == 1``.
+    """
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left is right
+    if left is None or right is None:
+        return left is None and right is None
+    if isinstance(left, dict) or isinstance(right, dict):
+        return (isinstance(left, dict) and isinstance(right, dict) and set(left) == set(right)
+                and all(json_values_equal(left[key], right[key]) for key in left))
+    if isinstance(left, list) or isinstance(right, list):
+        return (isinstance(left, list) and isinstance(right, list) and len(left) == len(right)
+                and all(json_values_equal(a, b) for a, b in zip(left, right, strict=True)))
+    if isinstance(left, str) or isinstance(right, str):
+        return isinstance(left, str) and isinstance(right, str) and left == right
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+        return left == right
+    raise TypeError(f"not a JSON value: {type(left).__name__} / {type(right).__name__}")
+
+
 def blocks_equal(left: Any, right: Any) -> bool:
-    """Whole-block comparison of 1.1: same keys and values as JSON values."""
-    return as_json_value(left) == as_json_value(right)
+    """Whole-block comparison of 1.1: [definition A-2] JSON value equality
+    (:func:`json_values_equal`) of the two blocks as JSON reads them back."""
+    return json_values_equal(as_json_value(left), as_json_value(right))
 
 
 def harness_blocks() -> dict[str, dict]:
@@ -93,8 +121,9 @@ def chrono_block(result_path: Path, harness_c2: dict) -> dict:
     block = as_json_value(block)
     forbidden = [key for key in FORBIDDEN_KEYS if key in block]
     differing = sorted(key for key in set(block) | set(harness_c2)
-                       if block.get(key, "<missing>") != harness_c2.get(key, "<missing>")
-                       and key not in CHRONO_ALLOWED_DIFFERENCES)
+                       if key not in CHRONO_ALLOWED_DIFFERENCES
+                       and not (key in block and key in harness_c2
+                                and json_values_equal(block[key], harness_c2[key])))
     if forbidden or differing:
         raise BlockMismatch(f"chrono_c2 differs from harness_c2 in {differing}, forbidden keys "
                             f"{forbidden}")
