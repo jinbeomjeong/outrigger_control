@@ -461,8 +461,16 @@ V0 job of its first A/A candidate (``aa_order[0]``), 678 runs."""
 ED8_HELDOUT_AA_BATCHES = {"ed8_heldout_aa2": 1, "ed8_heldout_aa3": 2}
 """Edition 8 7.4: the V0 jobs of every slot's second / third A/A candidate (339 each; a slot
 uses them only when the earlier candidate fell in the other layer)."""
+ED9_HELDOUT_SAME_SHAPE_BATCH = "ed9_heldout_same_shape"
+"""Edition 9 design (not sealed; stats ``ed9_design/stats_aa_j7/report.md`` 3.1, user decision
+2026-11-28 "같은 형상 후보가 없는 슬롯만 새로 돌림"): per held-out slot whose first same-shape
+A/A candidate lies beyond the edition 8 stage 5 batches (``aa_order`` index > 2), that
+candidate's V0 job, slot order (:func:`heldout_same_shape_jobs`)."""
 ED8_BATCHES = (ED8_T8_BATCH, ED8_CASES_BATCH, ED8_KEYS_BATCH, ED8_HELDOUT_V0_BATCH,
-               *ED8_HELDOUT_AA_BATCHES)
+               *ED8_HELDOUT_AA_BATCHES, ED9_HELDOUT_SAME_SHAPE_BATCH)
+RE1BF_TWIN_SHAPE = (0.030, 0.05)
+"""(``depth_m``, ``ramp_s``) of a twin without its own shape (``r67.EVENTS["RE1bF"]``; the
+judge's ``DEFAULT_RE1BF_SHAPE``)."""
 ED8_KEY_FILE_SHA256: dict[str, str] = {
     "census_keys_ed8.json": "278b332f694405d5f9be432467e294b64492d5ffd638a76986e819460c88c535",
     "heldout_g_ed8.json": "a18b5818734f1b10840c903fb9e4b5c140f619705048344f9ea48d16d3142ee5",
@@ -484,7 +492,40 @@ def ed8_batch_jobs(name: str) -> list[dict]:
                 for setting in ED8_JUDGED_SETTINGS]
     if name == ED8_KEYS_BATCH:
         return sealed_key_jobs(ED8_KEYS_FILE[0], ED8_KEY_FILE_SHA256, ED8_KEYS_BATCH)
+    if name == ED9_HELDOUT_SAME_SHAPE_BATCH:
+        return heldout_same_shape_jobs(ED8_KEYS_FILE[0])
     return heldout_v0_jobs(ED8_KEYS_FILE[0], name)
+
+
+def _twin_shape(job: dict) -> tuple[float, float]:
+    twin = job.get("twin") or {}
+    if twin.get("depth_m") is None or twin.get("ramp_s") is None:
+        return RE1BF_TWIN_SHAPE
+    return float(twin["depth_m"]), float(twin["ramp_s"])
+
+
+def heldout_same_shape_jobs(path: Path | None) -> list[dict]:
+    """:data:`ED9_HELDOUT_SAME_SHAPE_BATCH`: the first ``aa_order`` candidate of the
+    condition's shape of every slot, when no edition 8 stage 5 batch ran it.
+
+    Raises:
+        SystemExit: As :func:`sealed_key_jobs`, or a file that is no held-out file.
+    """
+    sealed_key_jobs(path, ED8_KEY_FILE_SHA256, ED9_HELDOUT_SAME_SHAPE_BATCH)
+    lines = json.loads(Path(path).read_bytes())["lines"]
+    if not all("v0_pair" in line and "aa_order" in line for line in lines):
+        raise SystemExit(f"--jobs-file {path} is no held-out key file")
+    last_run_index = max(ED8_HELDOUT_AA_BATCHES.values())
+    jobs = []
+    for line in lines:
+        shape = _twin_shape(line["v0_pair"]["job"])
+        for index, job in enumerate(line["aa_order"]):
+            if _twin_shape(job) != shape:
+                continue
+            if index > last_run_index:
+                jobs.append(dict(job))
+            break
+    return jobs
 
 
 def heldout_v0_jobs(path: Path | None, batch: str) -> list[dict]:
@@ -1055,7 +1096,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                              f"2-7.1); {ED6_KEYS_BATCH}: a sealed edition 6 key file")
     args = parser.parse_args(argv)
     jobs_file_batches = (J9_V0_SAMPLE_BATCH, ED6_KEYS_BATCH, ED7_KEYS_BATCH, ED8_KEYS_BATCH,
-                         ED8_HELDOUT_V0_BATCH, *ED8_HELDOUT_AA_BATCHES)
+                         ED8_HELDOUT_V0_BATCH, *ED8_HELDOUT_AA_BATCHES,
+                         ED9_HELDOUT_SAME_SHAPE_BATCH)
     if (args.jobs_file is not None) != (args.batch in jobs_file_batches):
         parser.error(f"--jobs-file belongs to the {jobs_file_batches} batches (and they need it)")
     J9_V0_SAMPLE_FILE[0] = args.jobs_file
