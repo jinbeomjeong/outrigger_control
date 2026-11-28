@@ -22,6 +22,12 @@ both with the stored record and checks the ③ rule (rev4a 4). One job = one new
 (``las_t3.py`` worker -> this file -> one r79 pool worker): off and v4_on never share a process.
 The parent refuses to start when the preset's LAS-b state is not the one asked for.
 
+Edition 9 (436.9, Q9-1 (a)): with ``R79_D1_BATCH`` (an r79-path batch of
+``run_v5.ED9_R79_BATCHES``, checked here before any job) the r79 workers run with that batch's
+C-m state (``r79_sensor_screen``), the parent writes ``<out stem>.d1_switch.json`` (batch and
+C-m state) and refuses a resume whose partial lines are of the other C-m state. Unset = the
+former runs, no sidecar.
+
 Usage (by ``las_t3.py``; dynamics-dev, env R79_V5_SETTING / R79_T4H_DIR / R72_PATH set):
   python -I -B las_t3_dg3.py <project_root> run <out_json> --levels L2,L3 --keys <plain key>
       --workers 1 [--affinity 0x...]
@@ -119,18 +125,83 @@ def condition_problems(config, las_state: str, gate_state: str) -> list[str]:
     return problems
 
 
+D1_SWITCH_SUFFIX = ".d1_switch.json"
+"""Edition 9: ``<out stem>.d1_switch.json`` beside a run with ``R79_D1_BATCH`` (the batch and its
+C-m state; the judge reads it like the run_v5 identity sidecar's ``batch`` / ``d1_median``)."""
+
+
+def _run_output(argv: list[str]) -> Path | None:
+    """The ``run`` sub-command's output path (``<root> run <out_json> ...``), else None."""
+    if len(argv) > 3 and argv[2] == "run":
+        return Path(argv[3])
+    return None
+
+
+def d1_switch_record(batch: str | None) -> dict | None:
+    """The sidecar content of an ``R79_D1_BATCH`` run (None without the option)."""
+    if batch is None:
+        return None
+    import run_v5
+
+    return {"batch": batch, "d1_median": run_v5.is_d1_median_batch(batch)}
+
+
+def d1_start_problems(out: Path, batch: str | None) -> list[str]:
+    """Edition 9 start checks of an r79 run: a resumed partial file holds only lines of this
+    run's C-m state (the job key has no C-m state; ``run_v5._done_keys`` does the same), and an
+    existing sidecar is this run's."""
+    import json
+
+    record = d1_switch_record(batch)
+    is_on = bool(record and record["d1_median"])
+    problems = []
+    partial = out.with_name(out.name + ".partial.jsonl")
+    if partial.exists():
+        import run_v5
+
+        for text in partial.read_text(encoding="utf-8").splitlines():
+            line = json.loads(text) if text.strip() else {}
+            if line and "error" not in line and run_v5.stored_d1_median_state(line) != is_on:
+                problems.append(f"{partial.name}: {line.get('key')} has C-m "
+                                f"{not is_on}, this run {is_on}")
+    sidecar = out.with_name(out.stem + D1_SWITCH_SUFFIX)
+    if sidecar.exists() and json.loads(sidecar.read_text(encoding="utf-8")) != record:
+        problems.append(f"{sidecar.name} is another run's (batch / C-m state)")
+    return problems
+
+
+def write_d1_switch(out: Path, batch: str | None) -> None:
+    import json
+
+    record = d1_switch_record(batch)
+    sidecar = out.with_name(out.stem + D1_SWITCH_SUFFIX)
+    if record is None or sidecar.exists():
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sidecar.write_text(json.dumps(record, indent=1), encoding="utf-8")
+
+
 def main() -> None:
     from outrigger_sim.control import c2
 
     gate_state = _switch(K1_ENV)
+    try:
+        batch = final.screen.d1_median_batch()
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     config = c2.C2Config().with_10hz_d1()
     print(f"T-3 Dg-3 condition: LAS-b {LAS_STATE} "
           f"(preset {bool(config.liftoff_approach_slow.enable)}), K1 gate {gate_state} "
           f"(preset {bool(config.slope_clearance_margin.flat_soil_margin_order_gate)}), "
-          f"③ {P3_STATE}", flush=True)
+          f"③ {P3_STATE}, C-m batch {batch}", flush=True)
     problems = condition_problems(config, LAS_STATE, gate_state)
+    out = _run_output(sys.argv)
+    if out is not None:
+        problems += d1_start_problems(out, batch)
     if problems:
         raise SystemExit("; ".join(problems))
+    if out is not None:
+        write_d1_switch(out, batch)
     final.main()
 
 

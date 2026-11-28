@@ -112,7 +112,12 @@ def test_c_m_batches_and_their_jobs() -> None:
 
     assert set(run_v5.D1_MEDIAN_BATCHES) == {"ed9_heldout_v0", "ed9_heldout_aa2",
                                              "ed9_heldout_aa3", "ed9_heldout_same_shape",
-                                             "ed9_census_v0", "ed9_keys", "ed9_t8", "ed9_cases"}
+                                             "ed9_census_v0", "ed9_keys", "ed9_t8", "ed9_cases",
+                                             "ed9_12a", "ed9_12b", "ed9_l1ref"}
+    assert run_v5.ED9_R79_BATCHES == ("ed9_12a", "ed9_12b", "ed9_l1ref")
+    for name in run_v5.ED9_R79_BATCHES:  # r79-path batches, never run_v5 jobs
+        with pytest.raises(ValueError, match="r79-path batch"):
+            run_v5.batch_jobs(name)
     assert not any(run_v5.is_d1_median_batch(name) for name in (
         "ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3", "ed8_keys", "ed8_t8",
         "ed8_cases", "main"))
@@ -278,3 +283,161 @@ def test_line_record_key_is_copied() -> None:
 
     assert verdict_runs.D1_SETTINGS_KEY in run_v5.LINE_RECORD_KEYS
     assert run_v5.LINE_RECORD_KEYS[-1] == "d1_settings"
+
+
+# ------------------------------------------------------------------------------ r79 path (C9'')
+S8_DIR = ROOT / "04_scripts" / "03_control" / "s8"
+R79_ENVIRONMENT = {"LAS_T3_DG3_LAS": "on", "LAS_T3_DG3_P3": "on", "LAS_T3_DG3_K1": "on"}
+
+
+def _r79_worker_init(environment: dict) -> None:
+    """Spawned-worker initializer: the r79 environment, then the import order of a pool
+    worker of ``las_t3_dg3.py`` (the screen installs nothing at import)."""
+    os.environ.update(environment)
+    for path in (S8_DIR, COUPLED_DIR, ROOT / "03_src"):
+        if str(path) not in sys.path:
+            sys.path.insert(0, str(path))
+
+
+def _r79_worker_state(_unused: int) -> dict:
+    """In a worker: the batch install of ``run_job``, then the preset, the tag and both
+    run-after gates on the run's own config."""
+    import r79_sensor_screen as screen
+
+    outcome: dict = {}
+    try:
+        outcome["batch"] = screen.d1_median_batch()
+        screen._install_d1_median_batch()
+    except ValueError as exc:
+        outcome["batch_error"] = str(exc)
+        return outcome
+    config = c2.C2Config().with_10hz_d1()
+    ctrl = type("Ctrl", (), {"config": config})()
+    outcome.update(on=config.two_pressure.imu_residual_median_check,
+                   tag=v5.controller_tag(None, config),
+                   record=screen.d1_median_line_record(ctrl))
+    soil_off = type("Ctrl", (), {"config": replace(config, soil=replace(config.soil,
+                                                                         enable=False))})()
+    try:
+        screen.d1_median_line_record(soil_off)
+        outcome["gate_soil_off"] = "accepted"
+    except RuntimeError:
+        outcome["gate_soil_off"] = "refused"
+    try:
+        screen.d1_median_line_record(type("Ctrl", (), {"config": None})())
+        outcome["gate_no_config"] = "accepted"
+    except RuntimeError:
+        outcome["gate_no_config"] = "refused"
+    return outcome
+
+
+def _in_r79_worker(environment: dict) -> dict:
+    context = multiprocessing.get_context("spawn")
+    with context.Pool(1, maxtasksperchild=1, initializer=_r79_worker_init,
+                      initargs=(environment,)) as pool:
+        return pool.apply(_r79_worker_state, (0,))
+
+
+@pytest.mark.parametrize("batch", ["ed9_12a", "ed9_12b", "ed9_l1ref"])
+def test_r79_batch_installs_c_m_in_the_worker_and_gates_the_run(batch) -> None:
+    """Q9-1 (a): an r79 worker with ``R79_D1_BATCH`` runs the batch's C-m state (preset on,
+    ``_CM`` tag from the config, ``d1_settings`` record); the run-after gate refuses soil off
+    and a run without a config."""
+    state = _in_r79_worker({**R79_ENVIRONMENT, "R79_D1_BATCH": batch, "R79_V5_SETTING": "VBN"})
+    assert state["batch"] == batch and state["on"] is True
+    assert state["tag"] == "final_C4G2_LAS_K1_CM"
+    assert state["record"] == {"d1_settings": {"imu_residual_median_check": True}}
+    assert state["gate_soil_off"] == "refused" and state["gate_no_config"] == "refused"
+
+
+def test_r79_worker_without_the_batch_keeps_the_former_runs() -> None:
+    state = _in_r79_worker(dict(R79_ENVIRONMENT))
+    assert state["batch"] is None and state["on"] is False
+    assert state["tag"] == "final_C4G2_LAS_K1" and state["record"] == {}
+    assert state["gate_soil_off"] == "accepted" and state["gate_no_config"] == "accepted"
+
+
+@pytest.mark.parametrize(("environment", "match"), [
+    ({"R79_D1_BATCH": "ed9_keys", "R79_V5_SETTING": "VBN"}, "is not one of"),
+    ({"R79_D1_BATCH": "ed9_12a"}, "needs R79_V5_SETTING")])
+def test_r79_batch_refuses_a_bad_option(environment, match) -> None:
+    state = _in_r79_worker({**R79_ENVIRONMENT, **environment})
+    assert match in state["batch_error"]
+
+
+def _las_start_problems(arguments: tuple) -> dict:
+    """In a worker: ``las_t3_dg3`` start checks (its import patches the r79 runner module, so
+    never in the test process)."""
+    import las_t3_dg3
+
+    out, batch, action = arguments
+    if action == "write":
+        las_t3_dg3.write_d1_switch(Path(out), batch)
+    return {"problems": las_t3_dg3.d1_start_problems(Path(out), batch)}
+
+
+def _in_las_worker(arguments: tuple) -> dict:
+    context = multiprocessing.get_context("spawn")
+    with context.Pool(1, maxtasksperchild=1, initializer=_r79_worker_init,
+                      initargs=(dict(R79_ENVIRONMENT),)) as pool:
+        return pool.apply(_las_start_problems, (arguments,))
+
+
+def test_las_t3_dg3_sidecar_and_resume_refusal(tmp_path: Path) -> None:
+    out = tmp_path / "L1_VBN.json"
+    assert _in_las_worker((str(out), "ed9_l1ref", "write"))["problems"] == []
+    sidecar = json.loads((tmp_path / "L1_VBN.d1_switch.json").read_text(encoding="utf-8"))
+    assert sidecar == {"batch": "ed9_l1ref", "d1_median": True}
+    assert _in_las_worker((str(out), None, "check"))["problems"]  # another run's sidecar
+    partial = tmp_path / "L1_VBN.json.partial.jsonl"
+    partial.write_text(json.dumps({"key": "k", "controller_tag": "final_C4G2_LAS_K1"}) + "\n",
+                       encoding="utf-8")
+    problems = _in_las_worker((str(out), "ed9_l1ref", "check"))["problems"]
+    assert any("has C-m False" in problem for problem in problems)
+    plain = tmp_path / "plain.json"
+    plain.with_name("plain.json.partial.jsonl").write_text(
+        json.dumps({"key": "k", "controller_tag": "final_C4G2_LAS_K1"}) + "\n", encoding="utf-8")
+    assert _in_las_worker((str(plain), None, "check"))["problems"] == []
+    assert not plain.with_name("plain.d1_switch.json").exists()
+
+
+C8_RUN_COMMIT = "56849248371b4916e2fe683265e7abffdd6fb8d7"
+C9_PRIME_RUN_COMMIT = "15d3a4a4f0d3244c242e98856d2228160d090b2d"
+RUN_PATH_LIST = ROOT / "05_tests" / "data" / "ed8_run_path_modules_56849248.json"
+C8_TO_HERE_RUN_PATH_CHANGES = frozenset({
+    "03_src/outrigger_sim/control/c2.py", "03_src/outrigger_sim/control/two_pressure.py",
+    "03_src/outrigger_sim/hydraulics/v5_options.py",
+    "04_scripts/04_hydraulic/coupled/run_v5.py",
+    "04_scripts/04_hydraulic/coupled/verdict_runs.py",
+    "04_scripts/04_hydraulic/coupled/las_t3_dg3.py",
+    "04_scripts/03_control/s8/r79_sensor_screen.py"})
+"""The run path files the edition 9 run commit C9'' changes against C8 (C-m, the run_v5
+batch switch and treated arms, the C-m-needs-soil gate, the r79-path switch)."""
+C9_PRIME_TO_HERE_RUN_PATH_CHANGES = frozenset({
+    "04_scripts/04_hydraulic/coupled/run_v5.py",
+    "04_scripts/04_hydraulic/coupled/las_t3_dg3.py",
+    "04_scripts/03_control/s8/r79_sensor_screen.py"})
+"""C9' -> C9'': the r79-path batch names (run_v5) and the r79 switch, sidecar and gate."""
+
+
+def _run_path_changes(base: str) -> set[str]:
+    """The tracked files of this checkout (commits and working tree) that differ from
+    ``base``, restricted to ``03_src`` and the C8 run path list."""
+    import subprocess
+
+    document = json.loads(RUN_PATH_LIST.read_text(encoding="utf-8"))
+    run_path = {entry["path"] for entry in document["files"]}
+    out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", base],
+                         capture_output=True, text=True, timeout=300, check=True).stdout
+    return {path for path in out.splitlines()
+            if path and (path.startswith("03_src/") or path in run_path)}
+
+
+def test_run_path_changes_since_c8_are_the_fixed_list() -> None:
+    """The run path of this checkout differs from C8 in exactly these files (a judge commit
+    child changes none; another run path change needs a new run commit and this list)."""
+    assert _run_path_changes(C8_RUN_COMMIT) == C8_TO_HERE_RUN_PATH_CHANGES
+
+
+def test_run_path_changes_since_c9_prime_are_the_r79_switch() -> None:
+    assert _run_path_changes(C9_PRIME_RUN_COMMIT) == C9_PRIME_TO_HERE_RUN_PATH_CHANGES

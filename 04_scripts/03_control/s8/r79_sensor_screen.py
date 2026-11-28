@@ -52,7 +52,13 @@ Env: R79_LEVELS (comma, default L1), R79_SET (default identity), R79_SEEDS (comm
   ``rod_fault_plan.py`` plan file, one rod sensor fault per job key, injected after the sensor
   model; needs a ``VBK`` setting and every VBK setting needs it, the plan keys must be the job
   keys, else exit 2 before any job; records ``rod_fault`` per row and ``rod_fault_plan`` in the
-  meta; unset = the former runs, the module not imported).
+  meta; unset = the former runs, the module not imported), R79_D1_BATCH (436.9 edition 9, Q9-1
+  (a): an r79-path batch of ``run_v5.ED9_R79_BATCHES``; every worker installs that batch's C-m
+  state before its first job (``verdict_runs.install_d1_median``), the tag gets ``_CM`` from
+  the run's own config, and after the run ``verdict_runs.d1_median_record`` checks the run's
+  config (the batch's C-m state, the soil response on) and adds the line record
+  ``d1_settings``; a gate refusal is an error record. Needs R79_V5_SETTING; unset = the former
+  runs, nothing installed).
 """
 
 from __future__ import annotations
@@ -918,6 +924,11 @@ def run_job(key: str) -> dict:
            "r72_path": normalise_r72_path()}
     t_wall = time.perf_counter()
     _place_worker()
+    try:  # edition 9: the batch's C-m state before any controller of this worker is built
+        _install_d1_median_batch()
+    except (RuntimeError, ValueError) as exc:
+        out["error"] = f"C-m batch switch: {exc}"
+        return out
     # v5 X-1: flow setting and plant options first, so that the LC overlap cut sits inside the
     # ChunkProbe and the r72 recorders that wrap ``_lagged_step`` later in the job
     v5_options = _install_v5_setting()
@@ -958,6 +969,11 @@ def run_job(key: str) -> dict:
     out.update(v5_record)
     if "error" in v5_record:  # 436.9 addendum 4a-5 1 T-JR-14 (가): the line is the record
         return out
+    try:  # edition 9 run-after gate (run_v5 ``verdict_runs.execute`` does the same)
+        out.update(d1_median_line_record(run.ctrl))
+    except RuntimeError as exc:
+        out["error"] = f"C-m run gate: {exc}"
+        return out
     out[RESUME_K1_KEY] = _resume_k1_record(run.ctrl)  # 436.8 rules 4.2 / 7.2, every setting
     command_hash = _commands_sha256(run.ctrl)
     if command_hash is not None:  # 436.8 rules rev3 R3-E4: the harness-line definition
@@ -977,6 +993,57 @@ V5_SETTING_ENV = "R79_V5_SETTING"
 options of every plant of the run (``verdict_runs.install_plant_options``, the verdict-run way);
 unset = the former runs, no v5 module imported."""
 ROD_FAULT_REASON_EVENT = "INFO_ROD_PRESSURE_FAULT_REASON"
+
+
+D1_BATCH_ENV = "R79_D1_BATCH"
+"""436.9 edition 9 (Q9-1 (a)): the r79-path batch whose C-m state the workers install (module
+docstring); unset = the former runs."""
+
+
+def d1_median_batch() -> str | None:
+    """The ``R79_D1_BATCH`` batch, or None when unset.
+
+    Raises:
+        ValueError: Not an r79-path batch of ``run_v5.ED9_R79_BATCHES``, or no
+            ``R79_V5_SETTING`` (the C-m line record is a v5 record).
+    """
+    batch = os.environ.get(D1_BATCH_ENV)
+    if not batch:
+        return None
+    import run_v5
+
+    if batch not in run_v5.ED9_R79_BATCHES:
+        raise ValueError(f"{D1_BATCH_ENV}={batch!r} is not one of {run_v5.ED9_R79_BATCHES}")
+    if not os.environ.get(V5_SETTING_ENV):
+        raise ValueError(f"{D1_BATCH_ENV} needs {V5_SETTING_ENV}")
+    return batch
+
+
+def _install_d1_median_batch() -> None:
+    """With ``R79_D1_BATCH``: that batch's C-m state in this worker (idempotent per process;
+    ``install_d1_median`` refuses another state)."""
+    batch = d1_median_batch()
+    if batch is None:
+        return
+    import run_v5
+    import verdict_runs
+
+    verdict_runs.install_d1_median(run_v5.is_d1_median_batch(batch))
+
+
+def d1_median_line_record(ctrl) -> dict:
+    """With ``R79_D1_BATCH``: ``verdict_runs.d1_median_record`` of the run's own config (the
+    ``d1_settings`` record when C-m is on); empty without the option (the former records).
+
+    Raises:
+        RuntimeError: The run's config is not the batch's C-m state or has C-m on with the
+            soil response off.
+    """
+    if d1_median_batch() is None:
+        return {}
+    import verdict_runs
+
+    return verdict_runs.d1_median_record(getattr(ctrl, "config", None))
 
 
 def _install_v5_setting():

@@ -407,6 +407,9 @@ def batch_jobs(name: str) -> list[dict]:
         return ed7_batch_jobs(name)
     if name in ED8_BATCHES:
         return ed8_batch_jobs(name)
+    if name in ED9_R79_BATCHES:
+        raise ValueError(f"{name!r} is an r79-path batch (las_t3_dg3.py with R79_D1_BATCH), "
+                         "not a run_v5 batch")
     raise ValueError(f"unknown batch {name!r}")
 
 
@@ -484,8 +487,15 @@ ED9_ARM_BATCHES = {ED9_KEYS_BATCH: ED8_KEYS_BATCH, ED9_T8_BATCH: ED8_T8_BATCH,
 decision 2026-11-28 "C9′로 다시 고정"): the jobs of the edition 8 batch of the same role
 (``ed9_keys`` = the sealed key files of ``ed8_keys``: census 1043, G′ VBN 339; ``ed9_t8``,
 ``ed9_cases``), run with C-m on, so the treated lines carry ``_CM_ED8``."""
+ED9_R79_BATCHES = ("ed9_12a", "ed9_12b", "ed9_l1ref")
+"""Edition 9 r79-path batches (Q9-1 (a), user decision 2026-11-28): T-JR-12a (Dg-3 VBN /
+VBN0), T-JR-12b (VBKN / VBKN0) and the L1 references, run by ``las_t3_dg3.py`` ->
+``r79_L3L4_final.py`` -> ``r79_sensor_screen.run_job`` with ``R79_D1_BATCH=<name>`` (the
+workers install the C-m state there). Not ``run_v5`` batches: :func:`batch_jobs` refuses
+them."""
 D1_MEDIAN_BATCHES = (ED9_HELDOUT_V0_BATCH, *ED9_HELDOUT_AA_BATCHES,
-                     ED9_HELDOUT_SAME_SHAPE_BATCH, ED9_CENSUS_V0_BATCH, *ED9_ARM_BATCHES)
+                     ED9_HELDOUT_SAME_SHAPE_BATCH, ED9_CENSUS_V0_BATCH, *ED9_ARM_BATCHES,
+                     *ED9_R79_BATCHES)
 """The batches whose workers run with the D1'' median check C-m on (control 1.3 (2), user
 decision (가') 2026-11-28; every setting of the process, all arms alike). Every other batch,
 ``ed8_*`` included, keeps it off."""
