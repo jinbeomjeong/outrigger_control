@@ -64,6 +64,16 @@ it runs no simulation and no other judge:
   row of the manifest bundle, against :data:`EXPECTED_ROWS`; a mismatch is S-15 and the bundle
   gets no grade, a bundle without rows gets no grade either. A missing row input makes that row
   not judgeable (original 9.3).
+* TA path 1 (P1A, v5 paper A-type rules draft ``v5paper_imua_rules_draft_r11.md`` 3.3.1):
+  ``--tag-mode imua`` grades C-5 only ([정의 A-4]; another ``--bundle`` is exit 2) and needs
+  ``--imu-sensor-expected`` with a non-null ``chrono_c2`` cell. Every row's tag (batch argv
+  ``--expect-controller``, else ``result.json`` ``args.expect_controller``, and the recorded
+  expect check name) must be exactly ``final_C4G2_LAS_K1_IMUA`` (V0) / ``..._P3_LAS_K1_IMUA``
+  (VB, LS1 .. LS4; setting = ``batch.json`` ``v5_setting``, else the argv ③ request) and its
+  ``controller_meta.imu_sensor`` must equal ``chrono_c2`` ([정의 A-1] / [A-2], :func:`imua_stops`);
+  else S-2. The 35 rows of [정의 A-3] are :data:`EXPECTED_ROWS` (S-15). The T4 / T5 replay of
+  the A-type rows is ``chrono_t45_replay`` (H_I, P-8) through ``--t45``, unchanged here. The
+  default 4368 mode is unchanged and refuses ``--imu-sensor-expected``.
 
 CLI (Chrono-dev or python-dev, no simulation)::
 
@@ -2320,9 +2330,115 @@ def commit_stops(rows: list[RowInput], git_at_start: str) -> tuple[list[dict], d
     return stops, by_case
 
 
+# =============================================================================== TA path 1 (P1A)
+TAG_MODE_4368, TAG_MODE_IMUA = "4368", "imua"
+TAG_MODES = (TAG_MODE_4368, TAG_MODE_IMUA)
+"""``--tag-mode`` values (same as ``resume4368_judge`` / ``judge4368_common``)."""
+IMUA_BUNDLE = "C-5"
+"""Rules draft ``v5paper_imua_rules_draft_r11.md`` [정의 A-4]: the only Chrono bundle of the
+A-type mode (judged rows 35, [정의 A-3] = :data:`EXPECTED_ROWS`)."""
+IMUA_V0_TAG, IMUA_VB_TAG = "final_C4G2_LAS_K1_IMUA", "final_C4G2_P3_LAS_K1_IMUA"
+"""[정의 A-1] C-5: the rules 4.1 V0 / VB tags with ``_IMUA`` (an LS row is ③ on: the VB tag,
+as in the 4.1 table)."""
+IMUA_P3_SETTINGS = ("VB", *rows_judge.LS_SETTINGS)
+IMUA_RULE = "rules draft r11 [정의 A-1] / [A-2] (TA path 1)"
+
+
+def _imua_mode():
+    """``imua_judge_mode`` (the A-type block reader shared with the harness tools; imported
+    only in ``imua`` mode, so the 436.8 mode imports nothing new)."""
+    rows_judge._coupled_imports()  # noqa: SLF001 (the module's own lazy path helper)
+    import imua_judge_mode  # noqa: PLC0415
+
+    return imua_judge_mode
+
+
+def imua_cells(args: argparse.Namespace) -> dict[str, Any] | None:
+    """The expected ``imu_sensor`` cells of an ``imua`` grade, None in the 436.8 mode.
+
+    Raises:
+        InputError: ``--imu-sensor-expected`` in 4368 mode; in ``imua`` mode a bundle other
+            than C-5, no or an unreadable expected file, or a ``chrono_c2`` cell still null.
+    """
+    path = getattr(args, "imu_sensor_expected", None)
+    if getattr(args, "tag_mode", TAG_MODE_4368) == TAG_MODE_4368:
+        if path is not None:
+            raise InputError("--imu-sensor-expected is only for --tag-mode imua")
+        return None
+    if args.bundle != IMUA_BUNDLE:
+        raise InputError(f"--tag-mode imua grades {IMUA_BUNDLE} only ([정의 A-4]), not "
+                         f"{args.bundle}")
+    if path is None:
+        raise InputError("--tag-mode imua needs --imu-sensor-expected ([정의 A-2])")
+    imua = _imua_mode()
+    try:
+        cells = imua.read_expected_imu_sensor(Path(path))
+    except imua.InputError as exc:
+        raise InputError(str(exc)) from exc
+    if cells[imua.CELL_CHRONO_C2] is None:
+        raise InputError(f"{path}: chrono_c2 is null (pending C-1): the Chrono rows cannot be "
+                         "compared ([정의 A-2])")
+    return cells
+
+
+def imua_row_setting(row: RowInput) -> tuple[str | None, str]:
+    """(``V0`` / ``VB`` or None, basis) of one C-5 row for [정의 A-1]: the ``batch.json`` row
+    ``v5_setting`` (VB and LS1 .. LS4 = VB), else the argv ③ request ``--extend-start-tracked``
+    (present = VB); None when neither can be read."""
+    setting = row.entry.get("v5_setting")
+    if setting is not None:
+        if setting in IMUA_P3_SETTINGS:
+            return "VB", f"batch.json v5_setting {setting!r}"
+        if setting == "V0":
+            return "V0", "batch.json v5_setting 'V0'"
+        return None, f"batch.json v5_setting {setting!r} is not V0 / VB / LS1 .. LS4"
+    argv = [str(token) for token in row.entry.get("argv") or []]
+    if not argv:
+        return None, "no batch.json v5_setting and no argv"
+    is_p3 = rows_judge.EXTEND_START_OPTION in argv
+    return ("VB" if is_p3 else "V0"), (f"no v5_setting; argv {rows_judge.EXTEND_START_OPTION} "
+                                       f"{'present' if is_p3 else 'absent'}")
+
+
+def imua_row_problems(row: RowInput, cells: dict[str, Any]) -> list[str]:
+    """[정의 A-1] / [A-2] of one A-type C-5 row: its tag (batch argv ``--expect-controller``,
+    else ``result.json`` ``args.expect_controller``; the expect check name when recorded) is
+    exactly the V0 / VB string and ``result.json`` ``controller_meta.imu_sensor`` equals the
+    ``chrono_c2`` cell. Every problem is an S-2 of the bundle."""
+    if row.result is None:
+        return ["result.json missing: tag and imu_sensor not readable"]
+    imua = _imua_mode()
+    setting, basis = imua_row_setting(row)
+    tag = rows_judge.row_tag({"result": row.result, "engine": row.engine}, row.entry)
+    problems = []
+    if setting is None:
+        problems.append(f"row setting not readable ({basis})")
+    else:
+        expected = IMUA_VB_TAG if setting == "VB" else IMUA_V0_TAG
+        if tag["tag"] != expected:
+            problems.append(f"tag {tag['tag']!r} != {expected!r} ({basis})")
+        if tag["expect_check_name"] not in (None, expected):
+            problems.append(f"expect_controller name {tag['expect_check_name']!r} != "
+                            f"{expected!r}")
+    block = imua.imu_sensor_problem(row.result.get("controller_meta"),
+                                    cells[imua.CELL_CHRONO_C2], imua.CELL_CHRONO_C2,
+                                    "controller_meta")
+    if block is not None:
+        problems.append(block)
+    return problems
+
+
+def imua_stops(rows: list[RowInput], cells: dict[str, Any]) -> list[dict[str, str]]:
+    """S-2 stops of the A-type C-5 rows (:func:`imua_row_problems`)."""
+    return [{"case": row.case, "reason": f"S-2: {problem} ({IMUA_RULE})"}
+            for row in rows for problem in imua_row_problems(row, cells)]
+
+
 def cmd_grade(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
-    """The ``grade`` subcommand: bundle rows, row grades, bundle grade and stops."""
+    """The ``grade`` subcommand: bundle rows, row grades, bundle grade and stops (``--tag-mode
+    imua``: C-5 only, plus the A-type tag and ``imu_sensor`` S-2 stops, :func:`imua_stops`)."""
     bundle = args.bundle
+    cells = imua_cells(args)
     git_at_start = rows_judge.parse_git_at_start(args.git_at_start)
     seals = rows_judge.seal_check(Path(args.rules_dir))
     if seals["missing"]:
@@ -2343,11 +2459,17 @@ def cmd_grade(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     if not count["ok"]:
         stops.append({"case": "*", "reason": f"S-15: {count['found']} rows, expected "
                                              f"{count['expected']} (rules rev18 R18-2)"})
+    if cells is not None:
+        stops += imua_stops(inputs, cells)
     doc: dict[str, Any] = {
         "tool": TOOL_VERSION, "rules": RULES_TEXT, "bundle": bundle, "git_at_start": git_at_start,
         "seals": seals, "row_count_S15": count, "commit_identity_R11_4": identity,
         "manifest": {"path": str(manifest_path), "sha256": rows_judge.sha256_file(manifest_path)},
         "inputs": _input_files(args, judge_doc)}
+    if cells is not None:
+        doc["inputs"]["imu_sensor_expected"] = {
+            "path": args.imu_sensor_expected,
+            "sha256": rows_judge.sha256_file(Path(args.imu_sensor_expected))}
     if is_record:
         stops = unique_stops(stops + _record_bundle(doc, bundle, inputs, args, count["ok"]))
     else:
@@ -2528,6 +2650,11 @@ def build_parser() -> argparse.ArgumentParser:
                        help="params YAML (head areas, F_min) for the 427.9 conditions (R19-1)")
     grade.add_argument("--manifest", default=str(rows_judge.MANIFEST_DEFAULT))
     grade.add_argument("--rules-dir", default=str(rows_judge.RULES_DIR_DEFAULT))
+    grade.add_argument("--tag-mode", choices=TAG_MODES, default=TAG_MODE_4368,
+                       help="TA: 436.8 rows (4368, default) or the v5 paper A-type C-5 rows "
+                            "(imua: _IMUA tags and imu_sensor blocks, rules draft r11 3.3.1)")
+    grade.add_argument("--imu-sensor-expected", default=None,
+                       help="imua only: v5paper_imua/imua_expected_imu_sensor.json ([정의 A-2])")
     grade.add_argument("--out", required=True)
     seals = sub.add_parser("seals", help="rules seal check (the chrono_rows_judge seal list)")
     seals.add_argument("--rules-dir", default=str(rows_judge.RULES_DIR_DEFAULT))

@@ -420,19 +420,29 @@ def test_mode_imua_suffixed_lines_are_s2_in_the_4368_mode(tmp_path: Path) -> Non
 
 
 def test_mode_imua_allows_only_suffixed_tags(tmp_path: Path) -> None:
-    """(f): ``--tag-mode imua`` passes the all-``_IMUA`` root; the same root without the
-    argument, and the plain root with it, stop every line as S-2."""
+    """(f), with TA P1A (rules draft r11 [정의 A-2] / [A-4]): the all-``_IMUA`` root without the
+    argument stops every line as S-2; ``--tag-mode imua`` reads only the H-1 / H-3 / H-4 files
+    at the given A-type locations, so the plain root read that way is S-2 on every line, and
+    without the locations it is an input error. The passing ``_IMUA`` layout (with its
+    ``imu_sensor`` blocks) is in ``test_imua_ta_path1.py``."""
     imua_root, plain_root = tmp_path / "imua", tmp_path / "plain"
     _build_imua_inputs(imua_root)
     _build_inputs(plain_root)
-    code, report = _main(["r4-inputs", "--root", str(imua_root), "--tag-mode", "imua"],
-                         tmp_path / "a.json")
-    assert code == 0 and _all_stops(report) == []
-    for argv in (["r4-inputs", "--root", str(imua_root)],
-                 ["r4-inputs", "--root", str(plain_root), "--tag-mode", "imua"]):
-        code, report = _main(argv, tmp_path / "b.json")
-        stops = _all_stops(report)
-        assert code == 1 and stops and set(stops) == {"S-2"}
+    code, report = _main(["r4-inputs", "--root", str(imua_root)], tmp_path / "a.json")
+    stops = _all_stops(report)
+    assert code == 1 and stops and set(stops) == {"S-2"}
+    expected = _write(tmp_path / "expected.json", {"harness_c2": {"model": "inclinometer"},
+                                                   "harness_ind": {"model": "x"},
+                                                   "chrono_c2": None})
+    layout = ["--imua-h1", f"{judge.RK}/h1_d1.jsonl", "--imua-rerun-dir", judge.LK,
+              "--imu-sensor-expected", str(expected)]
+    code, report = _main(["r4-inputs", "--root", str(plain_root), "--tag-mode", "imua",
+                          *layout], tmp_path / "b.json")
+    stops = _all_stops(report)
+    assert code == 1 and set(stops) == {"S-2"} and len(report["files"]) == 23
+    assert len(stops) == 2 * (868 + 2228 + 968)  # a wrong tag and a missing block per line
+    assert judge.main(["r4-inputs", "--root", str(plain_root), "--tag-mode", "imua",
+                       "--out", str(tmp_path / "c.json")]) == 2
 
 
 def test_mode_is_not_written_and_does_not_carry_over(tmp_path: Path) -> None:

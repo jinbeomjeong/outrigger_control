@@ -221,3 +221,12 @@ python -I -B 04_scripts/04_hydraulic/coupled/h6_judge_4368.py --out <r.json> --h
 - **R26-3**: `r4-inputs`는 u6 저장 줄(IND_LAS 두 파일 포함)마다 `controller`와 `v5.controller_tag`를 읽는다. C2·ABL·IND·IND_LAS와 각각 `final_C4G2_P3_LAS_K1`·`ABL_LAS_K1`·`IND`·`IND_LAS`가 그대로 같을 때만 통과하고, 그 밖(필드 결측, 표에 없는 이름 포함)은 S-2다(`u6_line_check`). 보충 4-3의 u6 ABL 한쪽 S-3·결측 S-11은 u6 줄에서 S-2로 바뀌었다. 파일 머리 메타 블록과 최상위 `controller_tag`는 읽지 않고, 접미사를 떼지 않는다.
 - **`--tag-mode {4368,imua}`**: `resume4368_judge.py`의 모든 하위 명령과 `u3_judge_4368.py`가 받는다(기본 4368, 436.8 재판정은 주지 않음). `imua`에서는 4.1 태그(보충 4-3 종류 표, R26-3, R8-1 재계산, rev16 ABL 판별, R11-3 ③ 갈림)에 `_IMUA`를 붙여 비교한다. 모드는 출력에 적지 않는다. `u3_judge_k1.judge_u6`의 U-6 G-2 태그 표는 허용 목록 밖이라 모드를 받지 않는다(A형 TA 몫).
 - 시험: `05_tests/unit/test_resume4368_supplement4.py` 끝 절(합성 고정물만), `test_resume4368_rev16.py`의 봉인 목록 시험.
+
+## TA 경로 1 보완 P1A (v5 논문 A형, 규칙 초안 `v5paper_imua_rules_draft_r11.md`·수정 12의 3.3.1·3.3.2)
+
+- 공용 읽기는 새 파일 `imua_judge_mode.py` 하나에 둔다(기대 `imu_sensor` 칸 읽기, JSON 값 비교, 줄의 칸 고르기, `--allowed-src-changes` 목록 읽기, [정의 A-3] 행 수). `judge4368_common.py`는 고치지 않았다(H_I도 바꾸는 파일이라 재적용 겹침을 피함, 수정 12 Q-U9).
+- **[정의 A-5]** `resume4368_judge head-check --allowed-src-changes <파일>`: `--r4`가 있으면 `b9f5707..<expect> -- 03_src 02_params` 변경 집합이 목록과 정확히 같아야 하고, 아니면 기존 표지 `S-11 (RD-1 4)`다. 목록·sha·차이는 `allowed_src_changes`에 적는다. 인자가 없으면 T26′ 동작 그대로다. 파일 꼴이 틀리면 종료 2.
+- **`--tag-mode imua`** (`resume4368_judge`): [정의 A-4] 밖 묶음의 하위 명령(`jp-reuse`, `oc5`, `fmin-time`, `keyset`, `dg3-hash`, `grid-v0-sample`, `family-f-trigger`, `family-f`, `grid-h10`, `h11`, `h12`, `x16-records`)은 종료 2. `r4-inputs`·`r4-lists`는 `--imua-h1`·`--imua-rerun-dir`(2.1 A형 위치, 파일 이름은 436.8과 같음)의 H-1·H-3·H-4 파일만 읽는다. `r4-inputs`는 `--imu-sensor-expected`로 모든 줄의 `imu_sensor` 블록 전체를 비교하고(다르면 S-2), H-1 868·H-3 2,228·H-4 726·IND_LAS 242를 확인한다(다르면 S-15). `item-list`는 H-1·H-3·H-4 목록만 쓴다. A형 인자는 4368 모드에서 종료 2.
+- **`u3_judge_4368 --tag-mode imua --imu-sensor-expected <파일>`**: U-3 G-2 태그에 더해 U-6 G-2 태그(C2·ABL·IND + `_IMUA`)를 바꾸고(`judge_u6`), 모든 레코드의 `v5.imu_sensor`를 G-2 필드로 본다(`g2_problems`; IND·IND_LAS는 `harness_ind`). 4368 모드의 U-6은 `u3_judge_k1.judge_u6` 그대로다. `u3_judge_k1.py`는 고치지 않는다(원판 7.1·`test_u3_judge_k1_differs_only_in_tags_and_paths`: `u3_judge.py`와 태그·경로만 다른 사본). 그래서 `u3_judge_k1`에는 A형 모드가 없다.
+- Chrono C-5는 `04_scripts/02_chrono/chrono_bundle_grade_4368.py --tag-mode imua`(같은 폴더 README 9절 끝).
+- 시험: `05_tests/unit/test_imua_ta_path1.py`(합성 고정물, 작업 폴더를 입력 밖에 두고 `main`까지).
