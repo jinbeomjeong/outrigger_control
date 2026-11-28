@@ -194,6 +194,9 @@ def test_ed9_reading_names_c9_and_a_spec_placeholder() -> None:
                           capture_output=True, text=True, timeout=60, check=True).stdout
     assert kind.strip() == "commit"
     assert ed9.spec_sha256.startswith("<") and ed9.spec_sha256.endswith(">")
+    assert ed9.rule_text("7.3") == "jp3_remedy_spec_v9_rules.md 7.3, T9"
+    assert ed8.RULE_SETS["ed8"].rule_text("7.3 .. 7.5 (stage 5, V0 only)") == (
+        "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8")
     assert ed9.stage5_batches == ("ed9_heldout_v0", "ed9_heldout_aa2", "ed9_heldout_aa3")
     assert ed9.v0_tag == "final_C4G2_LAS_K1_CM"
     assert ed9.treatment_tags == ("final_C4G2_P3X_LAS_K1_LSB_CM_ED8",
@@ -219,6 +222,132 @@ def test_rerun_census_v0_lines_refuse_errors_and_repeats(tmp_path: Path) -> None
     assert ed8.v0_identity_problems(t8pp.producer_v0_event_line(job, "a" * 64), rule_set)
 
 
+def _census_v0_rows(jobs: list[dict]) -> dict[str, dict]:
+    import ed8_key_lists as keys
+
+    return {keys.plain_job_key(job): ed9_line(job, "a" * 64) for job in jobs}
+
+
+def test_census_v0_rerun_is_exactly_the_main_v0_jobs() -> None:
+    """Control ``control_r3_check/report.md`` 7 condition 2: 100 lines, the ``main`` V0 job
+    set, setting V0 only; anything else is a setting defect."""
+    import run_v5
+
+    main_v0 = [job for job in run_v5.batch_jobs("main") if job["setting"] == "V0"]
+    assert len(main_v0) == ed8.CENSUS_V0_RERUN_LINES == 100
+    assert ed8.check_census_v0_rerun(_census_v0_rows(main_v0))["lines"] == 100
+    with pytest.raises(ed8.SettingDefect, match="99 census V0 lines"):
+        ed8.check_census_v0_rerun(_census_v0_rows(main_v0[:-1]))
+    stranger = {**main_v0[0], "offset_s": 9.99}
+    with pytest.raises(ed8.SettingDefect, match="outside the main V0 jobs"):
+        ed8.check_census_v0_rerun(_census_v0_rows([*main_v0[:-1], stranger]))
+    rows = _census_v0_rows(main_v0)
+    first = next(iter(rows))
+    rows[first] = {**rows[first], "job": {**rows[first]["job"], "setting": "VB"}}
+    with pytest.raises(ed8.SettingDefect, match="settings"):
+        ed8.check_census_v0_rerun(rows)
+
+
+SEALED_LOOKING_SHA = "0" * 64
+
+
+@pytest.mark.parametrize(("spec", "design", "has_problem"), [
+    ("<ED9_SPEC_SHA256>", False, True), ("<ED9_SPEC_SHA256>", True, False),
+    (SEALED_LOOKING_SHA, False, False), (SEALED_LOOKING_SHA, True, True),
+    ("0" * 63, False, True), ("G" * 64, False, True), ("A" * 64, False, True)])
+def test_spec_problem_needs_a_sealed_sha_or_an_explicit_design_reading(spec, design,
+                                                                       has_problem) -> None:
+    """Audit M-7: only 64 lowercase hex digits are a sealed spec; ``--design-reading`` is the
+    one way to run a placeholder, and never runs on a sealed spec."""
+    assert (ed8.spec_problem(spec, design) is not None) is has_problem
+
+
+def test_every_edition_8_reading_is_sealed() -> None:
+    for name in ("ed8", "ed8_j7a"):
+        assert ed8.spec_problem(ed8.RULE_SETS[name].spec_sha256, False) is None, name
+
+
+def test_stage5_main_ed9_without_design_reading_is_a_setting_defect_and_judges_nothing(
+        tmp_path: Path, monkeypatch, ed9_commit) -> None:
+    arguments = [a for a in ed9_stage5_arguments(tmp_path, ed9_commit) if a != "--design-reading"]
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, arguments)
+    assert code == 2 and report["status"] == "setting_defect"
+    assert "spec_sha256" in report["status_basis"]["setting_defects"][0]
+    assert "slot_count" not in report and "design_reading" not in report
+    assert report["spec_sha256"] == ed8.ED9_SPEC_SHA256
+
+
+def test_stage5_main_ed9_design_reading_is_recorded(tmp_path: Path, monkeypatch,
+                                                    ed9_commit) -> None:
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch,
+                                   ed9_stage5_arguments(tmp_path, ed9_commit))
+    assert report["design_reading"] is True and code in (0, 1)
+    assert report["rule"] == "jp3_remedy_spec_v9_rules.md 7.3 .. 7.5 (stage 5, V0 only), T9"
+
+
+def test_stage5_main_ed9_design_reading_on_a_sealed_spec_is_refused(tmp_path: Path, monkeypatch,
+                                                                    ed9_commit) -> None:
+    from dataclasses import replace
+
+    monkeypatch.setitem(ed8.RULE_SETS, "ed9",
+                        replace(ed8.RULE_SETS["ed9"], spec_sha256=SEALED_LOOKING_SHA))
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch,
+                                   ed9_stage5_arguments(tmp_path, ed9_commit))
+    assert code == 2 and report["status"] == "setting_defect"
+    assert "--design-reading" in report["status_basis"]["setting_defects"][0]
+
+
+def test_stage5_main_ed8_keeps_its_report_keys(tmp_path: Path, monkeypatch) -> None:
+    """A sealed edition 8 reading runs without the flag and gets no ``design_reading`` key."""
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, t8pp.stage5_arguments(tmp_path))
+    assert "design_reading" not in report and code in (0, 1)
+    assert report["rule"] == "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8"
+
+
+# ------------------------------------------------------------------------------ diff scope (M-6)
+C8_RUN_COMMIT = "56849248371b4916e2fe683265e7abffdd6fb8d7"
+RUN_PATH_LIST = ROOT / "05_tests" / "data" / "ed8_run_path_modules_56849248.json"
+ED9_JUDGE_TOOLS = frozenset(f"04_scripts/04_hydraulic/coupled/{name}" for name in (
+    "jp3_ed8_judge.py", "jp3_ed8_gate_judge.py", "jp3_ed8_rules.py"))
+"""The judge tools T9 / T9' change after the run commit (audit M-6 (a))."""
+C8_TO_ED9_RUN_PATH_CHANGES = frozenset({
+    "03_src/outrigger_sim/control/c2.py", "03_src/outrigger_sim/control/two_pressure.py",
+    "03_src/outrigger_sim/hydraulics/v5_options.py",
+    "04_scripts/04_hydraulic/coupled/run_v5.py",
+    "04_scripts/04_hydraulic/coupled/verdict_runs.py"})
+"""Audit M-6 (b): the run path files C8 -> the edition 9 run commit changes (C-m, the batch
+switch, the treated-arm batches, the C-m-needs-soil gate)."""
+
+
+def _git_lines(*args: str) -> list[str]:
+    import subprocess
+
+    out = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+                         timeout=300, check=True).stdout
+    return [line for line in out.splitlines() if line]
+
+
+def test_this_checkout_changes_only_judge_tools_and_tests_after_the_run_commit() -> None:
+    """Audit M-6 (a): the tracked files of this checkout (commits and working tree) differ from
+    :data:`ED9_RUN_COMMIT` only in the judge tools and ``05_tests``. A run path change needs a
+    new run commit, and then this constant changes with it."""
+    changed = _git_lines("diff", "--name-only", ed8.ED9_RUN_COMMIT)
+    for path in changed:
+        assert path in ED9_JUDGE_TOOLS or path.startswith("05_tests/"), path
+
+
+def test_c8_to_the_edition_9_run_commit_changes_only_the_known_run_path_files() -> None:
+    """Audit M-6 (b): ``git diff --name-only C8 ED9_RUN_COMMIT`` restricted to ``03_src`` and
+    the C8 run path list is exactly :data:`C8_TO_ED9_RUN_PATH_CHANGES`."""
+    document = json.loads(RUN_PATH_LIST.read_text(encoding="utf-8"))
+    run_path = {entry["path"] for entry in document["files"]}
+    changed = _git_lines("diff", "--name-only", C8_RUN_COMMIT, ed8.ED9_RUN_COMMIT)
+    on_path = {path for path in changed if path.startswith("03_src/") or path in run_path}
+    assert on_path == C8_TO_ED9_RUN_PATH_CHANGES
+    assert all(path in run_path for path in C8_TO_ED9_RUN_PATH_CHANGES
+               if path.startswith("04_scripts/"))
+
+
 def test_j7_closed_list_is_the_decided_list() -> None:
     assert ed8.J7_CLOSED_LIST == ("WARN_D1_IMU_GYRO_MISSING", "WARN_D1_IMU_INPUT_MISSING")
     assert ed8.RULE_SETS["ed8"].is_j7_closed_list is False
@@ -241,6 +370,46 @@ def test_item_groups_of_texts() -> None:
         assert ed8.item_groups([f"{name} fail: x"], []) == ["other"], name
     assert ed8.item_groups([], ["J7 record: WARN_D1_IMU_GYRO_MISSING"]) == [
         "closed_list_warning"]
+
+
+def _producer_metric(final: str) -> dict:
+    """A non-event ``judge_stage1_r5.metrics`` row: only J4 can differ (``final``)."""
+    return {"is_event": False, "class": "pass", "F_after": 100.0, "row": "R12",
+            "t_ready": 5.0, "att_last5": 0.0, "p_move": 0.0, "final": final, "bad": [],
+            "n_rev": 0, "post_clip": None, "lwa": None}
+
+
+def _producer_j4_texts(candidate_final: str) -> list[str]:
+    """The J4 item texts the real producer makes (``judge_stage1_r5.J_fails`` through
+    ``ed7._item_text``) for a V0 base ending READY and a candidate ending ``candidate_final``."""
+    import judge_stage1_4368 as path1
+
+    base = _producer_metric("ready")
+    fails = path1.old.J_fails(base, _producer_metric(candidate_final), [base], 0)
+    return [ed7._item_text({**fail, "kind": "fail"}) for fail in fails]
+
+
+@pytest.mark.parametrize(("candidate_final", "expected"), [
+    ("fault", "fault"), ("fault_reground", "fault"), ("level", "end_state"),
+    ("touch", "end_state")])
+def test_item_groups_read_the_producer_j4_sentence(candidate_final, expected) -> None:
+    """Control ``control_r3_check/report.md`` 6: the producer writes ``final ready ->
+    <candidate>``; a candidate ending in FAULT / FAULT_REGROUND is ``fault`` without any new
+    FAULT_* J7 item, both from the metric's ``final`` and from the sentence alone."""
+    texts = _producer_j4_texts(candidate_final)
+    assert texts == [f"J4 fail: final ready -> {candidate_final}"]
+    assert ed8.item_groups(texts, [], candidate_final) == [expected]
+    assert ed8.item_groups(texts, []) == [expected]
+    assert ed8.exclusive_group(ed8.item_groups(texts, [], candidate_final)) == expected
+    assert ed8.j4_candidate_phase(texts[0].split(": ", 1)[-1]) == candidate_final
+
+
+def test_item_groups_take_the_candidate_final_over_the_sentence() -> None:
+    """The J4 "first READY reached by V0" sentence names no phase: the candidate's ``final``
+    decides."""
+    text = "J4 fail: first READY reached by V0, not by the setting"
+    assert ed8.item_groups([text], [], "fault_reground") == ["fault"]
+    assert ed8.item_groups([text], [], "level") == ["end_state"]
 
 
 @pytest.mark.parametrize(("groups", "expected"), [
@@ -377,7 +546,7 @@ def ed9_stage5_arguments(tmp_path: Path, commit: str, *, edit=None, same_shape: 
         if not path.exists():
             path.write_text(json.dumps({"results": []}), encoding="utf-8")
     arguments = ["stage5", "--keys", str(keys), "--grid-keys", str(grid_keys), "--grid-root",
-                 str(grid_root), "--rule-set", "ed9"]
+                 str(grid_root), "--rule-set", "ed9", "--design-reading"]
     batches = [*ed8.ED9_STAGE5_BATCHES]
     if same_shape:
         batches.append(run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH)

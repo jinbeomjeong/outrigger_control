@@ -65,16 +65,22 @@ Edition 9 implementation (436.9 판 9, not sealed; ``ed9_design/control_d1_rule/
 * ``--rule-set`` (``census``, ``stage5``, ``heldout``, ``aa-candidates``; :data:`RULE_SETS`):
   ``ed8`` = the T8'''' readings (default); ``ed8_j7a`` = ``ed8`` with the J7 closed list;
   ``ed9`` = the J7 closed list, the base-layer A/A pair (first candidate, no retry), the
-  same-shape candidate order and C-m lines: the run commit C9 (:data:`ED9_RUN_COMMIT`), the
+  same-shape candidate order and C-m lines: the run commit C9' (:data:`ED9_RUN_COMMIT`), the
   ``_CM`` V0 and treatment tags, the ``d1_settings`` record and the batch sidecar
   (:func:`batch_switch_problems`), the ``ed9_*`` stage 5 batches, and the census V0 base of
-  ``run_v5 ed9_census_v0`` (``census --v0 <its output> --v0-step-done <.done>``). The rule
-  document is a placeholder (:data:`ED9_SPEC_SHA256`). The J7 closed list
+  ``run_v5 ed9_census_v0`` (``census --v0 <its output> --v0-step-done <.done>``; exactly the
+  100 V0 jobs of ``run_v5`` ``main``, :func:`check_census_v0_rerun`). The rule document is a
+  placeholder (:data:`ED9_SPEC_SHA256`): a reading whose spec sha is not 64 hex digits is a
+  ``setting_defect`` unless ``--design-reading`` is given (:func:`spec_problem`; the pre-seal
+  measurement, recorded as ``design_reading``). The J7 closed list
   (:data:`J7_CLOSED_LIST`) turns a J7 failure of a listed one-off warning into a record in
   every comparison that counts J7 (C-J (i), C-J (ii) L-a, C-S judged and record settings,
   the A/A pairs, G'), each with its ``j7_closed_list_flips`` record.
 * Stage 5 record mode: ``aa_breakdown`` (x, n per layer and per source, phase, shape and item
-  group, :data:`ITEM_GROUPS`) in every ``stage5`` report.
+  group, :data:`ITEM_GROUPS`) in every ``stage5`` report. A J4 failure is in ``fault`` when the
+  candidate's final phase starts with ``fault`` (control ``control_r3_check/report.md`` 6: the
+  candidate metric's ``final``; the producer sentence ``final <V0> -> <candidate>`` read after
+  ``->`` without it).
 * ``stage5 --same-shape-rows <jsonl> --same-shape-step-done <done>``: the ``run_v5``
   ``ed9_heldout_same_shape`` output (the first same-shape candidates no edition 8 batch ran),
   exactly that batch's jobs, which must be this tool's ``aa-candidates`` list; without it an
@@ -117,6 +123,7 @@ import argparse
 import contextlib
 import json
 import math
+import re
 import sys
 import traceback
 from collections.abc import Iterable, Iterator, Mapping
@@ -212,6 +219,8 @@ class RuleSet:
         run_commit: The run commit every ``.done`` names.
         spec_sha256: The sealed rule document of the reading.
         stage5_batches: The ``run_v5`` batches of the three stage 5 outputs, in order.
+        rule_document: The rule document the report ``rule`` strings name.
+        judge_label: The judge commit label the report ``rule`` strings end with.
     """
 
     name: str
@@ -222,6 +231,13 @@ class RuleSet:
     run_commit: str = gate.RUN_COMMIT
     spec_sha256: str = gate.SPEC_V8_SHA256
     stage5_batches: tuple[str, ...] = ("ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3")
+    rule_document: str = "jp3_remedy_spec_v8_rules.md"
+    judge_label: str = "T8"
+
+    def rule_text(self, sections: str) -> str:
+        """A report ``rule`` string: ``<document> <sections>, <judge label>`` (the edition 8
+        readings keep their T8'''' strings byte for byte)."""
+        return f"{self.rule_document} {sections}, {self.judge_label}"
 
     @property
     def v0_tag(self) -> str:
@@ -243,12 +259,19 @@ def _cm_tag(tag: str) -> str:
     return with_d1_median_tag(tag)
 
 
-ED9_RUN_COMMIT = "86121e8f6f45c24e32ceee680a307355bdfe3ba4"
-"""Edition 9 run commit C9 candidate (the C-m batch switch on ``ed9-impl``; every ``.done`` of
-the ed9 reading names it). A new run commit needs a new judge commit (this constant)."""
+ED9_RUN_COMMIT = "15d3a4a4f0d3244c242e98856d2228160d090b2d"
+"""Edition 9 run commit C9' candidate (C9 86121e8f plus the treated-arm batches ``ed9_keys`` /
+``ed9_t8`` / ``ed9_cases`` and the C-m-needs-soil gate, control ``control_r3_check/report.md``
+8 (a); every ``.done`` of the ed9 reading names it). A new run commit needs a new judge commit
+(this constant)."""
 ED9_SPEC_SHA256 = "<ED9_SPEC_SHA256>"
-"""The sealed edition 9 rule document: **a placeholder** (no edition 9 rule is sealed yet; the
-judge records it as given, and the ed9 reading is a design reading until it is replaced)."""
+"""The sealed edition 9 rule document: **a placeholder** (no edition 9 rule is sealed yet). A
+reading whose spec is not 64 hex digits is a setting defect (audit M-7) unless the run asks
+``--design-reading`` (the pre-seal measurement R4, recorded as ``design_reading: true``)."""
+ED9_RULE_DOCUMENT = "jp3_remedy_spec_v9_rules.md"
+"""The edition 9 rule document name of the ``rule`` strings (expected name; the sealed sha is
+:data:`ED9_SPEC_SHA256`)."""
+SEALED_SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 ED9_STAGE5_BATCHES = ("ed9_heldout_v0", "ed9_heldout_aa2", "ed9_heldout_aa3")
 """``run_v5.ED9_HELDOUT_V0_BATCH`` and ``ED9_HELDOUT_AA_BATCHES`` (the C-m batches)."""
 RULE_SETS = {
@@ -256,7 +279,8 @@ RULE_SETS = {
     "ed8_j7a": RuleSet("ed8_j7a", rules.PAIRING_OWN_LAYER, False, True),
     "ed9": RuleSet("ed9", rules.PAIRING_BASE_LAYER, True, True, is_d1_median=True,
                    run_commit=ED9_RUN_COMMIT, spec_sha256=ED9_SPEC_SHA256,
-                   stage5_batches=ED9_STAGE5_BATCHES),
+                   stage5_batches=ED9_STAGE5_BATCHES, rule_document=ED9_RULE_DOCUMENT,
+                   judge_label="T9"),
 }
 """``ed8``: T8'''' with the slot identity fixed (the default); ``ed8_j7a``: the edition 9 smoke
 step "J7 A on the edition 8 pairs" (C8 lines); ``ed9``: the edition 9 design (not sealed; C9
@@ -521,11 +545,31 @@ def apply_j7_closed_list(table: dict) -> list[tuple[str, dict]]:
 
 
 FAULT_PHASE_PREFIX = "fault"
-"""A J4 text ``J4 fail: final <phase>`` whose phase starts with this ends in a FAULT phase."""
+"""``C2Phase.FAULT`` / ``FAULT_REGROUND`` (``fault`` / ``fault_reground``) start with this."""
+J4_TRANSITION_ARROW = "->"
 
 
-def _group_of_item(text: str) -> set[str]:
-    """The :data:`ITEM_GROUPS` of one failed item text (``ed7._item_text`` form)."""
+def j4_candidate_phase(detail: str) -> str:
+    """The candidate's final phase of a J4 detail: the producer sentence
+    ``final <V0 phase> -> <candidate phase>`` (``judge_stage1_r5.J_fails``) after ``->``, else
+    the word after ``final``."""
+    text = str(detail).strip()
+    if J4_TRANSITION_ARROW in text:
+        return text.rsplit(J4_TRANSITION_ARROW, 1)[-1].strip()
+    words = text.split()
+    if len(words) >= 2 and words[0].lower() == "final":
+        return words[1]
+    return text
+
+
+def _is_fault_phase(phase: object) -> bool:
+    return str(phase).strip().lower().startswith(FAULT_PHASE_PREFIX)
+
+
+def _group_of_item(text: str, candidate_final: object = None) -> set[str]:
+    """The :data:`ITEM_GROUPS` of one failed item text (``ed7._item_text`` form); a J4 is
+    ``fault`` when the candidate ends in a FAULT phase (``candidate_final``, the candidate
+    metric's ``final``; without it the phase of :func:`j4_candidate_phase`)."""
     name = str(text).split(" ", 1)[0]
     detail = str(text).split(": ", 1)[-1]
     if name == "J7":
@@ -538,8 +582,8 @@ def _group_of_item(text: str) -> set[str]:
             return {"j7_unlisted_warning"}
         return {"other"}
     if name == "J4":
-        is_fault = detail.lower().startswith(f"final {FAULT_PHASE_PREFIX}")
-        return {"fault"} if is_fault else {"end_state"}
+        phase = j4_candidate_phase(detail) if candidate_final is None else candidate_final
+        return {"fault"} if _is_fault_phase(phase) else {"end_state"}
     if name in CONTINUOUS_ITEMS:
         return {"continuous"}
     if name in COUNT_ITEMS:
@@ -563,13 +607,14 @@ def flip_record_of_units(units: Mapping, is_applied: bool) -> dict:
             "units": sum(count > 0 for count in counts)}
 
 
-def item_groups(failed_items: Iterable[str], closed_list_records: Iterable[str]) -> list[str]:
+def item_groups(failed_items: Iterable[str], closed_list_records: Iterable[str],
+                candidate_final: object = None) -> list[str]:
     """The overlapping :data:`ITEM_GROUPS` of one pair: its failed item texts and its J7
     closed-list records (a record is the failure direction: the warning is on the candidate
-    only, ``j7_items_ed7``)."""
+    only, ``j7_items_ed7``); ``candidate_final`` = the candidate metric's ``final`` (J4)."""
     groups = {"closed_list_warning"} if list(closed_list_records) else set()
     for text in failed_items:
-        groups |= _group_of_item(text)
+        groups |= _group_of_item(text, candidate_final)
     return sorted(groups)
 
 
@@ -724,6 +769,43 @@ def rerun_v0_rows_by_job(v0_path: Path) -> dict[str, dict]:
             raise NotJudgeable(f"{Path(v0_path).name}: job {key} twice")
         out[key] = row
     return out
+
+
+CENSUS_V0_RERUN_LINES = 100
+"""``run_v5 ed9_census_v0``: the V0 jobs of the ``main`` batch (the stored ``v5/main.jsonl``
+V0 100 lines)."""
+
+
+def check_census_v0_rerun(v0_by_job: Mapping[str, Mapping]) -> dict:
+    """Control ``control_r3_check/report.md`` 7 condition 2: the rerun census V0 base holds
+    exactly the :data:`CENSUS_V0_RERUN_LINES` V0 jobs of ``run_v5`` ``main``, setting V0 only
+    (a missing job would otherwise show only as "no base" in C-J / C-S).
+
+    Raises:
+        SettingDefect: Another count, a job outside the ``main`` V0 jobs, a missing one or a
+            line of another setting.
+    """
+    import ed8_key_lists as keys
+    import run_v5
+
+    expected = {keys.plain_job_key(job) for job in run_v5.batch_jobs("main")
+                if job["setting"] == V0_SETTING}
+    found = set(v0_by_job)
+    settings = sorted({str((row.get("job") or {}).get("setting")) for row in v0_by_job.values()})
+    problems = []
+    if len(expected) != CENSUS_V0_RERUN_LINES:
+        problems.append(f"run_v5 main has {len(expected)} V0 jobs, "
+                        f"{CENSUS_V0_RERUN_LINES} expected")
+    if len(found) != CENSUS_V0_RERUN_LINES:
+        problems.append(f"{len(found)} census V0 lines, {CENSUS_V0_RERUN_LINES} expected")
+    if found != expected:
+        problems.append(f"census V0 job set: {len(expected - found)} missing, "
+                        f"{len(found - expected)} outside the main V0 jobs")
+    if settings != [V0_SETTING]:
+        problems.append(f"census V0 line settings {settings}")
+    if problems:
+        raise SettingDefect("; ".join(problems))
+    return {"lines": len(found), "job_set": "run_v5 main V0", "setting": V0_SETTING}
 
 
 class GridStore:
@@ -1266,6 +1348,7 @@ def judge_census(args: argparse.Namespace) -> dict:
     if rule_set.is_d1_median:  # the census V0 base re-run with C-m on (ed9_census_v0)
         v0_input = gate.checked_step(args.v0_step_done, [args.v0], rule_set.run_commit)
         v0_by_job = rerun_v0_rows_by_job(args.v0)
+        v0_input = {**v0_input, "census_v0_check": check_census_v0_rerun(v0_by_job)}
     else:
         v0_input = pinned(args.v0, "v0")
         v0_by_job = v0_rows_by_job(args.v0)
@@ -1296,7 +1379,7 @@ def judge_census(args: argparse.Namespace) -> dict:
     identity = identity_defects(checked_rows, rule_set)
     if identity:
         outcome["basis"]["setting_defects"].insert(0, f"identity: {len(identity)} lines")
-    report = {"rule": "jp3_remedy_spec_v8_rules.md 5, 6, 9, 10 (census), path 1, T8",
+    report = {"rule": rule_set.rule_text("5, 6, 9, 10 (census), path 1"),
               "rule_set": rule_set.name,
               "inputs": {"keys": keys_input, "rows": step, "v0": v0_input,
                          "grid_keys": grid_input,
@@ -1404,7 +1487,8 @@ def aa_pair_verdict(base_row: Mapping, candidate_row: Mapping,
         raise NotJudgeable(f"A/A pair not judgeable: {unit['not_judgeable_items'][:2]}")
     records = [record["detail"] for record in unit["own_setting_records"]
                if record["item"] == "J11"]
-    groups = item_groups(unit["failed_items"], unit["closed_list_records"])
+    groups = item_groups(unit["failed_items"], unit["closed_list_records"],
+                         treatment.get("final"))
     return {"fail": bool(unit["failed_items"]), "j11_state": records[0] if records else None,
             "groups": groups, "exclusive_group": exclusive_group(groups)}
 
@@ -1559,7 +1643,7 @@ def judge_stage5(args: argparse.Namespace) -> dict:
     if args.same_shape_rows is not None:
         basis["not_judgeable"] += same_shape_completeness(args.same_shape_rows, document,
                                                           args.keys)
-    report = {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8",
+    report = {"rule": rule_set.rule_text("7.3 .. 7.5 (stage 5, V0 only)"),
               "rule_set": rule_set.name, "run_commit": rule_set.run_commit,
               "spec_sha256": rule_set.spec_sha256,
               "inputs": {"keys": keys_input, "grid_keys": grid_input, "v0_rows": steps},
@@ -1755,7 +1839,7 @@ def judge_heldout(args: argparse.Namespace) -> dict:
     identity = identity_defects(good + list(v0.values()), rule_set)
     if identity:
         basis["setting_defects"].insert(0, f"identity: {len(identity)} lines")
-    return {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.6 (held-out G'), path 1, T8",
+    return {"rule": rule_set.rule_text("7.3 .. 7.6 (held-out G'), path 1"),
             "rule_set": rule_set.name,
             "inputs": {"keys": keys_input, "selection": selection_input, **steps},
             **judged, "J-P3": jp3, "identity_defects": identity, "faults": faults,
@@ -1917,10 +2001,32 @@ def _parser() -> argparse.ArgumentParser:
     for command in (census, stage5, heldout, candidates):
         command.add_argument("--rule-set", choices=sorted(RULE_SETS), default=DEFAULT_RULE_SET,
                              help="A/A pairing and J7 reading (edition 9 design; default ed8)")
+    for command in (census, stage5, heldout):
+        command.add_argument("--design-reading", action="store_true",
+                             help="a pre-seal measurement of a reading whose spec_sha256 is a "
+                                  "placeholder (refused on a sealed spec; audit M-7)")
     for command in (census, stage5, heldout, cases, l1ref, candidates):
         command.add_argument("--out", type=Path, required=True,
                              help="report JSON, a new path outside the judge worktree")
     return parser
+
+
+JUDGING_COMMANDS = ("census", "stage5", "heldout", "cases", "l1ref")
+"""The sub-commands that judge (``aa-candidates`` writes a list, never a judgement)."""
+
+
+def spec_problem(spec_sha256: str, is_design_reading: bool) -> str | None:
+    """Audit ``audit_r3_prerun/report.md`` M-7: a judgement names a sealed rule document (64
+    lowercase hex digits). ``--design-reading`` (the pre-seal measurement, R4) is the one way
+    to run a reading whose spec is still a placeholder, and it is refused on a sealed spec (a
+    sealed judgement never reads as a design reading). None = no problem."""
+    is_sealed = SEALED_SHA256_PATTERN.fullmatch(str(spec_sha256)) is not None
+    if is_design_reading and is_sealed:
+        return "--design-reading on a sealed rule document (a judgement, not a design reading)"
+    if not is_design_reading and not is_sealed:
+        return (f"spec_sha256 {spec_sha256!r} is not a sealed sha256 (64 hex digits); "
+                "--design-reading runs it as a pre-seal measurement")
+    return None
 
 
 def _stopped(exc: Exception, status: str) -> dict:
@@ -1936,16 +2042,24 @@ def main(argv: list[str] | None = None) -> int:
             return gate.EXIT_STOP
         import jp3_ed7_judge as ed7
 
+        rule_set = RULE_SETS[getattr(args, "rule_set", DEFAULT_RULE_SET)]
+        is_design_reading = bool(getattr(args, "design_reading", False))
+        problem = None
+        if args.command in JUDGING_COMMANDS:
+            problem = spec_problem(rule_set.spec_sha256, is_design_reading)
         try:
+            if problem is not None:  # nothing judged on an unsealed (or misread) spec
+                raise gate.SettingDefect(problem)
             report = COMMANDS[args.command](args)
         except (gate.SettingDefect, rules.RuleInputError, ed7.SettingDefect) as exc:
             report = _stopped(exc, "setting_defect")  # spec 10: an input defect (audit M-2)
         except (gate.NotJudgeable, ed7.NotJudgeable) as exc:
             report = _stopped(exc, "not_judgeable")
-        rule_set = RULE_SETS[getattr(args, "rule_set", DEFAULT_RULE_SET)]
         report.update(command=args.command, spec_v8_sha256=gate.SPEC_V8_SHA256,
                       spec_sha256=rule_set.spec_sha256, run_commit=rule_set.run_commit,
                       judge_code=gate.code_identity())
+        if is_design_reading:  # only then, so a sealed reading's report keeps its keys
+            report["design_reading"] = True
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf-8") as handle:
             json.dump(report, handle, indent=1, default=str)
