@@ -32,6 +32,10 @@ A-type IMU (v5 paper rerun, ``imu_a_harness.py``): ``--imu-model inclinometer --
 ``imua_check_g5`` and ``imua_record_file``, its attitude record in ``<out stem>_imua/``
 (``imua_records``, P-5; V0 and VB, D-1 included). Without the options nothing changes.
 
+``d1 --d1-lines <json> --out <new>`` runs exactly the listed D-1 lines (key, setting, eps; the
+v5 paper I-H identity sample, ``imua_identity_sample`` output, works as it is), with the job
+dicts of the full batch; the identity sidecar records the file and its SHA-256.
+
 Usage (dynamics-dev, project root):
   python -I -B 04_scripts/04_hydraulic/coupled/run_v5.py <batch> [--workers N] [--mask HEX] [--list]
       [--out <jsonl>] [--settings A,B] [--one-per-setting] [--overlap-reference <t_a json>]
@@ -40,6 +44,7 @@ Usage (dynamics-dev, project root):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -754,6 +759,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--p3-hash-source", type=Path, default=None,
                         help="j9_t8 only: the stored v5/main.jsonl of the 22-job rule "
                              "(addendum 4a-3 2; a worktree has none)")
+    parser.add_argument("--d1-lines", type=Path, default=None,
+                        help="d1 only: run exactly these D-1 lines (JSON 'lines' or 'sample' "
+                             "list of {key, setting, eps}; entries with a 'bundle' other than "
+                             "D-1 are skipped, e.g. the imua_identity_sample output); needs "
+                             "--out")
     parser.add_argument("--jobs-file", type=Path, default=None,
                         help=f"{J9_V0_SAMPLE_BATCH} only: the fixed V0 sample key file "
                              "(erratum 2 2-7.1)")
@@ -768,6 +778,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if (args.jobs_file is not None) != (args.batch == J9_V0_SAMPLE_BATCH):
         parser.error(f"--jobs-file belongs to the {J9_V0_SAMPLE_BATCH} batch (and it needs it)")
     J9_V0_SAMPLE_FILE[0] = args.jobs_file
+    if args.d1_lines is not None:
+        if args.batch != D1_BATCH or args.group is not None:
+            parser.error("--d1-lines belongs to the d1 batch (without --group)")
+        if args.out is None and not args.list:  # never a subset in the stored v5/d1.jsonl
+            parser.error("--d1-lines needs --out")
     if args.p3_hash_source is not None:
         if args.batch != J9_T8_BATCH:
             parser.error("--p3-hash-source belongs to the j9_t8 batch")
@@ -843,26 +858,83 @@ def output_paths(args: argparse.Namespace) -> tuple[Path, Path]:
     return out, out.with_name(f"{out.stem}_t4h")
 
 
-def _write_identity(path: Path, moment: str) -> None:
-    """D8x rules I-1: run identity at the start / end, next to the output."""
+def _write_identity(path: Path, moment: str, extra: dict | None = None) -> None:
+    """D8x rules I-1: run identity at the start / end, next to the output; ``extra`` keys
+    (the ``--d1-lines`` selection) join the entry when given."""
     import d1_rows
 
     record = d1_rows._d8x_record_module()
     sidecar = path.with_name(path.stem + ".identity.json")
     stored = json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else {}
     stored.setdefault(moment, []).append({"time": time.strftime("%Y-%m-%d %H:%M:%S %z"),
-                                          **record.run_identity(ROOT)})
+                                          **record.run_identity(ROOT), **(extra or {})})
     sidecar.write_text(json.dumps(stored, indent=1), encoding="utf-8")
+
+
+D1_LINES_KEY = "d1_lines"
+"""Identity entry of a ``--d1-lines`` run: the file, its SHA-256 and the number of lines."""
+
+
+def requested_d1_lines(path: Path) -> list[tuple[str, str, float]]:
+    """(D-1 row key, setting, eps) of a ``--d1-lines`` file, in file order.
+
+    The file holds a ``lines`` or ``sample`` list (the ``imua_identity_sample`` output works as
+    it is); an entry with a ``bundle`` other than ``D-1`` is skipped.
+
+    Raises:
+        SystemExit: No list, an entry without key / setting / eps, a repeated line, or no D-1
+            line at all.
+    """
+    document = json.loads(Path(path).read_text(encoding="utf-8"))
+    entries = document.get("lines") or document.get("sample")
+    if not isinstance(entries, list):
+        raise SystemExit(f"--d1-lines {path}: no 'lines' or 'sample' list")
+    lines = []
+    for entry in entries:
+        if entry.get("bundle", "D-1") != "D-1":
+            continue
+        if entry.get("key") is None or entry.get("setting") is None or entry.get("eps") is None:
+            raise SystemExit(f"--d1-lines {path}: a D-1 entry needs key, setting and eps: "
+                             f"{entry}")
+        lines.append((str(entry["key"]), str(entry["setting"]), float(entry["eps"])))
+    if not lines or len(set(lines)) != len(lines):
+        raise SystemExit(f"--d1-lines {path}: {len(lines)} D-1 lines, "
+                         f"{len(lines) - len(set(lines))} repeated (one or more unique needed)")
+    return lines
+
+
+def select_d1_lines(jobs: list[dict], lines: list[tuple[str, str, float]]) -> list[dict]:
+    """The d1 jobs of ``lines``, in their order; every line must match exactly one job (the
+    job dicts stay as in the full batch, so the line identities and command hashes compare).
+
+    Raises:
+        SystemExit: A line that matches no job or more than one.
+    """
+    by_line: dict[tuple[str, str, float], list[dict]] = {}
+    for job in jobs:
+        line = (job["d1"]["key"], job["setting"], float(job.get("eps", 0.0)))
+        by_line.setdefault(line, []).append(job)
+    problems = [line for line in lines if len(by_line.get(line, [])) != 1]
+    if problems:
+        raise SystemExit(f"--d1-lines: {len(problems)} lines match no d1 job or several: "
+                         f"{problems[:5]}")
+    return [by_line[line][0] for line in lines]
 
 
 def main(argv: list[str] | None = None) -> None:
     args = _parse_args(argv)
+    identity_extra = None
     if args.group is not None:
         import d1_rows
 
         jobs = d1_rows.d8x_jobs(args.k1)
     else:
         jobs = batch_jobs(args.batch)
+    if args.d1_lines is not None:
+        jobs = select_d1_lines(jobs, requested_d1_lines(args.d1_lines))
+        identity_extra = {D1_LINES_KEY: {
+            "path": str(args.d1_lines), "lines": len(jobs),
+            "sha256": hashlib.sha256(args.d1_lines.read_bytes()).hexdigest()}}
     jobs = select_settings(jobs, args.settings)
     if args.one_per_setting:
         if args.out is None:  # a G-S line must never land in a stored or 436.8 output file
@@ -900,10 +972,10 @@ def main(argv: list[str] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     has_identity = args.group is not None or args.out is not None
     if has_identity:
-        _write_identity(path, "start")
+        _write_identity(path, "start", identity_extra)
     _run_pool(args, todo, path)
     if has_identity:
-        _write_identity(path, "end")
+        _write_identity(path, "end", identity_extra)
 
 
 def _run_pool(args: argparse.Namespace, todo: list[dict], path: Path) -> None:

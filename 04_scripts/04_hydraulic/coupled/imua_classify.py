@@ -38,17 +38,27 @@ periods):
   a window, no DONE, or one of the two window conditions above: not evaluable (never read as a
   pass or a fail).
 
+Revision 12: the E-2 order is no target -> not evaluable first (every reason recorded) ->
+holds / fails; E-1 lines carry ``a_has_ready`` / ``a_end_reason`` for the split disclosure of
+"size exceeded" (:func:`e1_disclosure`, Q-U7); condition 2 reads the gate families from the
+SHA-256-fixed input ``imua_gate_ids.json`` (:func:`load_gate_ids`, :func:`gate_in_family`,
+Q-U8), never from a code constant.
+
 Usage (python-dev or dynamics-dev, ``-I -B``):
   imua_classify.py signature <record.npz> [...]
   imua_classify.py controls --data-root <main checkout> --out <new report.json>
+  imua_classify.py gate-ids-template --out <new imua_gate_ids.json>
+  imua_classify.py check-gate-ids <imua_gate_ids.json> --sha256 <fixed sha>
 
 Exit codes: 0 done (``controls``: every control as expected); 1 a control not as expected;
-2 input error (missing record, existing ``--out``); 3 tool error.
+2 input error (missing record, existing ``--out``, a gate-ID file that fails its checks);
+3 tool error.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -215,64 +225,84 @@ def _has_event(record: Record, prefixes: tuple[str, ...], start_s: float, end_s:
 
 # ---------------------------------------------------------------------------- signatures
 def e2_signature(record: Record) -> SignatureResult:
-    """E-2 'READY lost after its declaration' (module docstring (i) .. (vi))."""
+    """E-2 'READY lost after its declaration' (module docstring (i) .. (vi)).
+
+    Order of 4.2.1 (revision 12): (1) no target; (2) any not-evaluable condition makes the
+    line not evaluable, whatever (i) .. (vi) give, and every such reason is recorded
+    (``values["not_evaluable_reasons"]``); (3) otherwise holds when (i) .. (vi) all hold.
+    """
     loss = ready_loss_indices(record)
     if loss is None:
         return SignatureResult(Signature.NOT_TARGET, note="no READY -> LEVEL after the last "
                                "READY entry")
+    k_ready, k_level = loss
+    t = record.t_s
+    t_level = float(t[k_level])
+    values: dict[str, Any] = {"t_R_s": float(t[k_ready]), "t_L_s": t_level,
+                              "gap_s": t_level - float(t[k_ready]), "t_end_s": float(t[-1])}
+    reasons = []
     missing = [name for name in E2_ARRAYS if name not in record.arrays]
     if missing:
-        return SignatureResult(Signature.NOT_EVALUABLE, note=f"no arrays {missing}")
-    k_ready, k_level = loss
+        reasons.append(f"no arrays {missing}")
     k_done = _last_done_before(record, k_ready)
     if k_done is None:
-        return SignatureResult(Signature.NOT_EVALUABLE, note="no DONE before the last READY")
-    t = record.t_s
-    t_ready, t_level, t_done = float(t[k_ready]), float(t[k_level]), float(t[k_done])
-    values: dict[str, Any] = {"t_R_s": t_ready, "t_L_s": t_level, "t_D_s": t_done,
-                              "gap_s": t_level - t_ready, "t_end_s": float(t[-1])}
+        reasons.append("no DONE before the last READY")
+    else:
+        values["t_D_s"] = float(t[k_done])
     if t_level + E2_EVENT_WINDOW_S > float(t[-1]) + TIME_TOL_S:  # 4.2.1 (vi), revision 11
-        return SignatureResult(Signature.NOT_EVALUABLE, values=values,
-                               note="event window t_L + 0.5 s ends after the record")
-    measured, problem = _e2_measured(record, k_ready, k_level, k_done)
-    values.update(measured)
-    if problem is not None:
-        return SignatureResult(Signature.NOT_EVALUABLE, values=values, note=problem)
+        reasons.append("event window t_L + 0.5 s ends after the record")
+    if not missing:
+        measured, problems = _e2_measured(record, k_ready, k_level, k_done)
+        values.update(measured)
+        reasons += problems
+    if reasons:
+        values["not_evaluable_reasons"] = reasons
+        return SignatureResult(Signature.NOT_EVALUABLE, values=values, note="; ".join(reasons))
     failed = _e2_failed(record, values)
     return SignatureResult(Signature.FAILS if failed else Signature.HOLDS, failed, values)
 
 
-def _e2_measured(record: Record, k_ready: int, k_level: int, k_done: int
-                 ) -> tuple[dict, str | None]:
-    """(the measured values of (ii) .. (v), why they cannot be evaluated or None).
+def _e2_measured(record: Record, k_ready: int, k_level: int, k_done: int | None
+                 ) -> tuple[dict, list[str]]:
+    """(the measured values of (ii) .. (v) that have no NaN, every reason they cannot be
+    evaluated).
 
-    Not evaluable: a NaN in a value or window, no force period, or an inclinometer window
-    without exactly :data:`E2_INCLINOMETER_READINGS` readings (4.2.1 (iv), revision 11).
+    Not evaluable: an inclinometer window without exactly :data:`E2_INCLINOMETER_READINGS`
+    readings (4.2.1 (iv), revision 11), a NaN in a value or window, no force period. Without
+    a DONE (``k_done`` None) the probe change (iii) is not computed (the caller records that
+    reason).
     """
     arrays = record.arrays
     t_level = float(record.t_s[k_level])
-    filtered = np.abs(np.asarray(arrays["attitude_filtered_deg"], float)[k_level])
-    true_deg = np.degrees(np.asarray(arrays["attitude_true_rad"], float))
-    probe_change = np.abs(true_deg[k_ready] - true_deg[k_done])
     reading_t = np.asarray(arrays["inclinometer_t_s"], float)
     near = np.abs(reading_t - t_level) <= E2_INCLINOMETER_WINDOW_S + TIME_TOL_S
-    error_deg = np.degrees(np.abs(np.asarray(arrays["inclinometer_rad"], float)[near]
-                                  - np.asarray(arrays["attitude_true_at_inclinometer_rad"],
-                                               float)[near]))
-    forces = np.asarray(arrays["true_force_min_N"], float)[k_ready:k_level + 1]
+    true_deg = np.degrees(np.asarray(arrays["attitude_true_rad"], float))
+    pieces = {
+        "filtered_at_t_L_deg": np.abs(np.asarray(arrays["attitude_filtered_deg"],
+                                                 float)[k_level]),
+        "probe_change_deg": (None if k_done is None
+                             else np.abs(true_deg[k_ready] - true_deg[k_done])),
+        "inclinometer_error_max_deg": np.degrees(np.abs(
+            np.asarray(arrays["inclinometer_rad"], float)[near]
+            - np.asarray(arrays["attitude_true_at_inclinometer_rad"], float)[near])),
+        "min_true_force_N": np.asarray(arrays["true_force_min_N"], float)[k_ready:k_level + 1],
+    }
     n_readings = int(near.sum())
     measured: dict[str, Any] = {"n_inclinometer_readings": n_readings}
+    problems = []
     if n_readings != E2_INCLINOMETER_READINGS:
-        return measured, (f"{n_readings} inclinometer readings in t_L +- 0.1 s "
-                          f"({E2_INCLINOMETER_READINGS} needed)")
-    pieces = (filtered, probe_change, error_deg, forces)
-    if not forces.size or any(np.isnan(piece).any() for piece in pieces):
-        return measured, "NaN in a value or window, or no force period"
-    measured.update({"filtered_at_t_L_deg": float(filtered.max()),
-                     "probe_change_deg": float(probe_change.max()),
-                     "inclinometer_error_max_deg": float(error_deg.max()),
-                     "min_true_force_N": float(forces.min())})
-    return measured, None
+        problems.append(f"{n_readings} inclinometer readings in t_L +- 0.1 s "
+                        f"({E2_INCLINOMETER_READINGS} needed)")
+    for name, piece in pieces.items():
+        if piece is None:
+            continue
+        if not piece.size:
+            problems.append(f"no values for {name}")
+        elif np.isnan(piece).any():
+            problems.append(f"NaN in {name}")
+        else:
+            measured[name] = float(piece.min() if name == "min_true_force_N" else piece.max())
+    return measured, problems
 
 
 def _e2_failed(record: Record, values: dict) -> list[str]:
@@ -299,20 +329,54 @@ def _e2_failed(record: Record, values: dict) -> list[str]:
 
 
 def e1_signature(*, a_first_ready_s: float | None, pair_first_ready_s: float | None,
-                 line_limit_s: float, setting: str) -> tuple[SignatureResult, bool]:
+                 line_limit_s: float, setting: str, a_end_reason: str | None = None
+                 ) -> tuple[SignatureResult, bool]:
     """E-1 'READY delay': (signature, size condition 4).
 
     (i) A first READY > line limit >= pair first READY (A without READY counts as +inf);
-    size: A - pair delay <= :data:`E1_CAP_S` of the setting.
+    size: A - pair delay <= :data:`E1_CAP_S` of the setting. The values record whether A
+    reached READY and, without it, how the A run ended (``a_end_reason``: a FAULT name or
+    :data:`E1_END_TIME_LIMIT`), for the revision 12 disclosure (:func:`e1_disclosure`).
     """
+    a_has_ready = a_first_ready_s is not None
+    record = {"a_has_ready": a_has_ready,
+              "a_end_reason": None if a_has_ready else a_end_reason}
     if pair_first_ready_s is None:
-        return SignatureResult(Signature.NOT_EVALUABLE, note="pair without READY"), False
-    a_ready = math.inf if a_first_ready_s is None else float(a_first_ready_s)
+        return SignatureResult(Signature.NOT_EVALUABLE, values=record,
+                               note="pair without READY"), False
+    a_ready = float(a_first_ready_s) if a_has_ready else math.inf
     delay_s = a_ready - float(pair_first_ready_s)
     holds = a_ready > line_limit_s >= float(pair_first_ready_s)
     result = SignatureResult(Signature.HOLDS if holds else Signature.FAILS,
-                             [] if holds else ["i_limit"], {"delay_s": delay_s})
+                             [] if holds else ["i_limit"], {"delay_s": delay_s, **record})
     return result, delay_s <= E1_CAP_S[setting]
+
+
+E1_END_TIME_LIMIT = "time_limit"
+"""``a_end_reason`` of an A run that ended at its time limit without READY (no FAULT)."""
+
+
+class E1Disclosure(StrEnum):
+    """Revision 12 (Q-U7) disclosure cell of an E-1 line whose signature (i) holds."""
+
+    WITHIN_CAP = "within_cap"
+    EXCEEDED_MEASURED = "size_exceeded_a_ready"
+    """A reached READY: the measured delay is above the cap ('outside the check-run delays')."""
+    EXCEEDED_NO_READY = "size_exceeded_a_no_ready"
+    """A never reached READY (delay +inf); the end reason is listed, the line does not count
+    for the 'outside the check-run delays' sentence."""
+
+
+def e1_disclosure(result: SignatureResult, size_ok: bool) -> E1Disclosure | None:
+    """The disclosure cell of one E-1 line (None when (i) does not hold or is not evaluable;
+    the classification itself is :func:`classify`, unchanged)."""
+    if result.status is not Signature.HOLDS:
+        return None
+    if size_ok:
+        return E1Disclosure.WITHIN_CAP
+    if result.values.get("a_has_ready"):
+        return E1Disclosure.EXCEEDED_MEASURED
+    return E1Disclosure.EXCEEDED_NO_READY
 
 
 def e3_signature(a_record: Record, *, a_has_ready: bool, pair_has_ready: bool
@@ -364,6 +428,88 @@ def e6_signature(a_record: Record, pair_events: list[tuple[float, str]]) -> Sign
     return SignatureResult(Signature.HOLDS if holds else Signature.FAILS,
                            [] if holds else ["d1_step_fault"],
                            {"legs": explained_legs, "pair_faults": pair_faults})
+
+
+# ------------------------------------------------------------------- gate ID input (Q-U8)
+GATE_IDS_FORM = "imua_gate_ids/1"
+GATE_BUNDLES = ("H-1", "H-3", "H-4", "C-5")
+E_ITEMS = ("E-1", "E-2", "E-3", "E-4", "E-5", "E-6", "E-7")
+
+
+class GateIdsError(ValueError):
+    """An unusable ``imua_gate_ids.json`` (wrong SHA-256, CR line ends, form or grid)."""
+
+
+@dataclass(frozen=True)
+class GateIds:
+    """Rules draft revision 12 4.4: bundle -> E item -> the item names of its gate family.
+
+    Built from the TA path 1 ``imua`` mode item-name table (3.3.2) and fixed by SHA-256; an
+    empty list is an explicit 'no gate of this kind in this bundle'. Never a code constant,
+    so fixing it after TA does not change the classification commit."""
+
+    items: dict[str, dict[str, tuple[str, ...]]]
+    sha256: str
+    source: Any
+
+
+def gate_ids_template() -> dict:
+    """The file's form with every cell empty (to be filled from the TA path 1 table)."""
+    return {"form": GATE_IDS_FORM,
+            "source": "TA path 1 imua mode item-name table (rules draft 3.3.2): fill in",
+            "bundles": {bundle: {item: [] for item in E_ITEMS} for bundle in GATE_BUNDLES}}
+
+
+def load_gate_ids(path: Path, expected_sha256: str) -> GateIds:
+    """Read and check ``imua_gate_ids.json`` (raw-byte SHA-256, UTF-8, LF, the full
+    bundle x E grid, item names as non-empty unique strings).
+
+    Raises:
+        FileNotFoundError: No file.
+        GateIdsError: Any check above fails.
+    """
+    raw = Path(path).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != expected_sha256.strip().lower():
+        raise GateIdsError(f"{path}: sha256 {digest} != expected {expected_sha256}")
+    if b"\r" in raw:
+        raise GateIdsError(f"{path}: CR line ends (the file is LF only)")
+    try:
+        document = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise GateIdsError(f"{path}: not UTF-8 JSON ({exc})") from exc
+    if document.get("form") != GATE_IDS_FORM:
+        raise GateIdsError(f"{path}: form {document.get('form')!r} != {GATE_IDS_FORM!r}")
+    return GateIds(_gate_grid(document.get("bundles"), path), digest, document.get("source"))
+
+
+def _gate_grid(bundles: Any, path: Path) -> dict[str, dict[str, tuple[str, ...]]]:
+    if not isinstance(bundles, dict) or set(bundles) != set(GATE_BUNDLES):
+        raise GateIdsError(f"{path}: bundles must be exactly {GATE_BUNDLES}")
+    grid: dict[str, dict[str, tuple[str, ...]]] = {}
+    for bundle in GATE_BUNDLES:
+        cells = bundles[bundle]
+        if not isinstance(cells, dict) or set(cells) != set(E_ITEMS):
+            raise GateIdsError(f"{path}: {bundle} must have exactly {E_ITEMS}")
+        grid[bundle] = {}
+        for item in E_ITEMS:
+            names = cells[item]
+            is_names = isinstance(names, list) and all(
+                isinstance(name, str) and name.strip() for name in names)
+            if not is_names or len(set(names)) != len(names):
+                raise GateIdsError(f"{path}: {bundle} {item} must be a list of unique "
+                                   "non-empty item names")
+            grid[bundle][item] = tuple(names)
+    return grid
+
+
+def gate_in_family(gate_ids: GateIds, bundle: str, e_item: str, failed_item: str) -> bool:
+    """Condition 2 of 4.2: the failed judgement item is one of the bundle's E-item gates.
+
+    Raises:
+        KeyError: A bundle or E item outside the grid (never read as 'outside the gate').
+    """
+    return failed_item in gate_ids.items[bundle][e_item]
 
 
 # -------------------------------------------------------------------------- classification
@@ -470,7 +616,29 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     controls.add_argument("--data-root", type=Path, required=True,
                           help="main checkout (06_analysis/03_hydraulic/coupled/v5/...)")
     controls.add_argument("--out", type=Path, required=True, help="new report JSON")
+    template = commands.add_parser("gate-ids-template",
+                                   help="write the empty imua_gate_ids.json form (Q-U8)")
+    template.add_argument("--out", type=Path, required=True)
+    check = commands.add_parser("check-gate-ids", help="check an imua_gate_ids.json")
+    check.add_argument("path", type=Path)
+    check.add_argument("--sha256", required=True, help="the fixed SHA-256 of the file")
     return parser.parse_args(argv)
+
+
+def _gate_ids_command(args: argparse.Namespace) -> int:
+    """``gate-ids-template`` (LF, never over an existing file) and ``check-gate-ids``."""
+    if args.command == "check-gate-ids":
+        gate_ids = load_gate_ids(args.path, args.sha256)
+        counts = {bundle: sum(len(names) for names in cells.values())
+                  for bundle, cells in gate_ids.items.items()}
+        print(json.dumps({"status": "ok", "sha256": gate_ids.sha256, "item_names": counts}))
+        return 0
+    if args.out.exists():
+        raise GateIdsError(f"{args.out} exists (never overwritten)")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_bytes((json.dumps(gate_ids_template(), indent=1) + "\n").encode("utf-8"))
+    print(json.dumps({"status": "ok", "out": str(args.out)}))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -484,18 +652,20 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps({"record": str(path),
                                   **e2_signature(load_record(path)).to_dict()}))
             return 0
+        if args.command in ("gate-ids-template", "check-gate-ids"):
+            return _gate_ids_command(args)
         if args.out.exists():
             print(json.dumps({"status": "input_error", "reason": f"{args.out} exists"}))
             return 2
         controls = run_controls(args.data_root)
-    except (FileNotFoundError, KeyError) as exc:
+    except (FileNotFoundError, KeyError, GateIdsError) as exc:
         print(json.dumps({"status": "input_error", "reason": repr(exc)}))
         return 2
     except Exception:  # noqa: BLE001  any other failure is a tool error (exit 3)
         traceback.print_exc()
         print(json.dumps({"status": "tool_error"}))
         return 3
-    report = {"rule": ("v5paper_imua_rules_draft_r11.md revision 11 4.2 end (E-2 controls, "
+    report = {"rule": ("v5paper_imua_rules_draft_r12.md revision 12 4.2 end (E-2 controls, "
                        "4.2.1)"),
               "controls": [asdict(c) | {"as_expected": c.is_as_expected} for c in controls]}
     mismatches = sum(not c.is_as_expected for c in controls)

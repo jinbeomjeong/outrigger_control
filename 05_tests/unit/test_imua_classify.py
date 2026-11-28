@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -142,6 +143,35 @@ def test_e2_window_conditions_of_revision_11() -> None:
     assert ic.e2_signature(at_end).status is ic.Signature.HOLDS
 
 
+def test_e2_not_evaluable_wins_over_failures_and_lists_every_reason() -> None:
+    """Revision 12 order: no target -> not evaluable (whatever (i) .. (vi) give) -> holds /
+    fails; every not-evaluable reason is recorded."""
+    record = synthetic_record()
+    late = record.phase.copy()
+    late[(record.t_s >= 21.0) & (record.t_s < 24.0)] = "ready"  # (i) fails: gap 4 s
+    force = record.arrays["true_force_min_N"].copy()
+    force[205, 0] = np.nan  # a NaN in the (v) window
+    both = replace(with_array(record, "true_force_min_N", force), phase=late)
+    result = ic.e2_signature(both)
+    assert result.status is ic.Signature.NOT_EVALUABLE and result.failed == []
+    assert result.values["not_evaluable_reasons"] == ["NaN in min_true_force_N"]
+    no_done = record.phase.copy()
+    no_done[no_done == "done"] = "level"
+    cut = record.t_s <= 21.3 + 1e-9  # and the event window ends after the record
+    several = replace(record, t_s=record.t_s[cut], phase=no_done[cut], arrays={
+        name: (values if name.startswith(("inclinometer", "attitude_true_at"))
+               else values[cut]) for name, values in record.arrays.items()})
+    reasons = ic.e2_signature(several).values["not_evaluable_reasons"]
+    assert reasons[:2] == ["no DONE before the last READY",
+                           "event window t_L + 0.5 s ends after the record"]
+    no_arrays = ic.e2_signature(replace(record, arrays={}))
+    assert no_arrays.values["not_evaluable_reasons"][0].startswith("no arrays")
+    no_target = record.phase.copy()
+    no_target[record.t_s >= 20.0] = "ready"
+    assert ic.e2_signature(replace(record, phase=no_target, arrays={})).status is (
+        ic.Signature.NOT_TARGET)  # no target comes before missing arrays
+
+
 def test_a_line_that_keeps_ready_is_no_e2_target() -> None:
     record = synthetic_record()
     kept = record.phase.copy()
@@ -172,6 +202,30 @@ def test_e1_signature_and_its_cap() -> None:
     assert late_pair.status is ic.Signature.FAILS
 
 
+def test_e1_disclosure_splits_size_exceeded_by_a_ready() -> None:
+    """Revision 12 Q-U7: 'size exceeded' with a measured delay and without A READY (+inf, the
+    end reason recorded) are separate cells; the classification inputs are unchanged."""
+    cases = (
+        ({"a_first_ready_s": 125.0}, ic.E1Disclosure.WITHIN_CAP, True),
+        ({"a_first_ready_s": 135.0}, ic.E1Disclosure.EXCEEDED_MEASURED, True),
+        ({"a_first_ready_s": None, "a_end_reason": ic.E1_END_TIME_LIMIT},
+         ic.E1Disclosure.EXCEEDED_NO_READY, False),
+    )
+    for extra, cell, has_ready in cases:
+        result, size_ok = ic.e1_signature(pair_first_ready_s=100.0, line_limit_s=120.0,
+                                          setting="V0", **extra)
+        assert ic.e1_disclosure(result, size_ok) is cell
+        assert result.values["a_has_ready"] is has_ready
+    no_ready, _ = ic.e1_signature(a_first_ready_s=None, pair_first_ready_s=100.0,
+                                  line_limit_s=120.0, setting="V0",
+                                  a_end_reason="FAULT_HEAD_PRESSURE:RL")
+    assert no_ready.values["a_end_reason"] == "FAULT_HEAD_PRESSURE:RL"
+    assert math.isinf(no_ready.values["delay_s"])
+    late_pair, size_ok = ic.e1_signature(a_first_ready_s=130.0, pair_first_ready_s=121.0,
+                                         line_limit_s=120.0, setting="VB")
+    assert ic.e1_disclosure(late_pair, size_ok) is None
+
+
 def test_e3_e4_e5_e6_signatures() -> None:
     record = synthetic_record(events=[(30.0, "FAULT_LIFT_STROKE_LIMIT:soil:FL")])
     assert ic.e3_signature(record, a_has_ready=False, pair_has_ready=True).status is (
@@ -195,6 +249,54 @@ def test_e3_e4_e5_e6_signatures() -> None:
     early_phase = early.phase.copy()
     early_phase[:5] = "touch"
     assert ic.e6_signature(replace(early, phase=early_phase), []).status is ic.Signature.FAILS
+
+
+def _write_gate_ids(path: Path, document: dict, *, crlf: bool = False) -> str:
+    text = json.dumps(document, indent=1) + "\n"
+    raw = (text.replace("\n", "\r\n") if crlf else text).encode("utf-8")
+    path.write_bytes(raw)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def test_gate_ids_file_is_read_with_its_sha_and_checked(tmp_path) -> None:
+    document = ic.gate_ids_template()
+    document["bundles"]["H-1"]["E-2"] = ["H-R_end_attitude", "H-S_P3-1"]
+    path = tmp_path / "imua_gate_ids.json"
+    digest = _write_gate_ids(path, document)
+    gate_ids = ic.load_gate_ids(path, digest)
+    assert ic.gate_in_family(gate_ids, "H-1", "E-2", "H-S_P3-1")
+    assert not ic.gate_in_family(gate_ids, "H-1", "E-1", "H-S_P3-1")  # explicit empty cell
+    with pytest.raises(KeyError):
+        ic.gate_in_family(gate_ids, "H-2", "E-2", "x")  # outside the grid: an error
+    with pytest.raises(ic.GateIdsError, match="sha256"):
+        ic.load_gate_ids(path, "0" * 64)
+    bad_cases = [
+        ({**document, "form": "x"}, "form"),
+        ({**document, "bundles": {k: v for k, v in document["bundles"].items() if k != "C-5"}},
+         "bundles"),
+        ({**document, "bundles": {**document["bundles"], "H-3": {"E-1": []}}}, "H-3"),
+        ({**document, "bundles": {**document["bundles"],
+                                  "H-4": {**document["bundles"]["H-4"], "E-1": ["a", "a"]}}},
+         "unique"),
+    ]
+    for index, (bad, message) in enumerate(bad_cases):
+        bad_path = tmp_path / f"bad{index}.json"
+        with pytest.raises(ic.GateIdsError, match=message):
+            ic.load_gate_ids(bad_path, _write_gate_ids(bad_path, bad))
+    crlf_path = tmp_path / "crlf.json"
+    with pytest.raises(ic.GateIdsError, match="CR"):
+        ic.load_gate_ids(crlf_path, _write_gate_ids(crlf_path, document, crlf=True))
+
+
+def test_gate_ids_cli(tmp_path, capsys) -> None:
+    out = tmp_path / "imua_gate_ids.json"
+    assert ic.main(["gate-ids-template", "--out", str(out)]) == 0
+    assert b"\r" not in out.read_bytes()
+    assert ic.main(["gate-ids-template", "--out", str(out)]) == 2  # never overwritten
+    digest = hashlib.sha256(out.read_bytes()).hexdigest()
+    assert ic.main(["check-gate-ids", str(out), "--sha256", digest]) == 0
+    assert ic.main(["check-gate-ids", str(out), "--sha256", "1" * 64]) == 2
+    capsys.readouterr()
 
 
 def test_classify_follows_the_rules_order() -> None:
