@@ -806,6 +806,11 @@ def main(argv=None):
                         "folder only when none exists, at most one (else input error, S-11, exit 2)")
     u.add_argument("--expect-head", required=True,
                    help="full 40-hex M4 commit; the judging checkout HEAD must equal it, else S-12 (R4 RD-1 5)")
+    # v5 paper A-type rules draft r11 [정의 A-5] (P2A): accepted at the top level or after u9, recorded only
+    ap.add_argument("--allowed-src-changes", default=None, help="r11 [정의 A-5]: recorded only (stdout summary)")
+    u.add_argument("--allowed-src-changes", default=argparse.SUPPRESS, help="r11 [정의 A-5]: recorded only")
+    ap.add_argument("--allowed-src-changes-sha256", default=None, help="r14 [정의 A-6]: sealed sha256, checked")
+    u.add_argument("--allowed-src-changes-sha256", default=argparse.SUPPRESS, help="r14 [정의 A-6]: checked")
     args = ap.parse_args(argv)
     repo = Path(args.repo) if args.repo else _HERE.parents[4]
     tool_sha = core.sha256_file(Path(__file__))
@@ -819,6 +824,8 @@ def main(argv=None):
             report, code = {"seals": seals, "u9_rules": rs, "stop_codes": ["S-1"]}, 2
         elif not hc["ok"]:
             report, code = {"head_check": hc, "stop_codes": ["S-12"]}, 2
+        elif sha_problem := core.allowed_sha_problem(args):
+            report, code = {"head_check": hc, "stop_codes": ["S-11"], "sealed_input_problems": [sha_problem]}, 2
         else:
             is_p3, mod = core.load_is_extend_start(repo)
             report = {"u9_rules": rs, "v5_options": mod, "seals_eol_only": seals.get("eol_only", []),
@@ -858,6 +865,9 @@ def main(argv=None):
             Path(args.out).write_text(text + "\n", encoding="utf-8", newline="\n")
             out_sha = core.sha256_file(args.out)
         summary.update(exit=code, out=args.out, out_sha256=out_sha, stop_codes=report.get("stop_codes", []))
+        allowed = core.allowed_src_record(args.allowed_src_changes)
+        if allowed is not None:
+            summary["allowed_src_changes"] = allowed      # r11 [정의 A-5]: recorded only
     except Exception as exc:  # noqa: BLE001
         traceback.print_exc()
         code = 3
