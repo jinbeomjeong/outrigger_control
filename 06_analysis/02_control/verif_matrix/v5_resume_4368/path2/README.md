@@ -993,3 +993,30 @@ $o = '<M4 checkout>\06_analysis\02_control\verif_matrix\v5_resume_4368\judge_<M4
 - 원인(코드로 추정, 실데이터는 보지 않음): 첫 판이 screen 키를 `results[].key`만으로 읽어, `key` 없이 `id`로 식별하는 screen 줄(연구 D 꼴)의 키가 None이 됐다. 932f1fb는 `key` 다음 `id`를 읽었다.
 - 고침: screen 키 = `key`, 없으면 `id`(932f1fb와 같은 문자열). None이 남을 수 있는 정렬 두 곳(`recount_u3` 짝 키, D-1 재사용 `(setting, suite)`)은 `sort_key`로 정렬한다(None이 없으면 일반 `sorted`와 같은 순서).
 - 시험: `test_fix1_main_mixed_wrapper_and_screen_keys`(suite 있는 wrapper·없는 wrapper·`key` screen·`id` screen·식별자 없는 screen 줄을 섞어 `main` 끝까지: 종료 0/1/2, 두 번 실행 출력 같음, 키 순서 결정적; 첫 판 `p2_u3.py`에서는 종료 3으로 실패함을 확인), `test_r261_sort_key_order`.
+
+## v5 논문 A형 P2A (`v5paper_imua_rules_draft_r11.md` 3.3.1·3.3.3, 경로 2, 2026-11-28)
+
+새 경로 2 작성자(python-expert 새 인스턴스)가 r11 3.3.1 [정의 A-1]~[A-8]·3.3.3·1절 기대 태그 표·1.1·2.2 표의 정의 문장만으로 고쳤다. 경로 1 코드·출력·브랜치·blob은 열지 않았다. 기준 = T26′ `74c27846`의 경로 2 도구 + A형 실행 코드 v5-imua `caa70654`(로컬 TA0 상당 병합 `a8b336ee`, 공식 TA0 아님). 4368 모드(기본)의 출력은 T26′과 같다(`test_p2a_imua.py`가 `git show 74c27846:`판과 harness·chrono·u3 출력을 비교).
+
+| 정의 | 도구 | 반영 |
+|---|---|---|
+| [A-1] | `p2_4368.tag_matches`, `p2v5c_common.tag_matches` | imua = `<436.8 태그>_IMUA` 정확히 같을 때만. T26의 "imua에서도 맨 태그 허용"은 없앴다(맨 태그 = S-2). U-6는 R26-3 짝 그대로(`U6_PAIR_TAGS` + `_IMUA`). Chrono C-5는 행 설정(VB·LS1~4 → VB 태그, 그 밖 V0 태그) + `_IMUA` |
+| [A-2] | `p2_4368 harness`·`chrono`, `p2_u3`, `p2_chrono judge`, `p2_t45` | 위치: D-1 줄 최상위 `imu_sensor`, U-3·U-6 `v5.imu_sensor`, Chrono `controller_meta.imu_sensor`. 칸: V0·VB·ABL(C2) `harness_c2`, IND·IND_LAS `harness_ind`, Chrono `chrono_c2`. JSON 값 비교(키·값 모두), 없거나 다르면 S-2, 기대 칸이 없으면 S-11. 기대 파일 = `--imua-expected`(p2_4368·p2_u3 기본 `<data root>/06_analysis/02_control/verif_matrix/v5paper_imua/imua_expected_imu_sensor.json`, p2_chrono·p2_t45는 필수). 4368 모드는 읽지 않음 |
+| [A-3] | `p2_4368 harness`·`chrono` | 판정 행 H-1 868, H-3 2,228, H-4 726(+ IND_LAS 기록 242), C-5 35. 0 = 판정 불가, 다르면 S-15. 묶음 `imua_rows` 기록. U-3·U-6 키 수는 p2_u3 기존 G-1(1,114 × 2, 242 × 4) |
+| [A-4] | `p2_4368`, `p2v5c_*`, `p2_chrono` | imua `harness`는 H-1·H-3·H-4만(다른 묶음 목록 항목 = 칸 없이 `A-4` 멈춤, 입력이 통째로 없는 묶음 = 판정 불가). 입력 표 = 2.1 폴더(`--imua-ra <RA 40자리>` → `verif_matrix/v5paper_imua/run_<RA7>/h1_d1.jsonl`, `v5_rerun/imua_<RA7>/` 22파일; 파일별 묶음·종류·꼴·줄 수는 보충 4 표 그대로), 새 하위 명령 `imua-manifest`가 그 목록 파일을 쓴다. imua `chrono`는 C-5만(다른 기준·G-S·probe 행 = `A-4`). `anchors`·`jp`·`oc5k`·`openloop`·v5c 하위 명령은 imua에서 판정 없이 `A-4`. `p2_chrono judge --tag-mode imua`는 C-5만(다른 묶음 = 입력 오류 종료 2) |
+| [A-5] | 모든 `--expect-head` 도구, `p2_chrono judge` | `--allowed-src-changes <파일>`: 경로 2 HEAD 확인 도구는 받아서 stdout 요약에만 기록(꼴 확인 결과 포함, 멈추지 않음; `--out` JSON에는 넣지 않고 인자 목록 `argv`에만 남는다 — r6 규칙이 인자 쌍을 뺀다). **예외: `p2_cd.judge_provenance`(CD-2 (1))는 03_src를 R2와 비교하므로 [A-5] 본문대로 03_src·02_params 변경 집합이 목록과 정확히 같을 때만 허용**한다(run_S8C.py·run_S6C.py 차이는 그대로 S-11) |
+| [A-6] | – | 입력 기준 T26′ 그대로(`--data-root`) |
+| [A-7] | `p2_t45` | 경로 2는 T4/T5를 직접 재생하지 않고 원 도구(`04_scripts/04_hydraulic/coupled/chrono_t45_replay.py`, 코드는 열지 않음)를 부른다(436.8 결정 90 (4) 꼴). imua(`--imua-expected`)에서는 A형 태그와 `chrono_c2`와 같은 블록이 둘 다 있는 폴더만 넘기고, 나머지는 `imua.not_replayed_S2`에 적는다. A-7 동일성(무대체 재생 하한 = 기록 하한)은 원 도구의 `t4_0`·설정 재구성 결과로 보고, 등급은 `p2_kinds.t45_items` 그대로 |
+| [A-8] | – | 새 문턱 없음 |
+
+- imua C-5 행의 관문 항목 `IMUA_A1_A2`(등급 항목 아님, 실패하면 S-2로 묶음 판정 불가): argv `--expect-controller`, 기록 `controller_tag`, expect 이름이 모두 기대 태그이고 블록이 `chrono_c2`와 같음.
+- 시험: `path2/test_p2a_imua.py` 15개, `path2_chrono/test_p2a_chrono_imua.py` 5개(합성 고정물만, 입력과 다른 CWD에서 `main` 끝까지 포함). `test_rev26_p2.py`의 imua 단언 1곳을 [A-1]·[A-4]로 바꿨다.
+- `path2_v5c/p2v5c_common.py`: `P2_CORE_SHA`·`P2_V5J_SHA`를 아래 값으로 다시 고정.
+
+| 파일 | sha256 (raw, P2A) |
+|---|---|
+| `p2_4368.py` | `1fbc5ecd6d85aab378f36c0cf660b9e6d80b28124a76a5980fcf1d706cc5548a` |
+| `p2_u3.py` | `f8b94f40a4a3152d4effcb980fbecfac1b4f5636edf35278208be67a5fa5049f` |
+| `p2_x16.py` | `e3686993382e20035f685dda45aaedac72d6cdb01a69197e54fba073d9f84371` |
+| `p2_v5j.py` | `36a227a4754b25edd786f88bfb69c9b8824f8b8cc19afba007c7e2eddf82d9e5` |
+| `p2_d1.py`·`p2_t3k.py` | T26′ 그대로 |

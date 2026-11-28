@@ -137,15 +137,42 @@ def _judge_case_names(row) -> set:
 
 
 # ============================================================================= CD-2 (1): provenance of the judge run
-def judge_provenance(repo: Path) -> dict:
+SRC_PARAM_DIRS = ("03_src/", "02_params/")       # v5 paper A-type rules draft r11 [정의 A-5]
+
+
+def read_allowed_src_changes(path) -> list | None:
+    """r11 [정의 A-5] list file: one repository-relative POSIX path per line (UTF-8, LF, sorted, no empty line, final
+    LF). None when the file is missing or not of that form."""
+    p = Path(path)
+    if not p.is_file():
+        return None
+    raw = p.read_bytes()
+    try:
+        text = raw.decode("utf-8") if not raw.startswith(b"\xef\xbb\xbf") else None
+    except UnicodeDecodeError:
+        text = None
+    if text is None or "\r" in text or not text.endswith("\n"):
+        return None
+    lines = text[:-1].split("\n")
+    if any(not x or "\\" in x for x in lines) or lines != sorted(lines):
+        return None
+    return lines
+
+
+def judge_provenance(repo: Path, allowed_src_changes=None) -> dict:
     """CD-2 (1): the original judge code (`03_src`, `run_S8C.py`, `run_S6C.py`) of this checkout's working tree
-    must equal R2 `b9f5707` (git diff empty, else S-11); records the checkout commit and the judge file sha256."""
+    must equal R2 `b9f5707` (git diff empty, else S-11); records the checkout commit and the judge file sha256.
+    ``allowed_src_changes`` (r11 [정의 A-5], path of the list file): the 03_src / 02_params part of the change set
+    against R2 must equal the list exactly; every other path of the diff still stops (S-11). Without it, as before."""
     out = {"clause": "CD-2 (1)", "reference": JUDGE_REF_COMMIT, "paths": list(JUDGE_CODE_PATHS)}
     try:
         head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
                               check=True).stdout.strip()
         diff = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", JUDGE_REF_COMMIT, "--",
                                *JUDGE_CODE_PATHS], capture_output=True, text=True, check=True).stdout.split()
+        params = (subprocess.run(["git", "-C", str(repo), "diff", "--name-only", JUDGE_REF_COMMIT, "--", "02_params"],
+                                 capture_output=True, text=True, check=True).stdout.split()
+                  if allowed_src_changes is not None else [])
     except (OSError, subprocess.CalledProcessError) as exc:
         out.update(ok=False, stop=f"S-11 (CD-2 (1): git check failed: {exc})")
         return out
@@ -153,9 +180,22 @@ def judge_provenance(repo: Path) -> dict:
     out["diff_vs_reference"] = diff
     out["judge_files_sha256"] = {f: (hashlib.sha256((repo / f).read_bytes()).hexdigest()
                                      if (repo / f).exists() else None) for f in JUDGE_SHA_FILES}
-    out["ok"] = not diff
-    if diff:
-        out["stop"] = f"S-11 (CD-2 (1): original judge code differs from {JUDGE_REF_COMMIT}: {diff})"
+    if allowed_src_changes is None:
+        out["ok"] = not diff
+        if diff:
+            out["stop"] = f"S-11 (CD-2 (1): original judge code differs from {JUDGE_REF_COMMIT}: {diff})"
+        return out
+    allowed = read_allowed_src_changes(allowed_src_changes)
+    src = sorted({d for d in diff + params if d.startswith(SRC_PARAM_DIRS)})
+    other = sorted(d for d in diff if not d.startswith(SRC_PARAM_DIRS))
+    out["allowed_src_changes"] = {"path": str(allowed_src_changes), "form_ok": allowed is not None,
+                                  "src_params_changed": src, "equal_to_list": allowed is not None and src == allowed,
+                                  "other_paths": other, "rule": "r11 [정의 A-5]"}
+    out["ok"] = allowed is not None and src == allowed and not other
+    if not out["ok"]:
+        why = ("list file missing or not of the A-5 form" if allowed is None else
+               f"03_src / 02_params {src} != list {allowed}" if src != allowed else f"other paths {other}")
+        out["stop"] = f"S-11 (CD-2 (1): original judge code differs from {JUDGE_REF_COMMIT}: {why})"
     return out
 
 

@@ -231,15 +231,19 @@ def test_tag_mode_harness_imua_suffix(tmp_path, capsys):
     _, rep = harness(tmp_path, capsys, files)
     assert [s["code"] for s in rep["bundles"][B_H1]["stops"]] == ["S-2"]
     assert [s["code"] for s in stops_for(rep, B_H4, "I-ABL")] == ["S-2"]
-    _, rep_imua = harness(tmp_path, capsys, files, ["--tag-mode", "imua"], name="o_imua.json")
-    assert rep_imua["bundles"][B_H1]["stops"] == [] and stops_for(rep_imua, B_H4, "I-ABL") == []
-    # the mode is not written as a key; the output keys are those of the default run
-    assert "tag_mode" not in set(all_keys(rep_imua)) and set(rep_imua) == set(rep)
-    # only the exact "_IMUA" ending is accepted, nothing is stripped
+    # P2A (v5 paper A-type rules draft r11 [정의 A-4]): under imua the synthetic T-* bundles are outside the scope,
+    # so no cell is made (the imua harness end to end is in test_p2a_imua.py)
+    _, rep_imua = harness(tmp_path, capsys, files, ["--tag-mode", "imua", "--imua-ra", "a" * 40],
+                          name="o_imua.json")
+    assert rep_imua["bundles"].keys() <= {"H-1", "H-3", "H-4"} and B_H1 not in rep_imua["bundles"]
+    assert "A-4" in rep_imua["stop_codes"]
+    # the mode is not written as a key
+    assert "tag_mode" not in set(all_keys(rep_imua))
+    # only the exact "_IMUA" ending is accepted, nothing is stripped; r11 [정의 A-1]: the bare tag is S-2 under imua
     assert P2.tag_matches(P2.TAG_V0 + IMUA, P2.TAG_V0, "imua")
     assert not P2.tag_matches(P2.TAG_V0 + "_IMUAX", P2.TAG_V0, "imua")
     assert not P2.tag_matches(P2.TAG_V0 + IMUA, P2.TAG_V0, "4368")
-    assert P2.tag_matches(P2.TAG_V0, P2.TAG_V0, "imua")
+    assert not P2.tag_matches(P2.TAG_V0, P2.TAG_V0, "imua")
 
 
 def test_tag_mode_u3_and_u6(tmp_path):

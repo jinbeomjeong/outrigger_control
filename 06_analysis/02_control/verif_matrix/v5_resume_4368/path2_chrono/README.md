@@ -382,3 +382,10 @@ $d = "<repo>\06_analysis\02_control\verif_matrix\v5_resume_4368\path2_chrono"
 | Q-16 | 424.11.2 "조건 1~6" | 424.8.1 다섯 조건만 구현 | 6번째 조건 원문 |
 | Q-17 | P3-2 하중 조항 | 최종 LOC 주기만 본다(취소된 LOC는 LOC로 보지 않음, 424.8.1) | 원 표 "크롤러가 하중을 진 동안 LOC 0"을 취소된 LOC에도 적용하는가 |
 | Q-18 | rev2 R2-5 W | `p3b.weight_N`을 읽는다(판정 블록 안의 키 1개). `mass_scale.judgement_weights.weight_N`과 다르면 기록 | 판정 블록 키 1개 읽기를 독립성 위반으로 보지 않는가 |
+
+## v5 논문 A형 P2A (`v5paper_imua_rules_draft_r11.md` 3.3.1·3.3.3, 2026-11-28)
+
+- `p2_chrono.py judge --tag-mode imua --imua-expected <파일>`: C-5만([정의 A-4], 다른 묶음 = 입력 오류 종료 2). C-5 행마다 관문 항목 `IMUA_A1_A2`([A-1]·[A-2]·[A-7] 셋째 문장): argv `--expect-controller`·기록 `controller_tag`·expect 이름 = 행 설정의 436.8 태그 + `_IMUA`, `controller_meta.imu_sensor` = `chrono_c2`(JSON 값). 어긋나면 S-2 멈춤(묶음 판정 불가). 출력 `imua` 블록에 기대 파일 경로·sha.
+- `p2_t45.py ... --imua-expected <파일>`: 경로 2는 T4/T5를 직접 재생하지 않고 원 도구 `04_scripts/04_hydraulic/coupled/chrono_t45_replay.py`를 부른다(그 코드는 열지 않았다, 436.8 결정 90 (4) 꼴). imua에서는 A형 태그·블록이 둘 다 맞는 폴더만 원 도구에 넘기고 나머지는 `imua.not_replayed_S2`에 사유와 함께 적는다. [A-7] 동일성은 원 도구 결과(`t4_0`, 설정 재구성)로 본다.
+- `--allowed-src-changes <파일>`([A-5]): CD-2 (1)(`p2_cd.judge_provenance`)가 03_src를 R2와 비교하므로, 주면 03_src·02_params 변경 집합이 목록과 정확히 같을 때만 허용한다. run_S8C.py·run_S6C.py 차이는 그대로 S-11.
+- 인자 없이(4368 모드) 출력은 T26′과 같다. 시험 `test_p2a_chrono_imua.py`(pytest 5개). 기존 `test_p2_synthetic.py`의 CD-2 (1) 2건은 H_I가 병합된 트리(03_src 14파일·run_S8C.py 변경)에서 P2A 전 코드로도 실패한다(기존 실패).

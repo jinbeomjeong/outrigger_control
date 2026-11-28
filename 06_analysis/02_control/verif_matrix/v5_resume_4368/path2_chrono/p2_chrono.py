@@ -10,6 +10,14 @@ Usage (dynamics-dev, activated):
 
 Exit: 0 bundle 통과 / 기록 완료, 1 미달 / 판정 불가 / 기록 불완전 / stop, 2 input or seal error,
 3 internal error. Last stdout line: JSON summary with tool_sha256 and out_sha256.
+
+v5 paper A-type, P2A (rules draft r11 3.3.1 / 3.3.3, path 2): ``judge --tag-mode imua --imua-expected <file>`` judges
+only C-5 (another bundle = input error, exit 2) and adds the gate item ``IMUA_A1_A2`` to every C-5 row (tag
+``<436.8 tag>_IMUA`` exact on argv / record / expect name, ``controller_meta.imu_sensor`` = ``chrono_c2``; else S-2,
+the bundle is 판정 불가). T4 / T5 come from the original tool run by ``p2_t45.py`` (``--imua-expected`` there too).
+``--allowed-src-changes`` ([정의 A-5]): CD-2 (1) checks 03_src against R2, so there the 03_src / 02_params change set
+must equal the list exactly (``p2_cd.judge_provenance``); run_S8C.py / run_S6C.py differences still stop. Without
+``--tag-mode`` and ``--allowed-src-changes`` the output is that of T26'.
 """
 from __future__ import annotations
 
@@ -352,12 +360,75 @@ def is_gs(case: dict) -> bool:
     return role in ("gs", "probe") or "GS" in str(case.get("rep_bundle") or "")
 
 
+# ----------------------------------------------------------------- v5 paper A-type (rules draft r11, P2A)
+TAG_MODES = ("4368", "imua")
+IMUA_SUFFIX = "_IMUA"
+IMUA_CELL = "chrono_c2"
+IMUA_ITEM = "IMUA_A1_A2"          # imua-only gate item of a C-5 row (not a grade item, its stop stops the bundle)
+TAG_V0_4368, TAG_VB_4368 = "final_C4G2_LAS_K1", "final_C4G2_P3_LAS_K1"    # 436.8 original 4.1 C-5 tags
+EXTEND_SETTINGS = ("VB", "LS1", "LS2", "LS3", "LS4")
+
+
+def imua_expected_tag(case: dict, res: dict) -> str:
+    """[정의 A-1] C-5: the row's 436.8 tag by its setting (batch ``v5_setting``, else ``args.extend_start_tracked``)
+    followed by ``_IMUA``."""
+    setting = case.get("v5_setting")
+    if setting is None:
+        setting = "VB" if (res.get("args") or {}).get("extend_start_tracked") else "V0"
+    return (TAG_VB_4368 if setting in EXTEND_SETTINGS else TAG_V0_4368) + IMUA_SUFFIX
+
+
+def load_imua_cell(path: str | None) -> tuple[dict | None, dict]:
+    """(chrono_c2 cell or None, record) of the expected imu_sensor file."""
+    if not path:
+        raise C.InputError("--imua-expected is required with --tag-mode imua")
+    p = Path(path)
+    rec = {"path": str(p), "sha256": file_sha(p) if p.is_file() else None}
+    if not p.is_file():
+        return None, rec
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    cell = doc.get(IMUA_CELL) if isinstance(doc, dict) else None
+    rec["cell_found"] = isinstance(cell, dict)
+    return (cell if isinstance(cell, dict) else None), rec
+
+
+def imua_item(row, case: dict, res: dict, cell: dict | None) -> dict:
+    """[정의 A-1] / [A-2] / [A-7] gate of one C-5 row: argv ``--expect-controller``, recorded ``controller_tag`` and
+    the expect-check name all equal the expected A-type tag, and ``controller_meta.imu_sensor`` equals the
+    ``chrono_c2`` cell as JSON values. Any difference -> S-2 (stop)."""
+    tg = C.row_tag(row)
+    want = imua_expected_tag(case, res)
+    block = (res.get("controller_meta") or {}).get("imu_sensor")
+    problems = []
+    for name, got in (("argv --expect-controller", tg["tag"]), ("result controller_tag", res.get("controller_tag")),
+                      ("expect_controller.name", tg["expect_name"])):
+        if got != want:
+            problems.append(f"{name} {got!r} != {want!r}")
+    if block is None:
+        problems.append("controller_meta.imu_sensor missing")
+    elif cell is None:
+        problems.append("expected chrono_c2 cell missing")
+    elif json.loads(json.dumps(block)) != json.loads(json.dumps(cell)):
+        keys = sorted(k for k in set(block) | set(cell) if block.get(k, "<missing>") != cell.get(k, "<missing>"))
+        problems.append(f"imu_sensor differs from chrono_c2 in keys {keys}")
+    out = {"clause": "v5paper_imua_rules_draft_r11.md [정의 A-1] / [A-2] / [A-7] (P2A)", "expected_tag": want,
+           "verdict": "pass" if not problems else "indeterminate", "problems": problems}
+    if problems:
+        out["reason"] = "; ".join(problems)
+        out["stop"] = "S-2 (r11 [정의 A-1] / [A-2]: " + "; ".join(problems) + ")"
+    return out
+
+
 def judge(args) -> int:
     repo = Path(args.repo).resolve() if args.repo else find_repo(HERE)
     seal = R.seal_check(repo)
     mod_name = BUNDLE_MODULES.get(args.bundle)
     if mod_name is None:
         raise C.InputError(f"unknown bundle {args.bundle}")
+    imua = getattr(args, "tag_mode", "4368") == "imua"
+    if imua and args.bundle != "C-5":
+        raise C.InputError(f"r11 [정의 A-4]: bundle {args.bundle} is outside the imua scope (C-5 only)")
+    imua_cell, imua_rec = load_imua_cell(args.imua_expected) if imua else (None, None)
     tsha, per = tool_sha(mod_name)
     summary = {"tool": "p2_chrono.py", "bundle": args.bundle, "tool_sha256": tsha}
     if not seal["ok"]:
@@ -369,7 +440,9 @@ def judge(args) -> int:
     mod.AUX = dict(x.split("=", 1) for x in (args.aux or []))
     CD.CONTEXT.clear()
     CD.CONTEXT.update(repo=repo, s8c_dir=getattr(args, "s8c_dir", None), r3d_c8=getattr(args, "r3d_c8", None))
-    provenance = CD.judge_provenance(repo) if (args.bundle in CD2_BUNDLES and CD.CONTEXT["s8c_dir"]) else None
+    allowed_src = getattr(args, "allowed_src_changes", None)     # r11 [정의 A-5]: CD-2 (1) reads 03_src
+    provenance = (CD.judge_provenance(repo, allowed_src) if allowed_src else CD.judge_provenance(repo)) \
+        if (args.bundle in CD2_BUNDLES and CD.CONTEXT["s8c_dir"]) else None
     params = C.load_params(repo)
     results_root = Path(args.results_root) if args.results_root else repo / "07_results"
     overrides = dict(x.split("=", 1) for x in (args.row_dir or []))
@@ -391,6 +464,8 @@ def judge(args) -> int:
             kind = mod.kind_of(case)
             items, keys, notes, record = mod.judge_row(row, case, kind, params)
             augment_items(args.bundle, row, items, keys, case, _result_of(d), git_ref, commit=True)
+            if imua:
+                items[IMUA_ITEM] = imua_item(row, case, _result_of(d), imua_cell)
             if args.bundle in CD11_BUNDLES and eng != "l1r":
                 CD.apply_rev25_row(args.bundle, row, items, keys, record)   # rev25 CD-11 gates, CD-1 J-P3
             st = C.row_status(items, keys)
@@ -415,6 +490,9 @@ def judge(args) -> int:
            "manifest": {"path": man_path, "sha256": man_sha}, "rows": rows, "bundle_result": bundle}
     if provenance is not None:
         out["cd2_judge_provenance"] = provenance
+    if imua:
+        out["imua"] = {"rules": "v5paper_imua_rules_draft_r11.md 3.3.1 / 3.3.3 (P2A)", "expected_imu_sensor": imua_rec,
+                       "gate_item": IMUA_ITEM, "judged_rows_expected": 35}
     out_p = Path(args.out)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     data = json.dumps(C.jsonable(out), ensure_ascii=False, indent=1).encode("utf-8")
@@ -422,6 +500,11 @@ def judge(args) -> int:
     osha = hashlib.sha256(data).hexdigest()
     summary.update(status=bundle["status"], rows=len(rows), stops=bundle.get("stops", []),
                    out=str(out_p), out_sha256=osha)
+    allowed = getattr(args, "allowed_src_changes", None)
+    if allowed:
+        p = Path(allowed)
+        summary["allowed_src_changes"] = {"path": str(p), "exists": p.is_file(),
+                                          "sha256": file_sha(p) if p.is_file() else None}   # [정의 A-5]: record
     print(json.dumps(summary, ensure_ascii=False))
     return 0 if bundle["status"] in ("통과", "기록 완료") else 1
 
@@ -718,6 +801,13 @@ def main(argv=None) -> int:
     j.add_argument("--r3d-c8", help="rev24 CD-8: this path's R3d C-8 output (C-8a S-9 m / minimum leg check)")
     j.add_argument("--out", required=True)
     j.add_argument("--repo")
+    j.add_argument("--tag-mode", choices=TAG_MODES, default="4368",
+                   help="r11 [정의 A-1]..[A-4] (P2A): 'imua' judges only C-5 and adds the gate item IMUA_A1_A2 "
+                        "(tag <436.8 tag>_IMUA exact + controller_meta.imu_sensor = chrono_c2, else S-2)")
+    j.add_argument("--imua-expected", help="imua: the expected imu_sensor file (required in imua mode)")
+    j.add_argument("--allowed-src-changes",
+                   help="r11 [정의 A-5]: CD-2 (1) (the 03_src check of C-1 / C-2 / C-5 with --s8c-dir) allows a "
+                        "03_src / 02_params change set against R2 equal to this list exactly; also in the summary")
     g = sub.add_parser("gs-load", help="read-only loader run on G-S rows (no judgement)")
     g.add_argument("--batch", action="append", required=True)
     g.add_argument("--results-root")

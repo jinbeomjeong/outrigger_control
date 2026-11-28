@@ -47,8 +47,10 @@ plate's expected tag; field / tag missing = S-11, other tag = S-2).
 
 rev26 (f6591836..., tool commit T26; a new path-2 author): RD-2 the union of the checked sheets is original + rev1~rev25
 + rev26 (27, ``RD2_REV26_SEALS``; rev26 is checked by ``p2_4368.check_seals``) and a successful output shows the
-``seals`` cell ``v5_resume_4368_rules_rev26.md``. ``--tag-mode {4368,imua}`` (default 4368; ``plate_check`` also
-accepts ``<expected tag>_IMUA`` under imua). B-5 ``--data-root`` (default ``--repo``): the result-file column
+``seals`` cell ``v5_resume_4368_rules_rev26.md``. ``--tag-mode {4368,imua}`` (default 4368). v5 paper A-type
+P2A (rules draft r11 [정의 A-1] / [A-4] / [A-5]): imua stops before any judgement (``A-4``, the v5c bundles
+are not imua bundles); ``tag_matches`` under imua is ``<tag>_IMUA`` only; ``--allowed-src-changes`` recorded.
+B-5 ``--data-root`` (default ``--repo``): the result-file column
 (``rel_file`` in grid / noise / stage1) and the dg3 key-source default use it; seals, HEAD, 03_src and the r79 judge
 script stay on ``--repo``.
 
@@ -109,8 +111,10 @@ P2_FALLBACK = Path(r"C:\workspace\outrigger_control\.claude\worktrees\agent-a2e8
 # p2_v5j unchanged; before: p2_4368 76d561cc... (8824499)
 # p2_4368 of rev26 T26 (R26-3 u6 pair, --tag-mode, rev26 seal, --data-root); p2_v5j unchanged;
 # before: p2_4368 51a0e7cc... (932f1fb)
-P2_V5J_SHA = "b815771dcaee69f5b474a7a6328f7699631d4c69309a973314a0ba3eaf06ecb8"
-P2_CORE_SHA = "4c89a3758983083b768a30ffef13990e5030212d9765df0d086a05d254a687d2"
+# P2A (v5 paper A-type rules draft r11, path 2): p2_4368 imua mode / [정의 A-5] record, p2_v5j --allowed-src-changes;
+# before: p2_4368 4c89a375..., p2_v5j b815771d... (T26')
+P2_V5J_SHA = "36a227a4754b25edd786f88bfb69c9b8824f8b8cc19afba007c7e2eddf82d9e5"
+P2_CORE_SHA = "1fbc5ecd6d85aab378f36c0cf660b9e6d80b28124a76a5980fcf1d706cc5548a"
 
 EXIT = {"pass": 0, "fail": 1, "undecidable": 1, "stop": 2}
 
@@ -375,17 +379,22 @@ def rd7_markers(jp3_list, j11_list):
 
 P3_TAG, NOP3_TAG = "final_C4G2_P3_LAS_K1", "final_C4G2_LAS_K1"   # original 4.1 expected tags (436.8)
 LS_PLATES = ("LS1", "LS2", "LS3", "LS4")
-# rev26 1.1 "모드" (the same rule as ``p2_4368.tag_matches``; test_p2v5c checks that the two agree)
+# rev26 1.1 "모드" (the same rule as ``p2_4368.tag_matches``; test_p2v5c checks that the two agree). v5 paper
+# A-type rules draft r11 [정의 A-4] (P2A): imua judges only H-1 / H-3 / H-4 / C-5, so the v5c bundles (H-6..H-10)
+# are not made under imua (``run_main`` stops with ``A-4`` before any judgement).
 TAG_MODE_4368, TAG_MODE_IMUA = "4368", "imua"
 TAG_MODES = (TAG_MODE_4368, TAG_MODE_IMUA)
 IMUA_TAG_SUFFIX = "_IMUA"
+IMUA_SCOPE_CODE = "A-4"          # r11 [정의 A-4] stop code (same as p2_4368.IMUA_SCOPE_CODE)
 
 
 def tag_matches(tag, want, tag_mode=TAG_MODE_4368):
-    """``tag`` equals ``want`` exactly; under ``--tag-mode imua`` also ``want + "_IMUA"`` exactly (no stripping)."""
+    """4368: ``tag`` equals ``want`` exactly; imua (r11 [정의 A-1]): ``want + "_IMUA"`` exactly (no stripping)."""
     if not isinstance(tag, str) or not isinstance(want, str):
         return False
-    return tag == want or (tag_mode == TAG_MODE_IMUA and tag == want + IMUA_TAG_SUFFIX)
+    if tag_mode == TAG_MODE_IMUA:
+        return tag == want + IMUA_TAG_SUFFIX
+    return tag == want
 
 
 def plate_of_setting(s):
@@ -656,6 +665,12 @@ def run_main(tool_name, version, tool_file, argv, build_parser, cmds):
             report, status = {"imports": imp, "head_check": head, "stop_codes": ["P2-SHA"]}, "stop"
         elif not head["ok"]:
             report, status = {"imports": imp, "head_check": head, "not_judged": True, "stop_codes": ["S-12"]}, "stop"
+        elif getattr(args, "tag_mode", TAG_MODE_4368) == TAG_MODE_IMUA:
+            # r11 [정의 A-4]: the v5c bundles are outside the imua scope; nothing is judged
+            report, status = {"imports": imp, "head_check": head, "not_judged": True,
+                              "stop_codes": [IMUA_SCOPE_CODE],
+                              "stops": [{"code": IMUA_SCOPE_CODE, "where": args.cmd,
+                                         "why": "[정의 A-4]: v5c bundles are not imua bundles"}]}, "stop"
         else:
             body, status = cmds[args.cmd](args, repo, v5j, core)
             report = {"seals": {"ok": True, "rev3": rev3, "rd2_union": union, "eol_only": seals.get("eol_only", []),
@@ -675,6 +690,9 @@ def run_main(tool_name, version, tool_file, argv, build_parser, cmds):
         code = EXIT[status]
         summary.update(status=status, exit=code, out=args.out, out_sha256=out_sha,
                        stop_codes=report.get("stop_codes", []))
+        allowed = core.allowed_src_record(getattr(args, "allowed_src_changes", None))
+        if allowed is not None:
+            summary["allowed_src_changes"] = allowed      # r11 [정의 A-5]: recorded only
     except Exception as exc:  # noqa: BLE001
         traceback.print_exc()
         code = 3
@@ -696,7 +714,10 @@ def add_common_args(ap):
                     help="rev26 B-5: root of the result-file column and of the dg3 key-source default (default: "
                          "--repo); seals, HEAD, 03_src and the r79 judge script stay on --repo")
     ap.add_argument("--tag-mode", choices=TAG_MODES, default=TAG_MODE_4368,
-                    help="rev26 1.1: 'imua' (TA only) also accepts the expected tag followed by exactly '_IMUA'")
+                    help="rev26 1.1 / r11 [정의 A-4]: 'imua' stops before any judgement (A-4, v5c bundles are "
+                         "not imua bundles)")
+    ap.add_argument("--allowed-src-changes", default=None,
+                    help="r11 [정의 A-5]: allowed 03_src / 02_params change list; recorded only (stdout summary)")
 
 
 def finite(x):

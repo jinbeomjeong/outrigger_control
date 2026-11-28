@@ -152,17 +152,77 @@ def replay_rows(repo: Path, folders: list, out_dir: Path) -> dict:
             "criteria": (r["report"] or {}).get("criteria")}
 
 
+# v5 paper A-type rules draft r11 [정의 A-7] (P2A, path 2): path 2 does not replay T4 / T5 itself; it runs the
+# original tool (above). In imua mode (``--imua-expected <file>``) a C-5 folder goes to the tool only when its
+# ``result.json`` carries an A-type tag (``<436.8 C-5 tag>_IMUA``, exact) AND a ``controller_meta.imu_sensor`` block
+# equal to the ``chrono_c2`` cell; any other folder is not replayed and is listed with S-2 ("재생하지 않고 S-2").
+# The A-7 identity (no-substitution replay = recorded lower bound, rel 1e-12) is the tool's ``t4_0`` / settings
+# result, graded by p2_kinds.t45_items as for 436.8 rows.
+IMUA_TAGS = ("final_C4G2_LAS_K1_IMUA", "final_C4G2_P3_LAS_K1_IMUA")
+IMUA_CELL = "chrono_c2"
+
+
+def imua_cell(expected_path: Path) -> dict | None:
+    """The ``chrono_c2`` cell of the expected imu_sensor file (None if the file or the cell is missing)."""
+    if not expected_path.is_file():
+        return None
+    doc = json.loads(expected_path.read_text(encoding="utf-8"))
+    cell = doc.get(IMUA_CELL) if isinstance(doc, dict) else None
+    return cell if isinstance(cell, dict) else None
+
+
+def imua_folder_check(folder: Path, cell: dict | None) -> str | None:
+    """None when the folder may be replayed in imua mode, else the S-2 reason ([정의 A-7] 3rd sentence)."""
+    p = folder / "result.json"
+    if not p.is_file():
+        return "result.json missing"
+    res = json.loads(p.read_text(encoding="utf-8"))
+    tag = res.get("controller_tag")
+    block = (res.get("controller_meta") or {}).get("imu_sensor")
+    if tag not in IMUA_TAGS and block is None:
+        return f"no A-type tag and no imu_sensor block (tag {tag!r})"
+    if tag not in IMUA_TAGS:
+        return f"imu_sensor block without an A-type tag (tag {tag!r})"
+    if block is None:
+        return f"A-type tag {tag!r} without an imu_sensor block"
+    if cell is None:
+        return "expected chrono_c2 cell missing"
+    if json.loads(json.dumps(block)) != json.loads(json.dumps(cell)):
+        return "imu_sensor block differs from chrono_c2 (preset / gains / sensor)"
+    return None
+
+
+def split_options(a: list) -> tuple[list, Path | None]:
+    """(positional arguments, ``--imua-expected`` path or None); the option may stand anywhere."""
+    if "--imua-expected" not in a:
+        return a, None
+    i = a.index("--imua-expected")
+    if i + 1 >= len(a):
+        raise SystemExit("--imua-expected needs a path")
+    return a[:i] + a[i + 2:], Path(a[i + 1])
+
+
 def main(argv=None):
-    """p2_t45.py <repo> <results_root> <out_dir> <case folder> [...]: gate + regression + replay."""
-    a = list(sys.argv[1:] if argv is None else argv)
+    """p2_t45.py <repo> <results_root> <out_dir> <case folder> [...] [--imua-expected <file>]: gate + regression +
+    replay (imua: the A-7 folder check first)."""
+    a, imua_expected = split_options(list(sys.argv[1:] if argv is None else argv))
     repo, results_root, out_dir = Path(a[0]), Path(a[1]), Path(a[2])
     out_dir.mkdir(parents=True, exist_ok=True)
     gate = tool_gate(repo)
     doc = {"tool_gate": gate}
+    folders = [Path(x) for x in a[3:]]
+    if imua_expected is not None:
+        cell = imua_cell(imua_expected)
+        excluded = {str(f): why for f in folders if (why := imua_folder_check(f, cell)) is not None}
+        doc["imua"] = {"rule": "v5paper_imua_rules_draft_r11.md [정의 A-7] (P2A)", "expected": str(imua_expected),
+                       "expected_sha256": sha(imua_expected) if imua_expected.is_file() else None,
+                       "cell_found": cell is not None, "folders_given": len(folders),
+                       "not_replayed_S2": excluded}
+        folders = [f for f in folders if str(f) not in excluded]
     if gate["ok"]:
         doc["regression"] = regression(repo, results_root, out_dir)
-        if doc["regression"]["ok"] and a[3:]:
-            doc["replay"] = replay_rows(repo, [Path(x) for x in a[3:]], out_dir)
+        if doc["regression"]["ok"] and folders:
+            doc["replay"] = replay_rows(repo, folders, out_dir)
     p = out_dir / "t45_path2.json"
     data = json.dumps(doc, ensure_ascii=False, indent=1, default=str).encode("utf-8")
     p.write_bytes(data)
