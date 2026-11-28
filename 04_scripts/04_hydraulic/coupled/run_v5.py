@@ -475,8 +475,17 @@ ED9_CENSUS_V0_BATCH = "ed9_census_v0"
 """Edition 9 (user decision 2026-11-28): the V0 jobs of the ``main`` batch (the census V0 base,
 ``v5/main.jsonl`` V0 100 lines), run with C-m on for the identity check against the stored
 lines (P9-D1-2, S = 0)."""
+ED9_KEYS_BATCH = "ed9_keys"
+ED9_T8_BATCH = "ed9_t8"
+ED9_CASES_BATCH = "ed9_cases"
+ED9_ARM_BATCHES = {ED9_KEYS_BATCH: ED8_KEYS_BATCH, ED9_T8_BATCH: ED8_T8_BATCH,
+                   ED9_CASES_BATCH: ED8_CASES_BATCH}
+"""Edition 9 treated arms (control ``ed9_design/control_r3_check/report.md`` 8 (a), user
+decision 2026-11-28 "C9′로 다시 고정"): the jobs of the edition 8 batch of the same role
+(``ed9_keys`` = the sealed key files of ``ed8_keys``: census 1043, G′ VBN 339; ``ed9_t8``,
+``ed9_cases``), run with C-m on, so the treated lines carry ``_CM_ED8``."""
 D1_MEDIAN_BATCHES = (ED9_HELDOUT_V0_BATCH, *ED9_HELDOUT_AA_BATCHES,
-                     ED9_HELDOUT_SAME_SHAPE_BATCH, ED9_CENSUS_V0_BATCH)
+                     ED9_HELDOUT_SAME_SHAPE_BATCH, ED9_CENSUS_V0_BATCH, *ED9_ARM_BATCHES)
 """The batches whose workers run with the D1'' median check C-m on (control 1.3 (2), user
 decision (가') 2026-11-28; every setting of the process, all arms alike). Every other batch,
 ``ed8_*`` included, keeps it off."""
@@ -490,7 +499,8 @@ ED9_JOBS_FILE_BATCHES = (ED9_HELDOUT_V0_BATCH, *ED9_HELDOUT_AA_BATCHES,
                          ED9_HELDOUT_SAME_SHAPE_BATCH, "ed9_heldout_same_shape_off")
 ED8_BATCHES = (ED8_T8_BATCH, ED8_CASES_BATCH, ED8_KEYS_BATCH, ED8_HELDOUT_V0_BATCH,
                *ED8_HELDOUT_AA_BATCHES, ED9_HELDOUT_SAME_SHAPE_BATCH, ED9_HELDOUT_V0_BATCH,
-               *ED9_HELDOUT_AA_BATCHES, ED9_CENSUS_V0_BATCH, *ED9_OFF_TWIN_BATCHES)
+               *ED9_HELDOUT_AA_BATCHES, ED9_CENSUS_V0_BATCH, *ED9_OFF_TWIN_BATCHES,
+               *ED9_ARM_BATCHES)
 RE1BF_TWIN_SHAPE = (0.030, 0.05)
 """(``depth_m``, ``ramp_s``) of a twin without its own shape (``r67.EVENTS["RE1bF"]``; the
 judge's ``DEFAULT_RE1BF_SHAPE``)."""
@@ -506,6 +516,7 @@ ED8_KEYS_FILE: list[Path | None] = [None]
 
 def ed8_batch_jobs(name: str) -> list[dict]:
     """The jobs of an edition 8 batch (:data:`ED8_BATCHES`)."""
+    name = ED9_ARM_BATCHES.get(name, name)  # an edition 9 arm runs the edition 8 jobs
     if name == ED8_T8_BATCH:
         source = P3_HASH_SOURCE_OVERRIDE[0]
         jobs = p3_hash_jobs() if source is None else p3_hash_jobs(source)
@@ -1151,16 +1162,17 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     jobs_file_batches = (J9_V0_SAMPLE_BATCH, ED6_KEYS_BATCH, ED7_KEYS_BATCH, ED8_KEYS_BATCH,
                          ED8_HELDOUT_V0_BATCH, *ED8_HELDOUT_AA_BATCHES,
-                         *ED9_JOBS_FILE_BATCHES)
+                         *ED9_JOBS_FILE_BATCHES, ED9_KEYS_BATCH)
     if (args.jobs_file is not None) != (args.batch in jobs_file_batches):
         parser.error(f"--jobs-file belongs to the {jobs_file_batches} batches (and they need it)")
     J9_V0_SAMPLE_FILE[0] = args.jobs_file
     ED7_KEYS_FILE[0] = args.jobs_file
     ED8_KEYS_FILE[0] = args.jobs_file
     if args.p3_hash_source is not None:
-        if args.batch not in (J9_T8_BATCH, ED6_T8_BATCH, ED7_T8_BATCH, ED8_T8_BATCH):
-            parser.error("--p3-hash-source belongs to the j9_t8 / ed6_t8 / ed7_t8 / ed8_t8 "
-                         "batches")
+        if args.batch not in (J9_T8_BATCH, ED6_T8_BATCH, ED7_T8_BATCH, ED8_T8_BATCH,
+                              ED9_T8_BATCH):
+            parser.error("--p3-hash-source belongs to the j9_t8 / ed6_t8 / ed7_t8 / ed8_t8 / "
+                         "ed9_t8 batches")
         import jp3_fixed_inputs
 
         problem = jp3_fixed_inputs.sha_problem(args.p3_hash_source,

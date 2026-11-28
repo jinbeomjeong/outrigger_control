@@ -12,6 +12,7 @@ from __future__ import annotations
 import itertools
 import json
 import multiprocessing
+import os
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -111,9 +112,10 @@ def test_c_m_batches_and_their_jobs() -> None:
 
     assert set(run_v5.D1_MEDIAN_BATCHES) == {"ed9_heldout_v0", "ed9_heldout_aa2",
                                              "ed9_heldout_aa3", "ed9_heldout_same_shape",
-                                             "ed9_census_v0"}
+                                             "ed9_census_v0", "ed9_keys", "ed9_t8", "ed9_cases"}
     assert not any(run_v5.is_d1_median_batch(name) for name in (
-        "ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3", "ed8_keys", "main"))
+        "ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3", "ed8_keys", "ed8_t8",
+        "ed8_cases", "main"))
     census = run_v5.batch_jobs("ed9_census_v0")
     assert census and {job["setting"] for job in census} == {"V0"}
     main_v0 = [job for job in run_v5.batch_jobs("main") if job["setting"] == "V0"]
@@ -122,6 +124,57 @@ def test_c_m_batches_and_their_jobs() -> None:
     assert set(run_v5.ED9_OFF_TWIN_BATCHES) == {"ed9_heldout_same_shape_off",
                                                 "ed9_census_v0_off"}
     assert not any(run_v5.is_d1_median_batch(name) for name in run_v5.ED9_OFF_TWIN_BATCHES)
+
+
+RECORDS_ROOT = Path(os.environ.get("OUTRIGGER_RECORDS_ROOT", str(ROOT)))
+"""The checkout with the analysis records (the main checkout when the tests run in a
+worktree)."""
+SEAL_DIR = (RECORDS_ROOT / "06_analysis" / "02_control" / "j_p3_cause" / "ed8_design"
+            / "keys_seal_41e107e9")
+MAIN_JSONL = RECORDS_ROOT / "06_analysis" / "03_hydraulic" / "coupled" / "v5" / "main.jsonl"
+
+
+def test_treated_arm_batches_run_the_edition_8_jobs(monkeypatch) -> None:
+    """Control ``control_r3_check/report.md`` 8 (a): ``ed9_keys`` / ``ed9_t8`` /
+    ``ed9_cases`` are the jobs of ``ed8_keys`` / ``ed8_t8`` / ``ed8_cases`` (C-m on)."""
+    import run_v5
+
+    assert run_v5.ED9_ARM_BATCHES == {"ed9_keys": "ed8_keys", "ed9_t8": "ed8_t8",
+                                      "ed9_cases": "ed8_cases"}
+    assert all(name in run_v5.ED8_BATCHES for name in run_v5.ED9_ARM_BATCHES)
+    cases = run_v5.batch_jobs("ed9_cases")
+    assert cases and cases == run_v5.batch_jobs("ed8_cases")
+    if not SEAL_DIR.is_dir():
+        pytest.skip(f"no sealed key folder {SEAL_DIR} (OUTRIGGER_RECORDS_ROOT)")
+    for name, count in (("census_keys_ed8.json", 1043), ("heldout_g_ed8.json", 339)):
+        monkeypatch.setattr(run_v5, "ED8_KEYS_FILE", [SEAL_DIR / name])
+        keys = run_v5.batch_jobs("ed9_keys")
+        assert len(keys) == count and keys == run_v5.batch_jobs("ed8_keys"), name
+    if not MAIN_JSONL.exists():
+        pytest.skip(f"no stored {MAIN_JSONL} (OUTRIGGER_RECORDS_ROOT)")
+    monkeypatch.setattr(run_v5, "P3_HASH_SOURCE_OVERRIDE", [MAIN_JSONL])
+    t8 = run_v5.batch_jobs("ed9_t8")
+    assert len(t8) == 44 and t8 == run_v5.batch_jobs("ed8_t8")
+
+
+def test_treated_arm_batch_arguments(monkeypatch) -> None:
+    """``ed9_keys`` needs ``--jobs-file`` like ``ed8_keys``; ``ed9_t8`` takes
+    ``--p3-hash-source`` like ``ed8_t8`` (a parser error otherwise)."""
+    import run_v5
+
+    for name in ("J9_V0_SAMPLE_FILE", "ED7_KEYS_FILE", "ED8_KEYS_FILE",
+                 "P3_HASH_SOURCE_OVERRIDE"):  # the parser fills these module lists
+        monkeypatch.setattr(run_v5, name, [None])
+
+    with pytest.raises(SystemExit):
+        run_v5._parse_args(["ed9_keys", "--list"])
+    with pytest.raises(SystemExit):
+        run_v5._parse_args(["ed9_cases", "--jobs-file", "x.json", "--list"])
+    if MAIN_JSONL.exists():
+        args = run_v5._parse_args(["ed9_t8", "--p3-hash-source", str(MAIN_JSONL), "--list"])
+        assert args.batch == "ed9_t8"
+    with pytest.raises(SystemExit):
+        run_v5._parse_args(["ed9_cases", "--p3-hash-source", str(MAIN_JSONL), "--list"])
 
 
 # ------------------------------------------------------------------------------ spawned workers
@@ -152,6 +205,13 @@ def _worker_state(_unused: int) -> dict:
         outcome["gate_on_other_state"] = "accepted"
     except RuntimeError:
         outcome["gate_on_other_state"] = "refused"
+    soil_off = replace(plain, soil=replace(plain.soil, enable=False))
+    outcome["preset_soil_on"] = bool(plain.soil.enable)
+    try:  # control_r3_check 4 gate 1: C-m on with the soil response off
+        outcome["soil_off_record"] = verdict_runs.d1_median_record(soil_off)
+        outcome["gate_soil_off"] = "accepted"
+    except RuntimeError:
+        outcome["gate_soil_off"] = "refused"
     return outcome
 
 
@@ -170,6 +230,8 @@ def test_c_m_worker_presets_tags_and_gates() -> None:
     assert on["record"] == {"d1_settings": {"imu_residual_median_check": True}}
     assert on["explicit_false"] == "refused" and on["reinstall_other"] == "refused"
     assert on["gate_on_other_state"] == "refused"
+    # gate 1: every preset run has the soil response on (record unchanged); soil off refused
+    assert on["preset_soil_on"] is True and on["gate_soil_off"] == "refused"
 
 
 def test_off_worker_keeps_the_preset_and_no_record() -> None:
@@ -178,6 +240,8 @@ def test_off_worker_keeps_the_preset_and_no_record() -> None:
     assert off["record"] == {}
     assert off["explicit_false"] == "accepted" and off["reinstall_other"] == "refused"
     assert off["gate_on_other_state"] == "refused"
+    # gate 1 only binds C-m on: an off run with the soil response off keeps its empty record
+    assert off["gate_soil_off"] == "accepted" and off["soil_off_record"] == {}
 
 
 # ------------------------------------------------------------------------------ resume refusal

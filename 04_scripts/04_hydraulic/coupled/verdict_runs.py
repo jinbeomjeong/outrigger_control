@@ -389,9 +389,16 @@ def d1_median_record(config) -> dict:
     """After a run (control 1.3 (7)): the run's own C2 config has the C-m state this process
     expects; the line record ``d1_settings`` when it is on, empty when off.
 
+    C-m on needs the soil response on (control ``ed9_design/control_r3_check/report.md`` 4
+    gate 1): with ``soil.enable`` False the D1'' validity falls back to the phase rule, which
+    breaks C-m's premise (the three reference periods share the run's load path). Every
+    edition 9 run line has the soil response on (``with_10hz_d1``), so the gate keeps them bit
+    for bit.
+
     Raises:
-        RuntimeError: No config while C-m is expected, or another state than expected (a
-            preset path that skipped the switch, or a switch applied where it was not asked).
+        RuntimeError: No config while C-m is expected, another state than expected (a
+            preset path that skipped the switch, or a switch applied where it was not asked),
+            or C-m on with the soil response off.
     """
     from outrigger_sim.hydraulics.v5_options import is_d1_median_on
 
@@ -403,7 +410,16 @@ def d1_median_record(config) -> dict:
     actual = is_d1_median_on(config)
     if actual != expected:
         raise RuntimeError(f"the run's C-m state {actual} is not the batch's {expected}")
+    if actual and not is_soil_response_on(config):
+        raise RuntimeError("C-m is on but the soil response is off (phase-rule D1'' validity)")
     return {D1_SETTINGS_KEY: {"imu_residual_median_check": True}} if actual else {}
+
+
+def is_soil_response_on(config) -> bool:
+    """Whether a C2 config has the soil response on (``soil.enable``; the LOC-rule D1''
+    validity of ``c2._is_crawler_lifted_for_d1``)."""
+    soil = getattr(config, "soil", None)
+    return bool(getattr(soil, "enable", False))
 
 
 ED8_SETTINGS_KEY = "ed8_settings"
