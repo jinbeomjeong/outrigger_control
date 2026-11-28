@@ -31,6 +31,12 @@ Criteria revision (``--criteria``, default ``rev7`` since the user decision of 2
   ``(lower - F_p) - max(plain - F_p, 0)`` (B1 3.3, ``plain`` = replay without any fallback);
   the 3.4 records are added and the report carries ``"criteria": "rev7"``.
 
+v5 paper A-type IMU records (P-8, tag ``..._IMUA`` with an ``imu_sensor`` block): the setting
+is rebuilt with the A-type outputs (:func:`a_type_setting`, :func:`_with_a_type`); the
+acceptance is the existing one: equal settings and T4-0 (replay without a forced fallback =
+recorded lower reading to a relative 1e-12), else the row has no verdict. ``_IMUAR`` and the
+study tags stay refused.
+
 Usage (dynamics-dev, project root):
   python -I -B 04_scripts/04_hydraulic/coupled/chrono_t45_replay.py <out_json> <case or batch>
       [...] [--t5] [--extend-start tracked_bound] [--criteria rev6]
@@ -90,9 +96,14 @@ GUARD_LIMIT_N = 0.0
 IDEAL_TAG_INFIX = "_IDEAL-"
 """Ideal-sensor diagnosis records (``ideal_stage1_plan.md`` 8.7): their tag names no real
 controller, so the gate and LAS-b settings cannot be rebuilt from it; they are refused."""
-STUDY_TAG_INFIXES = (IDEAL_TAG_INFIX, "_IMUATT-", "_IMUA")
-"""Tags of study records refused the same way (``_IMUATT-``: the IMU attitude-only study;
-``_IMUA``: the v5 paper A-type IMU, whose inclinometer the replay cannot rebuild)."""
+STUDY_TAG_INFIXES = (IDEAL_TAG_INFIX, "_IMUATT-")
+"""Tags of study records refused the same way (``_IMUATT-``: the IMU attitude-only study)."""
+REFUSED_IMU_SUFFIXES = ("_IMUAR",)
+"""IMU tag suffixes refused (``_IMUAR``: attitude + rate, the IMU study arm C). The v5 paper
+A-type suffix ``_IMUA`` is replayed (P-8, :func:`a_type_setting`)."""
+IMU_SENSOR_KEY = "imu_sensor"
+"""``imu_a_harness.RECORD_KEY``: the A-type block of the run (``controller_meta`` or top
+level of ``result.json``; C-1 writes it, ``model`` and ``gains_preset`` are read here)."""
 
 
 class IdealRecordError(ValueError):
@@ -101,12 +112,56 @@ class IdealRecordError(ValueError):
 
 def reject_ideal_record(result: dict, name: str) -> None:
     """Raise :class:`IdealRecordError` when the run tag or the ``c2_setup.expect_controller``
-    name has ``_IDEAL-`` or another :data:`STUDY_TAG_INFIXES` infix."""
-    expected = ((result.get("c2_setup") or {}).get("expect_controller") or {}).get("name")
-    for tag in (run_controller_tag(result), expected):
-        if tag is not None and any(infix in str(tag) for infix in STUDY_TAG_INFIXES):
+    name has ``_IDEAL-`` or another :data:`STUDY_TAG_INFIXES` infix, or ends in a
+    :data:`REFUSED_IMU_SUFFIXES` suffix."""
+    for tag in _record_tags(result):
+        text = str(tag)
+        is_refused = (any(infix in text for infix in STUDY_TAG_INFIXES)
+                      or text.endswith(REFUSED_IMU_SUFFIXES))
+        if is_refused:
             raise IdealRecordError(f"{name}: ideal-sensor record (controller_tag {tag!r}) is "
                                    "not replayed")
+
+
+def _record_tags(result: dict) -> list[str]:
+    """The run tag and the ``c2_setup.expect_controller`` name that are present."""
+    expected = ((result.get("c2_setup") or {}).get("expect_controller") or {}).get("name")
+    return [tag for tag in (run_controller_tag(result), expected) if tag is not None]
+
+
+def a_type_setting(result: dict, name: str):
+    """The ``imu_a_harness.ImuSetting`` of a v5 paper A-type record (P-8), None for a run
+    behind the full IMU.
+
+    A record is A-type when a tag ends in ``_IMUA`` or it has an ``imu_sensor`` block. It must
+    then have both, with ``model`` inclinometer, a known ``gains_preset`` and the preset's own
+    gains (a block written by another preset table is not rebuilt silently).
+
+    Raises:
+        IdealRecordError: An A-type record that does not meet the above (exit 2).
+    """
+    import imu_a_harness
+
+    from outrigger_sim.hydraulics.v5_options import is_imu_attitude_tag
+
+    block = ((result.get("controller_meta") or {}).get(IMU_SENSOR_KEY)
+             or result.get(IMU_SENSOR_KEY))
+    has_tag = any(is_imu_attitude_tag(tag) for tag in _record_tags(result))
+    if block is None and not has_tag:
+        return None
+    if block is None or not has_tag:
+        raise IdealRecordError(f"{name}: an _IMUA tag and an {IMU_SENSOR_KEY} block go together "
+                               f"(tag {has_tag}, block {block is not None})")
+    try:
+        setting = imu_a_harness.ImuSetting(block.get("model"), block.get("gains_preset"))
+    except ValueError as exc:
+        raise IdealRecordError(f"{name}: {IMU_SENSOR_KEY} {exc}") from exc
+    gains = imu_a_harness.GAINS[setting.gains]
+    stored = {key: block.get(key) for key in gains}
+    if not setting.is_active or stored != gains:
+        raise IdealRecordError(f"{name}: {IMU_SENSOR_KEY} {setting.model} / {stored} is not the "
+                               f"{setting.gains} preset {gains}")
+    return setting
 
 
 # ------------------------------------------------------------------------------- inputs
@@ -191,7 +246,22 @@ def run_config(result: dict, extend_start: str | None = None,
             changes["extend_start_bound"] = ExtendStartBound(
                 revision=int(revision), **({} if rule is None else {"retract_start_rule": rule}))
         config = replace(config, two_pressure=replace(config.two_pressure, **changes))
-    return config
+    return _with_a_type(config, result)
+
+
+def _with_a_type(config, result: dict):
+    """P-8: an A-type record's config gets the A-type outputs last, as the A-type controller
+    builds it (``imu_a_harness.ImuSetting.controller_config``: attitude only, probe cue off,
+    D1' ``explained``, the preset's gains); unchanged for a run behind the full IMU. The monitor
+    replay reads only the two-pressure settings (its diagnosis is off), so the inclinometer
+    itself is not needed; the settings check and T4-0 decide whether the rebuild holds."""
+    setting = a_type_setting(result, "run_config")
+    if setting is None:
+        return config
+    block = ((result.get("controller_meta") or {}).get(IMU_SENSOR_KEY)
+             or result.get(IMU_SENSOR_KEY))
+    return setting.controller_config(config,
+                                     rate_noise_std=float(block.get("rate_noise_std", 0.0)))
 
 
 RETRACT_START_OVERRIDE: list[str | None] = [None]

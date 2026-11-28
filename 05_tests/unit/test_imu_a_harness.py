@@ -260,13 +260,23 @@ def test_j_p3_assessment_keeps_imua_vb_lines() -> None:
 
 
 def test_replay_tools_refuse_imua_records() -> None:
+    """The harness T4h replay refuses ``_IMUA``; the Chrono replay takes it since P-8 (an
+    ``_IMUA`` tag without its ``imu_sensor`` block is refused there, ``test_imua_replay``) and
+    refuses ``_IMUAR``."""
     import chrono_t45_replay
     import t4h_replay
 
     with pytest.raises(t4h_replay.IdealRecordError):
         t4h_replay.reject_ideal_record({"controller_tag": "final_C4G2_P3_LAS_K1_IMUA"}, "x")
+    chrono_t45_replay.reject_ideal_record(
+        {"c2_setup": {"expect_controller": {"name": "final_C4G2_LAS_K1_IMUA"}}}, "x"
+    )
     with pytest.raises(chrono_t45_replay.IdealRecordError):
         chrono_t45_replay.reject_ideal_record(
+            {"c2_setup": {"expect_controller": {"name": "final_C4G2_LAS_K1_IMUAR"}}}, "x"
+        )
+    with pytest.raises(chrono_t45_replay.IdealRecordError):
+        chrono_t45_replay.a_type_setting(
             {"c2_setup": {"expect_controller": {"name": "final_C4G2_LAS_K1_IMUA"}}}, "x"
         )
 
