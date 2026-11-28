@@ -625,7 +625,8 @@ def rerun_job(key):
     rec = job(key)
     if "error" not in rec:
         rec["v5"] = v5.run_record(_CAP.get("plant"), _CAP.get("ctrl"),
-                                  harness_commands_sha256=rec.get("commands_sha256"))
+                                  harness_commands_sha256=rec.get("commands_sha256"),
+                                  record_key=key)
     return rec
 
 

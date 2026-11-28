@@ -31,6 +31,12 @@ Criteria revision (``--criteria``, default ``rev7`` since the user decision of 2
   ``(lower - F_p) - max(plain - F_p, 0)`` (B1 3.3, ``plain`` = replay without any fallback);
   the 3.4 records are added and the report carries ``"criteria": "rev7"``.
 
+v5 paper A-type IMU records (P-8, tag ``..._IMUA`` with an ``imu_sensor`` block): the setting
+is rebuilt with the A-type outputs (:func:`a_type_setting`, :func:`_with_a_type`); the
+acceptance is the existing one: equal settings and T4-0 (replay without a forced fallback =
+recorded lower reading to a relative 1e-12), else the row has no verdict. ``_IMUAR`` and the
+study tags stay refused.
+
 Usage (dynamics-dev, project root):
   python -I -B 04_scripts/04_hydraulic/coupled/chrono_t45_replay.py <out_json> <case or batch>
       [...] [--t5] [--extend-start tracked_bound] [--criteria rev6]
@@ -90,6 +96,14 @@ GUARD_LIMIT_N = 0.0
 IDEAL_TAG_INFIX = "_IDEAL-"
 """Ideal-sensor diagnosis records (``ideal_stage1_plan.md`` 8.7): their tag names no real
 controller, so the gate and LAS-b settings cannot be rebuilt from it; they are refused."""
+STUDY_TAG_INFIXES = (IDEAL_TAG_INFIX, "_IMUATT-")
+"""Tags of study records refused the same way (``_IMUATT-``: the IMU attitude-only study)."""
+REFUSED_IMU_SUFFIXES = ("_IMUAR",)
+"""IMU tag suffixes refused (``_IMUAR``: attitude + rate, the IMU study arm C). The v5 paper
+A-type suffix ``_IMUA`` is replayed (P-8, :func:`a_type_setting`)."""
+IMU_SENSOR_KEY = "imu_sensor"
+"""``imu_a_harness.RECORD_KEY``: the A-type block of the run (``controller_meta`` or top
+level of ``result.json``; C-1 writes it, ``model`` and ``gains_preset`` are read here)."""
 
 
 class IdealRecordError(ValueError):
@@ -98,12 +112,56 @@ class IdealRecordError(ValueError):
 
 def reject_ideal_record(result: dict, name: str) -> None:
     """Raise :class:`IdealRecordError` when the run tag or the ``c2_setup.expect_controller``
-    name has ``_IDEAL-``."""
-    expected = ((result.get("c2_setup") or {}).get("expect_controller") or {}).get("name")
-    for tag in (run_controller_tag(result), expected):
-        if tag is not None and IDEAL_TAG_INFIX in str(tag):
+    name has ``_IDEAL-`` or another :data:`STUDY_TAG_INFIXES` infix, or ends in a
+    :data:`REFUSED_IMU_SUFFIXES` suffix."""
+    for tag in _record_tags(result):
+        text = str(tag)
+        is_refused = (any(infix in text for infix in STUDY_TAG_INFIXES)
+                      or text.endswith(REFUSED_IMU_SUFFIXES))
+        if is_refused:
             raise IdealRecordError(f"{name}: ideal-sensor record (controller_tag {tag!r}) is "
                                    "not replayed")
+
+
+def _record_tags(result: dict) -> list[str]:
+    """The run tag and the ``c2_setup.expect_controller`` name that are present."""
+    expected = ((result.get("c2_setup") or {}).get("expect_controller") or {}).get("name")
+    return [tag for tag in (run_controller_tag(result), expected) if tag is not None]
+
+
+def a_type_setting(result: dict, name: str):
+    """The ``imu_a_harness.ImuSetting`` of a v5 paper A-type record (P-8), None for a run
+    behind the full IMU.
+
+    A record is A-type when a tag ends in ``_IMUA`` or it has an ``imu_sensor`` block. It must
+    then have both, with ``model`` inclinometer, a known ``gains_preset`` and the preset's own
+    gains (a block written by another preset table is not rebuilt silently).
+
+    Raises:
+        IdealRecordError: An A-type record that does not meet the above (exit 2).
+    """
+    import imu_a_harness
+
+    from outrigger_sim.hydraulics.v5_options import is_imu_attitude_tag
+
+    block = ((result.get("controller_meta") or {}).get(IMU_SENSOR_KEY)
+             or result.get(IMU_SENSOR_KEY))
+    has_tag = any(is_imu_attitude_tag(tag) for tag in _record_tags(result))
+    if block is None and not has_tag:
+        return None
+    if block is None or not has_tag:
+        raise IdealRecordError(f"{name}: an _IMUA tag and an {IMU_SENSOR_KEY} block go together "
+                               f"(tag {has_tag}, block {block is not None})")
+    try:
+        setting = imu_a_harness.ImuSetting(block.get("model"), block.get("gains_preset"))
+    except ValueError as exc:
+        raise IdealRecordError(f"{name}: {IMU_SENSOR_KEY} {exc}") from exc
+    gains = imu_a_harness.GAINS[setting.gains]
+    stored = {key: block.get(key) for key in gains}
+    if not setting.is_active or stored != gains:
+        raise IdealRecordError(f"{name}: {IMU_SENSOR_KEY} {setting.model} / {stored} is not the "
+                               f"{setting.gains} preset {gains}")
+    return setting
 
 
 # ------------------------------------------------------------------------------- inputs
@@ -136,11 +194,14 @@ def align_truth(t_pads: np.ndarray, t_s: np.ndarray) -> tuple[np.ndarray, np.nda
     return clipped, has_truth
 
 
-def run_config(result: dict, extend_start: str | None = None):
+def run_config(result: dict, extend_start: str | None = None,
+               extend_start_revision: int | None = None):
     """The run's controller setting: R8 preset, valve lag of the plant, controller options of
     the stored v5 options (read only, ``HydraulicOptions.from_stored``: lock window and, for a
     criteria revision 8 VB / LS run, the ③ start bound; a ③-on run without the option key
-    takes the stored monitor rule), L2b ratio source. ``extend_start`` overrides the rule."""
+    takes the stored monitor rule), L2b ratio source. ``extend_start`` overrides the rule,
+    ``extend_start_revision`` the bound revision of a ``tracked_bound`` replay (436.9; None =
+    the stored revision)."""
     from outrigger_sim.chrono.fallback_ratio import with_engine_fallback_ratio
     from outrigger_sim.control.c2 import C2Config
     from outrigger_sim.hydraulics.v5_options import (
@@ -166,18 +227,74 @@ def run_config(result: dict, extend_start: str | None = None):
     if options is not None:
         config = apply_controller_options(config, options,
                                           load_params().actuator.max_speed_m_s, valve_tau_s)
-    stored_rule = (((result.get("controller_meta") or {}).get("two_pressure") or {})
-                   .get("settings") or {}).get("extend_start_rule")
+    stored_settings = (((result.get("controller_meta") or {}).get("two_pressure") or {})
+                       .get("settings") or {})
+    stored_rule = stored_settings.get("extend_start_rule")
     if extend_start is None and stored_rule == EXTEND_START_TRACKED_RULE:
         extend_start = stored_rule
     if extend_start is not None:
-        check_extend_start(options, extend_start)
-        config = replace(config, two_pressure=replace(config.two_pressure,
-                                                      extend_start_rule=extend_start))
-    return config
+        changes = {"extend_start_rule": extend_start}
+        revision = extend_start_revision
+        if extend_start == EXTEND_START_TRACKED_RULE and revision is None:
+            revision = (stored_settings.get("extend_start_bound") or {}).get("revision")
+        check_extend_start(options, extend_start, revision)
+        if extend_start == EXTEND_START_TRACKED_RULE and revision is not None:
+            from outrigger_sim.control.extend_start_bound import ExtendStartBound
+
+            _refuse_edition_3_record(stored_settings, result)
+            rule = RETRACT_START_OVERRIDE[0] if int(revision) == 5 else None
+            changes["extend_start_bound"] = ExtendStartBound(
+                revision=int(revision), **({} if rule is None else {"retract_start_rule": rule}))
+        config = replace(config, two_pressure=replace(config.two_pressure, **changes))
+    return _with_a_type(config, result)
 
 
-def load_case(case_dir: Path, extend_start: str | None = None) -> CaseRecord:
+def _with_a_type(config, result: dict):
+    """P-8: an A-type record's config gets the A-type outputs last, as the A-type controller
+    builds it (``imu_a_harness.ImuSetting.controller_config``: attitude only, probe cue off,
+    D1' ``explained``, the preset's gains); unchanged for a run behind the full IMU. The monitor
+    replay reads only the two-pressure settings (its diagnosis is off), so the inclinometer
+    itself is not needed; the settings check and T4-0 decide whether the rebuild holds."""
+    setting = a_type_setting(result, "run_config")
+    if setting is None:
+        return config
+    block = ((result.get("controller_meta") or {}).get(IMU_SENSOR_KEY)
+             or result.get(IMU_SENSOR_KEY))
+    return setting.controller_config(config,
+                                     rate_noise_std=float(block.get("rate_noise_std", 0.0)))
+
+
+RETRACT_START_OVERRIDE: list[str | None] = [None]
+"""Edition 4a R7 (as ``t4h_replay``): ``--retract-start-rule model_only`` replays an edition 3
+revision 5 record with the test-only rule; None = such records are refused."""
+RETRACT_START_TEST_RULE = "model_only"
+
+
+def _refuse_edition_3_record(stored_settings: dict, result: dict) -> None:
+    """Edition 4a R7: a revision 5 record without ``retract_start_rule`` (edition 3 code) is
+    never re-read under the new rule silently.
+
+    Raises:
+        RuntimeError: Such a record without the test-only override.
+    """
+    bound = stored_settings.get("extend_start_bound") or {}
+    if (bound.get("revision") == 5 and "retract_start_rule" not in bound
+            and RETRACT_START_OVERRIDE[0] is None):
+        raise RuntimeError(f"{result.get('case', 'record')}: a revision 5 record without "
+                           f"retract_start_rule (edition 3 code): replay refused; only "
+                           f"--retract-start-rule model_only (test constant, own folder)")
+
+
+def enable_model_only_retract_start() -> None:
+    """The test-only R7 path: the module constant of ``extend_start_bound`` and the override."""
+    from outrigger_sim.control import extend_start_bound
+
+    extend_start_bound.ALLOW_MODEL_ONLY_RETRACT_START_FOR_TEST = True
+    RETRACT_START_OVERRIDE[0] = RETRACT_START_TEST_RULE
+
+
+def load_case(case_dir: Path, extend_start: str | None = None,
+              extend_start_revision: int | None = None) -> CaseRecord:
     from outrigger_sim.contact_episode import (
         MachineConstants,
         build_episode,
@@ -204,7 +321,7 @@ def load_case(case_dir: Path, extend_start: str | None = None) -> CaseRecord:
     acting = np.zeros_like(np.asarray(episode["command_m_s"], float))
     acting[1:] = np.asarray(episode["command_m_s"], float)[:-1]
     return CaseRecord(case_dir, result, events, episode, geometry,
-                      run_config(result, extend_start),
+                      run_config(result, extend_start, extend_start_revision),
                       offset_allowance(result["controller_meta"], events), truth, truth_min,
                       law.astype(int), airborne.astype(bool), acting)
 
@@ -822,22 +939,26 @@ def ext_lock_counters(hydraulics: dict, params) -> dict:
 
 # --------------------------------------------------------------------------------- driver
 def replay_case(case_dir: Path, *, with_t5: bool = False,
-                extend_start: str | None = None, criteria: str = DEFAULT_CRITERIA) -> dict:
+                extend_start: str | None = None, criteria: str = DEFAULT_CRITERIA,
+                extend_start_revision: int | None = None) -> dict:
     """All values of one case folder (module docstring); ``criteria`` picks the T4 / T5
-    judgement (``rev6`` or ``rev7``)."""
+    judgement (``rev6`` or ``rev7``); ``extend_start_revision`` the bound revision of a
+    ``tracked_bound`` override (436.9, ``--extend-start-revision``)."""
     from outrigger_sim.control.extend_start_bound import check_extend_start_meta
     from outrigger_sim.control.r5_fallback_replay import monitor_setting_differences
     from outrigger_sim.params import load_params
 
-    record = load_case(case_dir, extend_start)
+    record = load_case(case_dir, extend_start, extend_start_revision)
     stored_settings = record.result["controller_meta"]["two_pressure"]["settings"]
-    check_extend_start_meta(stored_settings)
+    stored_revision = check_extend_start_meta(stored_settings)
     differences, notes = monitor_setting_differences(record.result["controller_meta"],
                                                      record.config, record.geometry)
-    # an override of another rule changes only the ③ start keys; the same rule compares them
-    # all, the bound revision included
+    # an override of another rule (or bound revision) changes only the ③ start keys; the same
+    # rule and revision compares them all
     stored_rule = stored_settings.get("extend_start_rule", "constant")
-    if extend_start is not None and extend_start != stored_rule:
+    is_other_revision = (extend_start_revision is not None
+                         and extend_start_revision != stored_revision)
+    if extend_start is not None and (extend_start != stored_rule or is_other_revision):
         differences = [d for d in differences if ".extend_start_" not in d]
     replay_settings = record.config.two_pressure.to_meta()
     row = {"case": Path(case_dir).name, "settings_equal": not differences,
@@ -1010,18 +1131,31 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--t5", action="store_true")
     parser.add_argument("--extend-start", choices=("constant", "tracked_bound"), default=None,
                         help="override the ③ start rule (constant: record T4-const)")
+    parser.add_argument("--extend-start-revision", type=int, choices=(4, 5), default=None,
+                        help="③ bound revision of a --extend-start tracked_bound replay "
+                             "(436.9 Chrono VB rows with the rev 5 controller)")
     parser.add_argument("--criteria", choices=(CRITERIA_REV6, CRITERIA_REV7),
                         default=DEFAULT_CRITERIA,
                         help=("T4 / T5 judgement revision (default rev7: E exclusion, guard, "
                               "B1; rev6 reproduces the stage 3 judgement)"))
-    return parser.parse_args(argv)
+    parser.add_argument("--retract-start-rule", choices=(RETRACT_START_TEST_RULE,),
+                        default=None,
+                        help="test only (edition 4a R7): replay edition 3 revision 5 records "
+                             "with the model_only rule; write to an own folder, never judged")
+    args = parser.parse_args(argv)
+    if args.extend_start_revision is not None and args.extend_start != "tracked_bound":
+        parser.error("--extend-start-revision belongs to --extend-start tracked_bound")
+    return args
 
 
 def main() -> int:
     args = parse_args()
+    if args.retract_start_rule is not None:
+        enable_model_only_retract_start()
     try:
         rows = [replay_case(folder, with_t5=args.t5, extend_start=args.extend_start,
-                            criteria=args.criteria)
+                            criteria=args.criteria,
+                            extend_start_revision=args.extend_start_revision)
                 for folder in case_folders(args.cases)]
     except IdealRecordError as exc:
         print(f"input error: {exc}")

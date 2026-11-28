@@ -15,7 +15,9 @@ lines), ``d1`` (D-1 verification matrix, ``d1_rows.py`` / ``d1_runs.py``: 217 ro
 x eps {0, 2e-3} = 868; ``--list`` also prints rows per group, missing settle-table keys and a
 cost estimate; lines carry the ``d1`` record of ``d1_selection_rules.md`` 3), ``u9_targeted``
 (U-9 targeted runs, ``u9_targeted_rules_rev1.md`` 2 / 3.2: 14 keys x V0, VB eta_v 0.85, VB eta_v
-0.80 = 42; lines carry ``values["U9"]``).
+0.80 = 42; lines carry ``values["U9"]``), and the 436.9 batches ``j9_main``, ``j9_cases``,
+``j9_case_f`` (case F, 15), ``j9_case_f_path`` (4a-3 5.2, 3) and ``j9_t8`` (T-JR-10 / 11,
+88).
 A job may carry ``eta_v`` (pump volumetric efficiency of a flow-limited setting, default
 :data:`ETA_V`) and ``u9_metrics`` (add ``values["U9"]``), and a ``d1`` job ``mass_scale`` (plant
 mass factor of a steady row, B1 H-W runs); jobs without them are as before.
@@ -24,9 +26,16 @@ already in the file are skipped). Each run has its own spawned worker (``maxtask
 harness patches stay in the process. Deterministic (no noise). Values only; the verdict is
 ``v5_criteria.md``.
 
+A-type IMU (v5 paper rerun, ``imu_a_harness.py``): ``--imu-model inclinometer --imu-gains
+{study_Ag,v5_A}`` runs every job behind the inclinometer with the A-type controller (tag suffix
+``_IMUA``, line key ``imu_sensor``); it needs ``--out``. Every A-type line also gets
+``imua_check_g5`` and ``imua_record_file``, its attitude record in ``<out stem>_imua/``
+(``imua_records``, P-5; V0 and VB, D-1 included). Without the options nothing changes.
+
 Usage (dynamics-dev, project root):
   python -I -B 04_scripts/04_hydraulic/coupled/run_v5.py <batch> [--workers N] [--mask HEX] [--list]
       [--out <jsonl>] [--settings A,B] [--one-per-setting] [--overlap-reference <t_a json>]
+      [--imu-model inclinometer --imu-gains v5_A]
 """
 from __future__ import annotations
 
@@ -139,6 +148,51 @@ Criteria revision 8: VB and LS1 .. LS4 run the controller with the ③ start bou
 (``extend_start_tracked``); V0 .. V3, L1, L2 keep ``final_C4G2``; V4 .. V8 carry M1c, which
 refuses the bound, so they keep it off."""
 
+_P3H = {**_P3, "extend_start_hold": True}
+"""436.9 (``jp3_remedy_spec.md`` 4.2): ③ revision 5, tag ``final_C4G2_P3H``."""
+_P3W = {**_P3H, "extend_start_witness": True}
+"""Edition 5 (``jp3_remedy_spec_v5.md`` 4.6, 6.2): ③ revision 6, tag ``final_C4G2_P3W``; the
+436.9 settings that ran ③ revision 5 run it from edition 5 on."""
+_PLANT_J = {"line_fill_gate": _vn(1.0), "lock_anchor_continuous": True,
+            "rod_flow_cap_all": True, "rod_reading_truth": True}
+"""P1 (VN, 1.0, 0.02) + P2 + P3 + P4."""
+_VB_PLANT_J = {**_VB_PLANT, **_PLANT_J}
+LS_CLOSURES = {"1": (0.01, 0.05), "2": (0.05, 0.05), "3": (0.02, 0.02), "4": (0.02, 0.10)}
+"""LS1 .. LS4 lock closure (overlap ratio, closing delay)."""
+JP3_SETTINGS: dict[str, tuple[bool, dict]] = {
+    "VBH": (True, {**_VB_PLANT, **_P3W}),
+    **{f"LSH{n}": (True, {**_VB_PLANT, "lock_closure": _lc(*closure), **_P3W})
+       for n, closure in LS_CLOSURES.items()},
+    "VBJ": (True, {**_VB_PLANT_J, **_P3W}),
+    **{f"LSJ{n}": (True, {**_VB_PLANT_J, "lock_closure": _lc(*closure), **_P3W})
+       for n, closure in LS_CLOSURES.items()},
+    "VBJ0": (True, _VB_PLANT_J),
+    "VBK": (True, {**_VB_PLANT_J, **_P3W}),
+    "VBK0": (True, _VB_PLANT_J),
+}
+"""436.9 settings (spec 4.2), from edition 5 on with ③ revision 6 (``jp3_remedy_spec_v5.md``
+6.2: VBH and VBJ of T-JR-12a run revision 6): VBJ / LSJ1 .. LSJ4 judged (P1 .. P4 + ③), VBJ0
+the same plant with ③ off (T8, H-7 pair), VBH / LSH1 .. LSH4 the old VB / LS plant with ③
+(controller effect alone, T8 on the old plant). Edition 5 6.3.1: VBK = the VBJ options and
+VBK0 = the VBJ0 options, each with a rod sensor fault plan (``R79_ROD_FAULT_PLAN``, X-10).
+:data:`SETTINGS` stays as it is (its names and digests are pinned); :data:`ALL_SETTINGS`
+resolves both. The revision 5 options of edition 4a stay in :data:`JP3_REV5_SETTINGS`."""
+JP3_REV5_SETTINGS: dict[str, tuple[bool, dict]] = {
+    "VBH": (True, {**_VB_PLANT, **_P3H}),
+    "VBJ": (True, {**_VB_PLANT_J, **_P3H}),
+    "LSJ4": (True, {**_VB_PLANT_J, "lock_closure": _lc(*LS_CLOSURES["4"]), **_P3H}),
+}
+"""The edition 4a revision 5 options of VBH, VBJ and LSJ4 (no runnable setting of this list:
+the X-10 bit-for-bit test runs VBJ under a test alias, and the X11 counterexample arm
+``jp3_x11_replay.py`` builds ``LSJ4_X11`` on LSJ4 of revision 5, P4-5a as in edition 4a,
+control review of 8a3c48c7 B-1)."""
+ROD_FAULT_SETTINGS = ("VBK", "VBK0")
+"""Edition 5 6.3.1: the settings that run with a rod fault plan (``r79_sensor_screen`` refuses
+one without the other by this list, audit W15)."""
+ALL_SETTINGS: dict[str, tuple[bool, dict]] = {**SETTINGS, **JP3_SETTINGS}
+JP3_JUDGED_SETTINGS = ("VBJ", "LSJ1", "LSJ2", "LSJ3", "LSJ4")
+JP3_DIAG_SETTINGS = ("VBH", "LSH1", "LSH2", "LSH3", "LSH4", "VBJ0")
+
 
 def _phase_jobs(case: str, *, two: bool = False) -> list[dict]:
     base = {"case": "R2", "decision": "reanchor_on"} if case == "R2ra" else {"case": case}
@@ -201,7 +255,116 @@ def batch_jobs(name: str) -> list[dict]:
         return d1_rows.jobs()
     if name == U9_BATCH:
         return u9_targeted_jobs()
+    if name == J9_MAIN_BATCH:
+        return j9_main_jobs()
+    if name == J9_V0_SAMPLE_BATCH:
+        return j9_v0_sample_jobs(J9_V0_SAMPLE_FILE[0])
+    if name == J9_CASES_BATCH:
+        return j9_case_jobs()
+    if name == J9_CASE_F_BATCH:
+        return j9_case_f_jobs()
+    if name == J9_CASE_F_PATH_BATCH:
+        return j9_case_f_path_jobs()
+    if name == J9_T8_BATCH:
+        return j9_t8_jobs(P3_HASH_SOURCE_OVERRIDE[0])
     raise ValueError(f"unknown batch {name!r}")
+
+
+J9_MAIN_BATCH = "j9_main"
+"""436.9 (``jp3_remedy_spec.md`` 7, H-10 main part): the required rows x VBJ, LSJ1 .. LSJ4 and
+the regression rows x VBJ (the ``main`` layout with VB / LS replaced; V0 rows are reused)."""
+J9_CASES_BATCH = "j9_cases"
+"""436.9 case replay A, B, E (spec 5.3): R12 bottom-FL-Fs4 offset 0.0 x VB, LS1 .. LS4, VBH,
+LSH1 .. LSH4, VBJ, LSJ1 .. LSJ4 (15 runs). C and D are test-only plants
+(``jp3_case_replay.py``)."""
+J9_CASE_TWIN = {"level": "bottom", "leg": "FL", "fs_kN": 4.0}
+J9_CASE_SETTINGS = ("VB", "LS1", "LS2", "LS3", "LS4", "VBH", "LSH1", "LSH2", "LSH3", "LSH4",
+                    *JP3_JUDGED_SETTINGS)
+
+
+def j9_main_jobs() -> list[dict]:
+    jobs = [{**row, "setting": s} for s in JP3_JUDGED_SETTINGS for row in required_rows()]
+    return jobs + [{**row, "setting": "VBJ"} for row in regression_rows()]
+
+
+J9_V0_SAMPLE_BATCH = "j9_v0_sample"
+"""436.9 edition 5 erratum 2 2-7.1: the fixed V0 sample of the j9_main reference (``--jobs-file``,
+each job a V0 job of the ``main`` batch), run again to compare its command hashes with the
+stored V0 lines (``jp3_j9main_judge.py v0-sample``)."""
+J9_V0_SAMPLE_FILE: list[Path | None] = [None]
+
+
+def j9_v0_sample_jobs(path: Path | None) -> list[dict]:
+    """The jobs of the V0 sample key file (JSON list or ``{"jobs": [...]}``).
+
+    Raises:
+        SystemExit: No file, or a job that is not a V0 job of the ``main`` batch.
+    """
+    if path is None:
+        raise SystemExit(f"{J9_V0_SAMPLE_BATCH} needs --jobs-file")
+    document = json.loads(Path(path).read_text(encoding="utf-8"))
+    jobs = document["jobs"] if isinstance(document, dict) else document
+    main_keys = {job_key(job) for job in batch_jobs("main") if job["setting"] == "V0"}
+    outside = [job for job in jobs if job_key(job) not in main_keys]
+    if not jobs or outside:
+        raise SystemExit(f"--jobs-file {path}: {len(outside)} jobs are no V0 job of the main "
+                         f"batch (of {len(jobs)})")
+    return [dict(job) for job in jobs]
+
+
+def j9_case_jobs() -> list[dict]:
+    row = {"case": "R12", "eps": 0.0, "offset_s": 0.0, "twin": dict(J9_CASE_TWIN)}
+    return [{**row, "setting": setting} for setting in J9_CASE_SETTINGS]
+
+
+J9_CASE_F_BATCH = "j9_case_f"
+"""436.9 case F (``jp3_remedy_spec.md`` 13.8, J4a-14; addendum 4a-2 R8): the ``grid_r67_top``
+FR row (``r67_g1_screen`` key ``screen|top|8.0|ready|FR``, its G4 branch at offset 0.075 s,
+stored as ``results[13].runs[3]``) on the event path of ``verdict_runs`` (the P4 install path)
+x A (VB, LS1 .. LS4), B (VBH, LSH1 .. LSH4), E (VBJ, LSJ1 .. LSJ4) = 15 runs. The R12 case is
+the G4 event of the screen (ready + 5 s, branch 0.5 s before), with the twin replaced by this
+row. ``jp3_case_judge.py case-f`` judges F-A / F-B / F-E."""
+J9_CASE_F_TWIN = {"level": "top", "leg": "FR", "fs_kN": 8.0}
+J9_CASE_F_OFFSET_S = 0.075
+J9_CASE_F_GROUPS = {"A": ("VB", "LS1", "LS2", "LS3", "LS4"),
+                    "B": ("VBH", "LSH1", "LSH2", "LSH3", "LSH4"),
+                    "E": JP3_JUDGED_SETTINGS}
+
+
+def j9_case_f_jobs() -> list[dict]:
+    row = {"case": "R12", "eps": 0.0, "offset_s": J9_CASE_F_OFFSET_S,
+           "twin": dict(J9_CASE_F_TWIN)}
+    return [{**row, "setting": setting} for settings in J9_CASE_F_GROUPS.values()
+            for setting in settings]
+
+
+J9_CASE_F_PATH_BATCH = "j9_case_f_path"
+"""Addendum 4a-3 5.2 (F-A path equivalence, before case F): the same FR row at the other three
+G4 offsets of the stored grid (``results[13].runs[0..2]``: 0.0, 0.025, 0.05 s) x VB on the
+case F event path; ``jp3_case_judge.py case-f-path`` compares them with the stored runs. The
+judged offset 0.075 s (``runs[3]``) is not in this batch."""
+J9_CASE_F_PATH_OFFSETS_S = (0.0, 0.025, 0.05)
+
+
+def j9_case_f_path_jobs() -> list[dict]:
+    return [{"case": "R12", "eps": 0.0, "offset_s": offset, "twin": dict(J9_CASE_F_TWIN),
+             "setting": "VB"} for offset in J9_CASE_F_PATH_OFFSETS_S]
+
+
+J9_T8_BATCH = "j9_t8"
+"""436.9 T-JR-10 / T-JR-11 (spec 5.5, addendum 4a-3 2 and 5.3): the 22 jobs of the revision 8
+7.2 hash rule (:func:`p3_hash_jobs`, the first VB line per case of the stored ``main.jsonl``;
+they replace the T-P3-5 20 rows, which have no list) x VBH, VBJ, VBJ0, VB = 88 runs. T-JR-10
+compares VBH with the stored h10 VB lines of the same jobs, T-JR-11 VBJ with VBJ0
+(``jp3_tjr_judge.py t8``); the VB lines are a record (the current code against the stored
+hash). ``--p3-hash-source`` names the stored ``main.jsonl`` (a worktree has none)."""
+J9_T8_SETTINGS = ("VBH", "VBJ", "VBJ0", "VB")
+
+
+def j9_t8_jobs(source: Path | None = None) -> list[dict]:
+    """The :data:`J9_T8_BATCH` jobs (``source`` = the stored ``main.jsonl``, None = default)."""
+    jobs = p3_hash_jobs() if source is None else p3_hash_jobs(source)
+    return [{**job, "setting": setting} for setting in J9_T8_SETTINGS for _, job in jobs]
 
 
 U9_BATCH = "u9_targeted"
@@ -226,6 +389,9 @@ eps {0, 2e-3} = 868 runs; output ``d1.jsonl``, a new file: the VB lines are ③ 
 
 P3_HASH_BATCH = "p3_hash"
 P3_HASH_SOURCE = OUT_DIR / "main.jsonl"
+P3_HASH_SOURCE_OVERRIDE: list[Path | None] = [None]
+"""``--p3-hash-source`` of this run: the stored ``main.jsonl`` the ``j9_t8`` batch reads its 22
+jobs from (None = :data:`P3_HASH_SOURCE`)."""
 P3_HASH_CASES = 22
 """Criteria revision 8 7.2: per case the first VB line of ``main.jsonl`` (r5, ③ off), rerun
 with the VB definition of revision 8 (③ on); ``p3_hash_check.py`` compares the two."""
@@ -252,8 +418,9 @@ def p3_hash_jobs(source: Path = P3_HASH_SOURCE) -> list[tuple[int, dict]]:
 
 RUNTIME_JOB_KEYS = ("mask", "t4h_dir")
 """Job entries ``main`` adds for the worker only (not part of the job identity)."""
-T4H_SETTINGS = ("VB", "LS1", "LS2", "LS3", "LS4")
-"""Criteria 9 T4h (control-expert B): the runs that write a T4h record."""
+T4H_SETTINGS = ("VB", "LS1", "LS2", "LS3", "LS4", *JP3_JUDGED_SETTINGS, *JP3_DIAG_SETTINGS)
+"""Criteria 9 T4h (control-expert B): the runs that write a T4h record (436.9: the VBJ, LSJ,
+VBJ0, VBH and LSH settings too, spec 6.3)."""
 
 
 def job_key(job: dict) -> str:
@@ -387,7 +554,7 @@ def options_of(setting: str, eta_v: float | None = None):
 
     from outrigger_sim.hydraulics.v5_options import HydraulicOptions
 
-    is_flow_on, plant = SETTINGS[setting]
+    is_flow_on, plant = ALL_SETTINGS[setting]
     if eta_v is not None and not is_flow_on:
         raise ValueError(f"setting {setting!r} has no flow limit: eta_v {eta_v} is meaningless")
     if is_flow_on:
@@ -401,8 +568,16 @@ def run_one(job: dict) -> dict:
     """One run in this worker; the record line."""
     t_start = time.perf_counter()
     try:
+        import imu_a_harness
+
+        # before verdict_runs wraps c2.C2Controller: its log stays outermost (P-2)
+        imu_setting = imu_a_harness.install_from_environment()
         import verdict_runs
         from run_m1 import command_stats, event_names
+
+        finished_run: dict = {}
+        if imu_setting.is_active:  # P-5: the plant and controller of the A-type record
+            _keep_finished_run(finished_run)
 
         if job.get("mask") is not None:
             import s9_soil_slope as slope
@@ -449,12 +624,58 @@ def run_one(job: dict) -> dict:
                 "review_record": result.get("review_record"),
                 **{key: result[key] for key in ("overlap_found", "soil_stop_crawler",
                                                 "lock_window_alignment", "controller_tag",
-                                                "head_only_declared", "d1", RESUME_K1_KEY)
+                                                "head_only_declared", "d1", RESUME_K1_KEY,
+                                                HARNESS_HASH_KEY)
                    if key in result},
-                **({} if t4h is None else {"t4h_file": t4h["path"].name})}
+                **({} if t4h is None else {"t4h_file": t4h["path"].name}),
+                **imu_a_harness.line_record(imu_setting),
+                **_a_type_fields(job, imu_setting, finished_run, result.get("controller_tag"))}
     except Exception as exc:  # the batch goes on; the line records the failure
         return {"job": job, "error": repr(exc), "tb": traceback.format_exc()[-3000:],
                 "wall_s": round(time.perf_counter() - t_start, 1)}
+
+
+def _keep_finished_run(store: dict) -> None:
+    """Record only: wrap ``verdict_runs._finish`` (the steady, event and D-1 paths call it by
+    its module name) so ``store`` gets the run's plant and controller; the result is unchanged."""
+    import verdict_runs
+
+    original = verdict_runs._finish
+
+    def _finish(plant, controller, extra, *args, **kwargs):
+        store["plant"], store["controller"] = plant, controller
+        return original(plant, controller, extra, *args, **kwargs)
+
+    verdict_runs._finish = _finish
+
+
+def a_type_record_label(job: dict) -> str:
+    """Readable part of an A-type record name: the D-1 row key with setting and eps, else the
+    T4h name stem (:func:`t4h_file_name`)."""
+    if job.get("d1") is not None:
+        return f"{job['d1']['key']}_{job['setting']}_e{job.get('eps', 0.0)}"
+    return Path(t4h_file_name(job)).stem
+
+
+def _a_type_fields(job: dict, imu_setting, finished_run: dict, controller_tag) -> dict:
+    """P-5 keys of an A-type line (``imua_records.line_fields``): the G5 inputs, and the
+    attitude record when the parent named a record folder (:func:`main`; the ``imua_check``
+    runner keeps its own T4h records and names none). Empty behind the full IMU.
+
+    Raises:
+        RuntimeError: An A-type run whose ``verdict_runs._finish`` was never called.
+    """
+    if not imu_setting.is_active:
+        return {}
+    if "controller" not in finished_run:
+        raise RuntimeError("A-type run: verdict_runs._finish was not called (no record)")
+    import imua_records
+
+    identity = {k: v for k, v in job.items() if k not in RUNTIME_JOB_KEYS}
+    return imua_records.line_fields(
+        finished_run["plant"], finished_run["controller"], label=a_type_record_label(job),
+        identity=identity, controller_tag=controller_tag, imu_sensor=imu_setting.to_meta(),
+        folder=imua_records.record_dir_from_environment())
 
 
 def _check_stored_definition(path: Path, record: dict) -> None:
@@ -481,7 +702,7 @@ def _done_keys(path: Path) -> set[str]:
         RuntimeError: The file holds an M2 run of another M2 law (the job key has no law: it
             would count as done). Archive the file first (``*_m2r3`` precedent).
     """
-    from outrigger_sim.hydraulics.rod_release import FLOW_LIMITED_LAW
+    from outrigger_sim.hydraulics.rod_release import FLOW_LIMITED_LAW, RERUNNABLE_LAWS
 
     if not path.exists():
         return set()
@@ -489,9 +710,9 @@ def _done_keys(path: Path) -> set[str]:
     for line in path.read_text(encoding="utf-8").splitlines():
         record = json.loads(line)
         stored_law = (record.get("hydraulic_options") or {}).get("m2_law", FLOW_LIMITED_LAW)
-        if stored_law != FLOW_LIMITED_LAW:
-            raise RuntimeError(f"{path.name}: M2 law {stored_law!r} is not {FLOW_LIMITED_LAW!r}; "
-                               "archive the file before running this law")
+        if stored_law not in RERUNNABLE_LAWS:  # r6 = 436.9 P3; the options check pairs it
+            raise RuntimeError(f"{path.name}: M2 law {stored_law!r} is not one of "
+                               f"{RERUNNABLE_LAWS}; archive the file before running this law")
         if "error" not in record:
             _check_stored_definition(path, record)
             done.add(job_key(record["job"]))
@@ -502,6 +723,9 @@ D8X_OUT_DIR = ROOT / "06_analysis" / "02_control" / "d8x" / "rc"
 """D8x R-c output folder (``d8x_rules.md`` 9.2 item 2): ``hrx_<k1>.jsonl``."""
 RESUME_K1_KEY = "resume_k1"
 """``resume_k1_record.RECORD_KEY``: the 436.8 record block a line copies from the result."""
+HARNESS_HASH_KEY = "harness_commands_sha256"
+"""The harness' own command hash (the r67 screen hash of a stored grid row, prefix + branch;
+addendum 4a-2 R7 F-A compares it with ``grid_r67_top``). Record only."""
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -527,7 +751,34 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="overlap only: t_a record of this run (436.8 rules rev1 RV1-4); "
                              "written by the VB reference run when missing, read by every "
                              "worker; never the stored v5/overlap_t_a.json")
+    parser.add_argument("--p3-hash-source", type=Path, default=None,
+                        help="j9_t8 only: the stored v5/main.jsonl of the 22-job rule "
+                             "(addendum 4a-3 2; a worktree has none)")
+    parser.add_argument("--jobs-file", type=Path, default=None,
+                        help=f"{J9_V0_SAMPLE_BATCH} only: the fixed V0 sample key file "
+                             "(erratum 2 2-7.1)")
+    import imu_a_harness
+
+    imu_a_harness.add_arguments(parser)
     args = parser.parse_args(argv)
+    imu_setting = imu_a_harness.setting_from_arguments(parser, args)  # exported to the workers
+    if imu_setting.is_active and args.out is None and not args.list:
+        # an A-type line must never land in a stored v5/<batch>.jsonl (or its T4h folder)
+        parser.error("--imu-model inclinometer needs --out (a new output file)")
+    if (args.jobs_file is not None) != (args.batch == J9_V0_SAMPLE_BATCH):
+        parser.error(f"--jobs-file belongs to the {J9_V0_SAMPLE_BATCH} batch (and it needs it)")
+    J9_V0_SAMPLE_FILE[0] = args.jobs_file
+    if args.p3_hash_source is not None:
+        if args.batch != J9_T8_BATCH:
+            parser.error("--p3-hash-source belongs to the j9_t8 batch")
+        import jp3_fixed_inputs
+
+        problem = jp3_fixed_inputs.sha_problem(args.p3_hash_source,
+                                               jp3_fixed_inputs.MAIN_JSONL_SHA256,
+                                               "--p3-hash-source (addendum 4a-4 5)")
+        if problem is not None:
+            parser.error(problem)
+        P3_HASH_SOURCE_OVERRIDE[0] = args.p3_hash_source
     _check_overlap_reference(parser, args)
     if args.group is None and args.k1 is not None:
         parser.error("--k1 belongs to --group H-R-X")
@@ -539,9 +790,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         args.out = args.out or D8X_OUT_DIR / f"hrx_{args.k1}.jsonl"
     if args.settings is not None:
         names = [name for name in args.settings.split(",") if name]
-        unknown = sorted(set(names) - set(SETTINGS))
+        unknown = sorted(set(names) - set(ALL_SETTINGS))
         if not names or unknown:
-            parser.error(f"--settings needs setting names of {sorted(SETTINGS)}, got {unknown or names}")
+            parser.error(f"--settings needs setting names of {sorted(ALL_SETTINGS)}, "
+                         f"got {unknown or names}")
         args.settings = tuple(names)
     return args
 
@@ -632,6 +884,12 @@ def main(argv: list[str] | None = None) -> None:
         job["t4h_dir"] = str(t4h_dir)
     if args.overlap_reference is not None:  # before the pool: the spawned workers inherit it
         os.environ[OVERLAP_REFERENCE_ENV] = str(args.overlap_reference.resolve())
+    import imu_a_harness
+
+    if imu_a_harness.setting_from_environment().is_active:  # P-5: <out stem>_imua/ for workers
+        import imua_records
+
+        imua_records.prepare_record_dir(path, allow_existing=bool(done))
     import verdict_runs
 
     verdict_runs.warm_numba_cache()

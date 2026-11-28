@@ -48,7 +48,11 @@ Env: R79_LEVELS (comma, default L1), R79_SET (default identity), R79_SEEDS (comm
   clipped steps split at the first crawler lift-off ``t_lift_s`` (also recorded),
   ``rod_fallback_reasons`` and, with LC lock events, ``lock_window_alignment``; unset = the former
   runs), R79_T4H_DIR (a folder: a T4h-form record per run, ``T4H_DIR_ENV``; needs
-  R79_V5_SETTING; record only).
+  R79_V5_SETTING; record only), R79_ROD_FAULT_PLAN (X-10, edition 5 6.2a: a
+  ``rod_fault_plan.py`` plan file, one rod sensor fault per job key, injected after the sensor
+  model; needs a ``VBK`` setting and every VBK setting needs it, the plan keys must be the job
+  keys, else exit 2 before any job; records ``rod_fault`` per row and ``rod_fault_plan`` in the
+  meta; unset = the former runs, the module not imported).
 """
 
 from __future__ import annotations
@@ -137,13 +141,14 @@ LEVELS = {
 }
 
 
-ROD_MODELS = ("dyn_map", "harness", "extend_vent")
-"""Rod reading of the L1+ levels (default ``dyn_map``, the other two kept for comparison):
+ROD_MODELS = ("dyn_map", "harness", "extend_vent", "plant_truth")
+"""Rod reading of the L1+ levels (default ``dyn_map``, the others kept for comparison):
 ``dyn_map`` = the dynamics-expert mapping of the RodSidePlant state (``DynMapRodModel``);
 ``harness`` = ``r64.with_two_pressures`` (p_r = p_r0 - Gr / A_ann; after a retraction lock
 p_r0 = p_r0_after_retract, about 31-35 bar, which an extending leg keeps while it moves);
-``extend_vent`` = the same, but a released extending leg reads p_r0_after_extend (2 bar). All three
-keep the net force F_net."""
+``extend_vent`` = the same, but a released extending leg reads p_r0_after_extend (2 bar);
+``plant_truth`` = 436.9 P4, the M2 plant truth ``plant_rod_pressure_Pa()`` (needs a v5 harness
+plant with M2; ``harness_hydraulics.with_plant_truth_pressures``). All keep the net force F_net."""
 DEFAULT_ROD_MODEL = "dyn_map"
 ROD_LAG_S = 0.05
 """tau_v of the moving rod pressure (rod_side_pressure.md 7.3, ``RodSideParams``)."""
@@ -267,9 +272,24 @@ def rod_split_function(rod_model: str):
         return DynMapRodModel()
     if rod_model == "extend_vent":
         return split_extend_vent
+    if rod_model == "plant_truth":
+        coupled_dir = ROOT / "04_scripts" / "04_hydraulic" / "coupled"
+        if str(coupled_dir) not in sys.path:
+            sys.path.insert(0, str(coupled_dir))
+        import harness_hydraulics
+
+        return harness_hydraulics.with_plant_truth_pressures
     import r64_g4_closed_loop as r64
 
     return r64.with_two_pressures
+
+
+def _declare_jp3_sensor_grade(level: SensorLevel) -> None:
+    """436.9 row grade of the J-P3 record (2nd edition 6.1): L0 / L1 ``ideal``, the others
+    their pressure grade. Only with the v5 harness adapter in this process (record only)."""
+    module = sys.modules.get("harness_hydraulics")
+    if module is not None and hasattr(module, "declare_sensor_grade"):
+        module.declare_sensor_grade(level.pressure_grade or "ideal")
 
 
 def case_seed(group: int, seed_index: int, case_index: int) -> int:
@@ -442,15 +462,20 @@ class ActiveRun:
     plant: object | None = None
     applied_before_update: list[np.ndarray] = field(default_factory=list)
     """Controller applied output at every truth row, i.e. after the previous update (v5 n_late)."""
+    rod_fault: object | None = None
+    """X-10 ``rod_fault_plan.RodFaultInjector`` of the run (None without a plan)."""
 
     def after_period(self, plant, ideal, head_area):
-        """Truth row, then the delivered measurements (called before the controller update)."""
+        """Truth row, then the delivered measurements (called before the controller update);
+        a planned rod fault replaces one leg's rod reading after the sensor model (X-10)."""
         self.plant = plant
         phase = "none" if self.ctrl is None else str(self.ctrl.phase)
         self.truth.append(plant, phase, self.probe)
         self.applied_before_update.append(self._applied_output_m_s())
         delivered = self.adapter.deliver(ideal, plant, head_area, self.probe.gyro_samples,
                                          self.probe.sample_times)
+        if self.rod_fault is not None:
+            delivered = self.rod_fault.apply(self.ctrl, delivered)
         self.probe.reset_period()
         return delivered
 
@@ -896,11 +921,12 @@ def run_job(key: str) -> dict:
     # v5 X-1: flow setting and plant options first, so that the LC overlap cut sits inside the
     # ChunkProbe and the r72 recorders that wrap ``_lagged_step`` later in the job
     v5_options = _install_v5_setting()
+    _declare_jp3_sensor_grade(level)
     t4h_dir = _install_t4h_log()
     _install_command_log()
     adapter = SensorAdapter(level, seed, rod_split_function(rod_model),
                             always_split=rod_model != "harness")
-    run = ActiveRun(level, adapter)
+    run = ActiveRun(level, adapter, rod_fault=rod_fault_injector(key))
     _ACTIVE = run
     patches = _Patches()
     restore_candidate = lambda: None  # noqa: E731
@@ -926,13 +952,18 @@ def run_job(key: str) -> dict:
         return out
     out.update(_run_summary(run, plant))
     out["r79"]["recontact_events"] = recontact_summary(base)
-    out.update(_v5_record(v5_options, run, plant))
+    if run.rod_fault is not None:  # X-10: only with a plan (no new key otherwise)
+        out[ROD_FAULT_KEY] = run.rod_fault.record(run.ctrl)
+    v5_record = v5_record_or_mismatch(v5_options, run, plant)
+    out.update(v5_record)
+    if "error" in v5_record:  # 436.9 addendum 4a-5 1 T-JR-14 (가): the line is the record
+        return out
     out[RESUME_K1_KEY] = _resume_k1_record(run.ctrl)  # 436.8 rules 4.2 / 7.2, every setting
     command_hash = _commands_sha256(run.ctrl)
     if command_hash is not None:  # 436.8 rules rev3 R3-E4: the harness-line definition
         out[COMMANDS_SHA256_KEY] = command_hash
     if t4h_dir is not None:
-        out["t4h_file"] = write_t4h(t4h_dir, key, v5_options, run.ctrl, plant)
+        out["t4h_file"] = write_t4h(t4h_dir, key, v5_options, run.ctrl, plant, run.rod_fault)
     if candidate not in (None, "current"):  # spec 424.5: the candidate's own record
         controller = run.ctrl
         fix = getattr(controller, "fix", None)
@@ -1009,6 +1040,129 @@ def _commands_sha256(ctrl) -> str | None:
     return verdict_runs._command_digest(verdict_runs.period_arrays(ctrl)["command"])
 
 
+ROD_FAULT_PLAN_ENV = "R79_ROD_FAULT_PLAN"
+"""X-10 (edition 5 6.2a): a ``rod_fault_plan`` JSON file, one rod sensor fault per job key
+(schema and anchors in ``rod_fault_plan.py``). Unset or empty = the former runs: that module is
+not imported and no row, meta or T4h key is added."""
+ROD_FAULT_PLAN_SHA256_ENV = "R79_ROD_FAULT_PLAN_SHA256"
+"""Set by the parent after :func:`apply_rod_fault_guard`; a worker whose plan file has another
+sha256 (the file changed during the run) refuses its job."""
+ROD_FAULT_SETTING_PREFIX = "VBK"
+"""The common name prefix of the rod-fault settings (a record: the guard judges by the list
+:func:`rod_fault_settings`, audit W15; a unit test checks that the two agree)."""
+ROD_FAULT_GUARD_EXIT = 2
+ROD_FAULT_KEY = "rod_fault"
+ROD_FAULT_PLAN_KEY = "rod_fault_plan"
+_ROD_FAULT_PLANS: dict = {}
+"""Plans read in this process, by path."""
+
+
+def rod_fault_settings() -> tuple[str, ...]:
+    """``run_v5.ROD_FAULT_SETTINGS``: a plan needs one of them and each of them needs a plan."""
+    coupled_dir = ROOT / "04_scripts" / "04_hydraulic" / "coupled"
+    if str(coupled_dir) not in sys.path:
+        sys.path.insert(0, str(coupled_dir))
+    import run_v5
+
+    return tuple(run_v5.ROD_FAULT_SETTINGS)
+
+
+def is_rod_fault_setting(setting: str | None) -> bool:
+    """The setting is in :func:`rod_fault_settings` (list membership, not the name prefix)."""
+    return setting is not None and setting in rod_fault_settings()
+
+
+def _rod_fault_plan_path() -> str | None:
+    return os.environ.get(ROD_FAULT_PLAN_ENV) or None
+
+
+def _rod_fault_plan(path: str):
+    import rod_fault_plan
+
+    if path not in _ROD_FAULT_PLANS:
+        _ROD_FAULT_PLANS[path] = rod_fault_plan.load_plan(path)
+    return _ROD_FAULT_PLANS[path]
+
+
+def _rod_fault_setting_problem() -> str | None:
+    """Why the v5 setting and the plan variable do not belong together (None: they do)."""
+    setting = os.environ.get(V5_SETTING_ENV) or None
+    has_plan = _rod_fault_plan_path() is not None
+    if is_rod_fault_setting(setting) and not has_plan:
+        return f"setting {setting} needs {ROD_FAULT_PLAN_ENV}"
+    if has_plan and not is_rod_fault_setting(setting):
+        return (f"{ROD_FAULT_PLAN_ENV} is set but {V5_SETTING_ENV}={setting!r} is no "
+                f"{ROD_FAULT_SETTING_PREFIX} setting")
+    return None
+
+
+def rod_fault_plan_problems(job_keys: list[str]) -> list[str]:
+    """X-10 identity guard of a run: setting without plan, plan without a rod-fault setting, an
+    unusable or empty plan, plan keys other than the job keys (empty = no problem)."""
+    problem = _rod_fault_setting_problem()
+    if problem is not None:
+        return [problem]
+    path = _rod_fault_plan_path()
+    if path is None:
+        return []
+    import rod_fault_plan
+
+    try:
+        plan = _rod_fault_plan(path)
+    except rod_fault_plan.RodFaultPlanError as exc:
+        return [str(exc)]
+    return plan.key_problems(job_keys)
+
+
+def apply_rod_fault_guard(job_keys: list[str]) -> dict | None:
+    """The parent's X-10 guard before any job: exit :data:`ROD_FAULT_GUARD_EXIT` on a problem;
+    returns the ``rod_fault_plan`` meta block (None without a plan) and pins the plan sha256
+    for the workers.
+
+    Raises:
+        SystemExit: Code 2 with the problems on stderr.
+    """
+    problems = rod_fault_plan_problems(job_keys)
+    if problems:
+        print(f"rod fault plan refused (exit {ROD_FAULT_GUARD_EXIT}): " + "; ".join(problems),
+              file=sys.stderr, flush=True)
+        raise SystemExit(ROD_FAULT_GUARD_EXIT)
+    meta = rod_fault_plan_meta()
+    if meta is not None:
+        os.environ[ROD_FAULT_PLAN_SHA256_ENV] = meta["sha256"]
+    return meta
+
+
+def rod_fault_plan_meta() -> dict | None:
+    """``rod_fault_plan`` meta (path, sha256, n_faults, schema); None without a plan."""
+    path = _rod_fault_plan_path()
+    return None if path is None else _rod_fault_plan(path).meta()
+
+
+def rod_fault_injector(key: str):
+    """The X-10 injector of job ``key`` (None without a plan; nothing imported then).
+
+    Raises:
+        ValueError: Setting and plan do not belong together, the plan file is not the one the
+            parent checked, or the plan has no fault for ``key`` (``RodFaultPlanError``).
+    """
+    problem = _rod_fault_setting_problem()
+    if problem is not None:
+        raise ValueError(problem)
+    path = _rod_fault_plan_path()
+    if path is None:
+        return None
+    import rod_fault_plan
+
+    plan = _rod_fault_plan(path)
+    expected = os.environ.get(ROD_FAULT_PLAN_SHA256_ENV) or None
+    if expected is not None and expected != plan.sha256:
+        raise ValueError(f"rod fault plan {path} sha256 {plan.sha256} is not the checked "
+                         f"{expected}")
+    return rod_fault_plan.RodFaultInjector(plan.fault_for(key), plan.sha256,
+                                           rod_fault_plan.hold_speed_m_s())
+
+
 def t4h_file_name(key: str) -> str:
     return T4H_FILE_CHARACTERS.sub("_", key) + ".npz"
 
@@ -1026,8 +1180,11 @@ def fallback_start_s(events) -> list[float | None]:
     return starts
 
 
-def write_t4h(folder: Path, key: str, options, ctrl, plant) -> str:
-    """The S-4 record of one run (``T4H_DIR_ENV``); returns the file name."""
+def write_t4h(folder: Path, key: str, options, ctrl, plant, rod_fault=None) -> str:
+    """The S-4 record of one run (``T4H_DIR_ENV``); returns the file name. With a planned rod
+    fault (X-10) the meta also holds ``rod_fault`` / ``rod_fault_plan`` and the arrays
+    ``rod_pressure_pre_fault_Pa`` / ``rod_fault_applied``; without one the record is as
+    before."""
     import verdict_runs
 
     period = verdict_runs.period_arrays(ctrl)
@@ -1048,9 +1205,15 @@ def write_t4h(folder: Path, key: str, options, ctrl, plant) -> str:
             "lower_reading_rule": "the run's own monitor lower reading at each update "
                                   "(lower_estimate_N + seal band unless the PRESSURE judge); "
                                   "lower_estimate_N = the value compared with F_min"}
+    extra_arrays = {"lower_reading_N": lower_reading_N, "lower_estimate_N": lower_estimate_N}
+    # X-1: the per-read J-P3 arrays of a ③ revision 5 / 6 run, as run_v5 writes them
+    extra_arrays.update(verdict_runs.jp3_trace_arrays(plant) or {})
+    if rod_fault is not None:
+        meta[ROD_FAULT_KEY] = rod_fault.record(ctrl)
+        meta[ROD_FAULT_PLAN_KEY] = rod_fault_plan_meta()
+        extra_arrays.update(rod_fault.t4h_arrays(period["t"]))
     verdict_runs.write_t4h_record(folder / name, plant, ctrl, period, meta,
-                                  extra_arrays={"lower_reading_N": lower_reading_N,
-                                                "lower_estimate_N": lower_estimate_N})
+                                  extra_arrays=extra_arrays)
     return name
 
 
@@ -1066,6 +1229,24 @@ def _resume_k1_record(controller) -> dict:
     import resume_k1_record
 
     return resume_k1_record.controller_record(controller)
+
+
+LOCK_WINDOW_MISMATCH_ERROR = "LockWindowMismatchError"
+"""``lock_window_alignment.LockWindowMismatchError`` (a ``RuntimeError``): the fallback lock log
+of the monitor and the rebuilt stretches differ."""
+
+
+def v5_record_or_mismatch(options, run: ActiveRun, plant) -> dict:
+    """:func:`_v5_record`, or ``{"error": "LockWindowMismatchError: ..."}`` when the lock-window
+    alignment raises that error (436.9 prelaunch audit N-1, addendum 4a-5 1 T-JR-14 (가): the
+    run's line carries the error, the batch goes on, and the judge reads it as a T-JR-14
+    failure). Any other exception still ends the run as before."""
+    try:
+        return _v5_record(options, run, plant)
+    except RuntimeError as exc:  # LockWindowMismatchError subclasses RuntimeError
+        if type(exc).__name__ != LOCK_WINDOW_MISMATCH_ERROR:
+            raise
+        return {"error": f"{LOCK_WINDOW_MISMATCH_ERROR}: {exc}"}
 
 
 def _v5_record(options, run: ActiveRun, plant) -> dict:
@@ -1092,6 +1273,22 @@ def _v5_record(options, run: ActiveRun, plant) -> dict:
         out["lock_window_alignment"] = verdict_runs.lock_window_record(plant, run.ctrl, period)
     if is_p3_setting(record.get("v5_setting")):
         out.update(j_p3_run_record(record, getattr(run.adapter, "rod_reading_periods", 0)))
+        out.update(run_extend_start_record(getattr(run.ctrl, "config", None)))
+    return out
+
+
+def run_extend_start_record(config) -> dict:
+    """Edition 5 4.6: the run's own ③ rule and, for a hold revision (5 or 6), its revision as
+    the line keys ``run_extend_start_rule`` / ``run_extend_start_revision`` (the replay rows'
+    names, ``j_p3_inputs``); empty for a run without the ③ bound."""
+    two_pressure = getattr(config, "two_pressure", None)
+    if getattr(two_pressure, "extend_start_rule", None) != "tracked_bound":
+        return {}
+    bound = two_pressure.extend_start_bound
+    revision = 4 if bound is None else int(bound.revision)
+    out = {"run_extend_start_rule": "tracked_bound"}
+    if revision >= 5:
+        out["run_extend_start_revision"] = revision
     return out
 
 
@@ -1211,6 +1408,7 @@ def main() -> None:
         print("\n".join(jobs))
         print(len(jobs), "jobs")
         return
+    rod_fault_meta = apply_rod_fault_guard(jobs)  # X-10: exit 2 before any job
     set_parent_placement()
     r72_path = normalise_r72_path()
     out_path = Path(sys.argv[2])
@@ -1231,6 +1429,8 @@ def main() -> None:
             "wall_s": round(time.perf_counter() - t0, 1), "n_jobs": len(jobs)}
     if os.environ.get(V5_SETTING_ENV):  # v5 X-1; the former meta without it
         meta["v5_setting"] = os.environ[V5_SETTING_ENV]
+    if rod_fault_meta is not None:  # X-10; the former meta without a plan
+        meta[ROD_FAULT_PLAN_KEY] = rod_fault_meta
     out_path.write_text(json.dumps({"meta": meta, "results": results}, indent=1, default=float),
                         encoding="utf-8")
     print("done", meta["wall_s"], "s ->", out_path)
