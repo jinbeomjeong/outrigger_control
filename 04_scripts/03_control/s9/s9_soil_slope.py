@@ -1750,7 +1750,8 @@ def rerun_one(case: dict) -> dict:
     result = run_one(case)
     if "error" not in result:
         result["v5"] = v5.run_record(_CAP.get("plant"), _CAP.get("ctrl"),
-                                     harness_commands_sha256=result["run"].get("commands_sha256"))
+                                     harness_commands_sha256=result["run"].get("commands_sha256"),
+                                     record_key=result["id"])
     return result
 
 

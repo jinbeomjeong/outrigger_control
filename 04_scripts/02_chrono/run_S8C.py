@@ -144,6 +144,11 @@ Crawler meta (C-S8-8, R40-6): ``result.json settings.s8.crawler_contact`` ("nsc_
 "nsc_compliant", from ``L2bModel.crawler_contact`` when the S8-L4 work adds it, else rigid) and
 ``crawler_check_passed`` (``L2bModel.crawler_check_passed`` or :data:`CRAWLER_CHECK_PASSED`).
 
+v5 paper A-type IMU (C-1, ``imua_chrono``): ``run|check --imu-model inclinometer --imu-gains <preset>
+--expect-controller <tag>_IMUA`` on L2b cases with the ideal IMU grade gives the inclinometer sensor suite, the
+A-type controller config last, ``controller_meta.imu_sensor``, ``c2_setup.expect_controller`` and
+``imua_attitude.npz`` per case; without the options nothing of it runs.
+
 Outputs ``07_results/S8/<set>[_check]_<stamp>/<case>/``. Units SI (kN only in names / tables).
 """
 
@@ -1618,7 +1623,7 @@ def with_las_off(config):
 
 
 def _controller(case: S8Case, params_ctrl, params_plant, variant: str | None = None, *,
-                soil_off_replay: bool = False, hydraulics=None, las_off: bool = False):
+                soil_off_replay: bool = False, hydraulics=None, las_off: bool = False, imu_a=None):
     """C2 controller of an L2b S8 case.
 
     ``params_ctrl`` is the L1 YAML (C-R11: controller at beta 1.0) and has no
@@ -1627,6 +1632,8 @@ def _controller(case: S8Case, params_ctrl, params_plant, variant: str | None = N
     do not touch the config (bit-identical to the S7 / pre-P-S8-11 path). ``variant``: C-S8-36
     re-approach variant (:func:`with_reapproach_variant`; None = the preset).
     ``soil_off_replay``: option (가), :func:`with_soil_off_replay`. ``las_off``: :func:`with_las_off`.
+    ``imu_a``: v5 paper A-type IMU setting (``imu_a_harness.ImuSetting``, C-1), applied last
+    (:func:`imua_chrono.controller_config`); None = the controller of before.
 
     Returns ``(controller, config, settle_meta, fallback_ratio_meta)``; the last item is the
     ``with_engine_fallback_ratio`` meta (U-S8-61), written to the result as ``fallback_ratio``
@@ -1657,6 +1664,10 @@ def _controller(case: S8Case, params_ctrl, params_plant, variant: str | None = N
     config = with_reapproach_variant(config, variant)
     if soil_off_replay:
         config = with_soil_off_replay(config)
+    if imu_a is not None:  # C-1: the A-type outputs after every other setting (chrono_t45_replay order)
+        import imua_chrono
+
+        config = imua_chrono.controller_config(imu_a, config)
     return (C2Controller.from_params(params_ctrl, config), config, settle_meta,
             fallback_ratio_meta)
 
@@ -1711,11 +1722,14 @@ def g1_event_state(ev: dict[str, Any] | None, state: dict[str, Any], t0: float,
 def job_l2b_s8(case: S8Case, case_dir: Path, *, duration_s: float | None = None,
                flow_limit: dict[str, Any] | None = None,
                hydraulics: dict[str, Any] | None = None, las_off: bool = False,
-               expect_controller: str | None = None):
+               expect_controller: str | None = None, imu_a: dict[str, Any] | None = None):
     """Run one L2b S8 case (module docstring). ``flow_limit``: settings of the shared-pump flow limit
     (``FlowLimitSetting.to_dict``), on from the end of the crawler settle; None = off, nothing below
     runs differently. ``las_off``: the controller with LAS-b off (``--las-off``, :data:`LAS_OFF_PRESET`).
     ``expect_controller`` (D8x rows): the batch's ``--expect-controller``, recorded in ``result.json d8x``.
+    ``imu_a``: v5 paper A-type IMU (``imua_chrono.to_settings`` form, C-1): inclinometer sensor suite, the A-type
+    controller config last, the ``_IMUA`` tag check, ``controller_meta.imu_sensor`` and ``imua_attitude.npz``;
+    None = nothing of it runs (the case of before).
     Returns (summary, run_meta)."""
     import numpy as np
 
@@ -1731,6 +1745,14 @@ def job_l2b_s8(case: S8Case, case_dir: Path, *, duration_s: float | None = None,
 
     bcase = case.base
     sc = bcase.scenario
+    imu_setting = None
+    if imu_a is not None:  # C-1, before any Chrono step
+        import imua_chrono
+
+        imu_setting = imua_chrono.from_settings(imu_a)
+        imua_chrono.check_imu_grade(case.case_id, sc.grade)
+        if bcase.k2_row is not None or bcase.d8x_row is not None:
+            raise SystemExit(f"{case.case_id}: the A-type IMU is not defined on D8x / K-2 rows")
     ev = case.event_spec()
     patch_legs = (ev["leg"],) if ev and ev["kind"] == "settle" else ()
     model, patches, params, params_ctrl, over, plant_meta, (pose, floor_pose, normal) = \
@@ -1760,11 +1782,14 @@ def job_l2b_s8(case: S8Case, case_dir: Path, *, duration_s: float | None = None,
     t0 = float(model.system.GetChTime())
     engine = L2bEngine(model, imu_method="chrono_point")
     leg_sensors = st.leg_sensor_config_for(sc, t0) if bcase.sensor_model else LegSensorConfig()
-    suite = SensorSuite(imu_config_for_grade(sc.grade, sample_period_s=s6c.IMU_SAMPLE_PERIOD_S),
-                        leg_sensors, seed=sc.seed)
+    if imu_setting is None:
+        suite = SensorSuite(imu_config_for_grade(sc.grade, sample_period_s=s6c.IMU_SAMPLE_PERIOD_S),
+                            leg_sensors, seed=sc.seed)
+    else:  # C-1: inclinometer on the error-free raw IMU (G-e), the row's leg sensors and seed
+        suite = imua_chrono.sensor_suite(imu_setting, leg_sensors, sc.seed, s6c.IMU_SAMPLE_PERIOD_S)
     c2, config, settle_meta, fallback_ratio_meta = _controller(case, params_ctrl, params,
                                                                hydraulics=v5_options,
-                                                               las_off=las_off)
+                                                               las_off=las_off, imu_a=imu_setting)
     k2_block = None
     dhat_rec = s6c.k2c.DhatWindowRecorder(model) if bcase.k2_row is not None else None  # rev1 4, read only
     if bcase.k2_row is not None:  # K-2 V-6: the built controller holds the row's arm / gate / tag (rules I-10)
@@ -1793,6 +1818,10 @@ def job_l2b_s8(case: S8Case, case_dir: Path, *, duration_s: float | None = None,
     has_own_check = bcase.k2_row is not None or bcase.d8x_row is not None
     run_ctrl = s6c.run_controller_record(c2.config, v5_options, None if has_own_check else expect_controller)
     s6c.check_run_controller(case.case_id, run_ctrl)
+    imu_rec = None
+    if imu_setting is not None:  # C-1: the _IMUA tag equals --expect-controller as a string
+        imua_chrono.check_tag(case.case_id, run_ctrl["controller_tag"], expect_controller)
+        imu_rec = imua_chrono.AttitudeRecorder(c2, s6c.IMU_SAMPLE_PERIOD_S)
     controller = c2
     forced = None
     if ev and ev["kind"] == "retract":
@@ -1974,6 +2003,8 @@ def job_l2b_s8(case: S8Case, case_dir: Path, *, duration_s: float | None = None,
     def observe_end(meas, command):
         observe(meas, command)
         state["last_t"] = meas.t_s
+        if imu_rec is not None:  # C-1 attitude record (record only)
+            imu_rec(meas, command)
 
     c2_meta = st.c2_config_meta(config)
     expect = st.expected_reanchor(sc, c2_meta["reanchor_direction"])
@@ -2141,6 +2172,18 @@ def job_l2b_s8(case: S8Case, case_dir: Path, *, duration_s: float | None = None,
 
         summary["v5_hydraulics"] = {**v5_meta, "records": plant_records(model.actuator)}
         summary["hydraulics_record"] = v5_release_record(model.actuator, pads)
+    if imu_setting is not None:  # C-1 keys only on A-type rows
+        summary["controller_meta"] = imua_chrono.controller_meta(imu_setting, ctl_meta)
+        summary["c2_setup"] = {"expect_controller": run_ctrl["expect_controller"]}
+        with np.load(case_dir / "pads.npz", allow_pickle=False) as pads_npz:
+            truth = {k: np.asarray(pads_npz[k]) for k in ("t", "body_quat_wxyz", "F_pressure",
+                                                          "F_pressure_min_interval")}
+        summary[imua_chrono.RECORD_FILE_KEY] = imu_rec.write(
+            case_dir, truth, setting=imu_setting, controller_tag=run_ctrl["controller_tag"],
+            identity={"runner": "run_S8C", "engine": "L2b_NSC", "case": case.case_id, "seed": sc.seed,
+                      "duration_s": duration_s, "hydraulics": hydraulics, "flow_limit": flow_limit,
+                      "las_off": las_off, imua_chrono.SETTING_KEY: imu_a},
+            F_min_N=float(c2.geometry.F_min_N))
     engine.close()
     return summary, run_meta
 
@@ -3014,8 +3057,12 @@ def job_case(case, case_dir):
                 flow_kw["las_off"] = True
             if s.get("expect_controller"):  # D8x / K-2 batches and, since 436.8 Q-2, any batch with the option
                 flow_kw["expect_controller"] = s["expect_controller"]
+            if s.get("imu_a"):  # C-1 (v5 paper A-type IMU); key only with --imu-model inclinometer
+                flow_kw["imu_a"] = s["imu_a"]
             summary, run_meta = job_l2b_s8(c, d, duration_s=s.get("duration_s"), **flow_kw)
         else:
+            if s.get("imu_a"):
+                raise SystemExit(f"{case.case_id}: the A-type IMU (C-1) is wired on L2b cases only")
             own_check = c.base.d8x_row is not None or c.base.k2_row is not None  # their L1 rows ran without it
             summary, run_meta = s6c.job_bundle_c(c.base, d, duration_s=s.get("duration_s"),
                                                  expect_controller=None if own_check
@@ -3329,13 +3376,26 @@ def run_batch(cases: list[S8Case], *, tag: str, layout: str, check: bool, durati
               flow_limit: dict[str, Any] | None = None,
               hydraulics: dict[str, Any] | None = None, las_off: bool = False,
               d8x: dict[str, Any] | None = None, k2: dict[str, Any] | None = None,
-              batch_dir: Path | None = None, expect_controller: str | None = None):
+              batch_dir: Path | None = None, expect_controller: str | None = None,
+              imu_a: Any = None):
     """``expect_controller`` (436.8 Q-2, other sets): passed to every case, ``batch_meta.json expect_controller``.
+    ``imu_a``: v5 paper A-type IMU setting (``imu_a_harness.ImuSetting``, C-1; L2b cases only): passed to every case
+    (``imua_chrono.to_settings``), ``batch_meta.json imu_sensor``; None = no key, the batch of before.
     ``d8x``: :func:`d8x_preflight` record (D8x sets only): ``batch_meta.json d8x`` and the expected controller
     tag passed to every case. ``k2``: :func:`k2_preflight` record (K-2 V-6): ``batch_meta.json k2``, its expected
     tag passed to every case; rows of two arms in one batch are refused."""
     from outrigger_sim.batch import Case
 
+    if imu_a is not None:  # C-1: L2b cases with the ideal IMU grade, no D8x / K-2 rows (before any Chrono step)
+        import imua_chrono
+
+        off_l2b = [c.case_id for c in cases if c.engine != "L2b_NSC"]
+        if off_l2b:
+            raise SystemExit(f"--imu-model inclinometer on L2b cases only: {off_l2b}")
+        for c in cases:
+            imua_chrono.check_imu_grade(c.case_id, c.base.scenario.grade)
+            if c.base.k2_row is not None or c.base.d8x_row is not None:
+                raise SystemExit(f"{c.case_id}: the A-type IMU is not defined on D8x / K-2 rows")
     if las_off:  # the controller block of L2b cases only (job_l2b_s8); L1 twins would run LAS-b on
         off_l2b = [c.case_id for c in cases if c.engine != "L2b_NSC"]
         if off_l2b:
@@ -3389,6 +3449,9 @@ def run_batch(cases: list[S8Case], *, tag: str, layout: str, check: bool, durati
     if expect_controller is not None and d8x is None and k2 is None:  # key only with the option
         meta["expect_controller"] = expect_controller
         flow_settings["expect_controller"] = expect_controller
+    if imu_a is not None:  # C-1 keys only with --imu-model inclinometer
+        meta["imu_sensor"] = imu_a.to_meta()
+        flow_settings["imu_a"] = imua_chrono.to_settings(imu_a)
     (batch_dir / "batch_meta.json").write_text(json.dumps(s6c._plain(meta), indent=1), "utf-8")
     table = {c.case_id: c for c in cases}
     jobs = [Case(c.case_id, {"duration_s": duration_s if check else None, **flow_settings})
@@ -4361,7 +4424,15 @@ def main(argv):
                          "reproduction of a result before the LAS-b switch or the LAS-off pair of a LAS-b "
                          "run (spec 436.9). Recorded as las_off in the batch and case meta")
     s6c.k2c.add_arguments(ap, pad_zeta=False)  # K-2 V-6: --k2, --k1-order-gate (--set k2_v6 only)
+    import imua_chrono
+
+    imua_chrono.add_arguments(ap)  # C-1: --imu-model / --imu-gains (absent = no attribute, nothing changes)
     args = ap.parse_args(argv)
+    imu_a = imua_chrono.setting_of_args(ap, args, args.expect_controller)
+    if imu_a is not None and args.action not in ("run", "check"):
+        raise SystemExit("--imu-model inclinometer only with run / check")
+    if imu_a is not None and (args.case_set in st.D8X_SETS or args.case_set == s6c.k2c.V6_SET):
+        raise SystemExit("--imu-model inclinometer: not on the D8x / K-2 sets")
     if args.las_off and args.action not in ("run", "check"):
         raise SystemExit(f"{LAS_OFF_OPTION} only with run / check")
     flow_setting = flow_setting_from_args(args)
@@ -4557,13 +4628,14 @@ def main(argv):
     if args.action == "check":
         run_batch(cases, tag=tag, layout=args.workers, check=True,
                   duration_s=args.duration, flow_limit=flow_limit, hydraulics=hydraulics,
-                  las_off=args.las_off, d8x=d8x, k2=k2, batch_dir=k2_dir, expect_controller=general_expect)
+                  las_off=args.las_off, d8x=d8x, k2=k2, batch_dir=k2_dir, expect_controller=general_expect,
+                  imu_a=imu_a)
         return
     if not args.approved:
         raise SystemExit("S8 main run needs the user's confirmation: add --approved")
     run_batch(cases, tag=tag, layout=args.workers, check=False, duration_s=0.0,
               flow_limit=flow_limit, hydraulics=hydraulics, las_off=args.las_off, d8x=d8x, k2=k2,
-              batch_dir=k2_dir, expect_controller=general_expect)
+              batch_dir=k2_dir, expect_controller=general_expect, imu_a=imu_a)
 
 
 if __name__ == "__main__":
