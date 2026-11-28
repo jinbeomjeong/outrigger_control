@@ -230,7 +230,7 @@ def stubbed(monkeypatch):
                         lambda row, folders, label: {"row": "r", "phase": "p", "group": "g"})
     monkeypatch.setattr(ed8, "is_base_pass", lambda metric: True)
 
-    def fake_pair(base_row, candidate_row, folders):
+    def fake_pair(base_row, candidate_row, folders, *, j7_closed_list=False):
         calls.append(candidate_row["commands_sha256"])
         return {"fail": candidate_row["commands_sha256"] == "fail", "j11_state": "입력 없음"}
 
@@ -239,7 +239,8 @@ def stubbed(monkeypatch):
 
 
 def slot_line(n_candidates: int = 3) -> dict:
-    return {"slot": "s1", "job": r12(0.0125, "VBN"), "v0_pair": {"job": r12(0.0125)},
+    return {"source": "a_phase", "slot": "s1", "job": r12(0.0125, "VBN"),
+            "v0_pair": {"job": r12(0.0125)},
             "aa_order": [r12(0.025 * (i + 1)) for i in range(n_candidates)]}
 
 

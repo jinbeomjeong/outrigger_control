@@ -26,6 +26,19 @@ the stage 8 judgement (second alias by hash before any count, k_N recomputed fro
 A/A values, "해당 없음" per layer, not judgeable when G' has no opportunity at all).
 
 Status order (spec 10): failed > setting_defect > not_judgeable > pass.
+
+Edition 9 implementation (436.9 판 9, not sealed; ``ed9_design/control_d1_rule/report.md``,
+``ed9_design/stats_aa_j7/report.md``, edition 8 closing judgement 4.1):
+
+* G' slot identity (closing 4.1, a judge defect of T8''''): a slot is (source, slot key), the
+  string :func:`slot_id`; the rules read the ``slot`` field of a slot or unit as that identity
+  and refuse a repeated one (:func:`stage5_selection`, :func:`heldout_judgement`).
+* A/A pairing (stats 2.2): :data:`PAIRING_OWN_LAYER` is the edition 8 7.4 reading (the first
+  of three candidates in the slot's own layer); :data:`PAIRING_BASE_LAYER` takes the first
+  candidate of the slot's order and counts it in the slot's base V0(o) layer, no retry (a
+  pre-treatment covariate; the candidate's own layer is a record).
+* Record mode (stats "위임 필요 python"): :func:`aa_breakdown` counts x and n of the decided
+  pairs per layer and per source, phase, shape and item group (a record, never a status).
 """
 from __future__ import annotations
 
@@ -71,6 +84,17 @@ CP_CONFIDENCE = 0.95
 CP_STOP_UPPER = 0.025
 K_E = 1
 JEFFREYS_PRIOR = 0.5
+SLOT_ID_SEPARATOR = "|"
+""":func:`slot_id`: ``<source>|<slot key>`` (a source label holds no separator, so the id is
+unique whenever (source, slot key) is)."""
+PAIRING_OWN_LAYER = "own_layer_three_tries"
+"""Edition 8 spec 7.4: the first of at most three candidates in the slot's own layer."""
+PAIRING_BASE_LAYER = "base_layer_first"
+"""Edition 9 design (stats 2.2): the first candidate, counted in the slot's base layer."""
+PAIRINGS = (PAIRING_OWN_LAYER, PAIRING_BASE_LAYER)
+BREAKDOWN_DIMENSIONS = ("source", "phase_condition", "phase_candidate", "shape", "item_group")
+""":func:`aa_breakdown`: the record keys a slot's ``record`` carries (``item_group`` from the
+decided candidate's ``aa_groups``)."""
 
 
 class RuleInputError(ValueError):
@@ -339,9 +363,33 @@ def minimum_detectable_rate(n_units: int, k: int, power: float = MDE_POWER) -> f
 
 
 # ------------------------------------------------------------------------------ G' stage 5
+def slot_id(source: str, slot_key: str) -> str:
+    """The identity of a G' slot (edition 8 closing 4.1): ``<source>|<slot key>``.
+
+    Raises:
+        RuleInputError: A source label holding :data:`SLOT_ID_SEPARATOR` or an empty one.
+    """
+    if not source or SLOT_ID_SEPARATOR in str(source):
+        raise RuleInputError(f"slot source {source!r}")
+    return f"{source}{SLOT_ID_SEPARATOR}{slot_key}"
+
+
+def _refuse_repeated(ids: Iterable[str], what: str) -> None:
+    seen: set[str] = set()
+    repeated: set[str] = set()
+    for item in ids:
+        if item in seen:
+            repeated.add(item)
+        seen.add(item)
+    if repeated:
+        examples = sorted(repeated)[:2]
+        raise RuleInputError(f"{len(repeated)} repeated {what} ids, e.g. {examples}")
+
+
 SLOT_FIELDS = ("slot", "first_alias", "layer", "base_pass", "aa_candidates", "aa_order_length")
-"""``aa_order_length``: the number of A/A candidates of the slot in the sealed key file
-(``len(aa_order)``); the tries a slot needs are ``min(3, aa_order_length)``."""
+"""``slot``: the slot identity (:func:`slot_id`, unique over the input); ``aa_order_length``:
+the number of A/A candidates of the slot in the sealed key file (``len(aa_order)``, or of its
+same-shape order); the tries a slot needs are ``min(3, aa_order_length)``."""
 CANDIDATE_FIELDS = ("layer", "hash_equal", "aa_fail")
 """A candidate's ``layer`` is the judge tool's own 6.3 reading of the candidate V0 line
 (``reapproach_starts``), never a value the runner passed."""
@@ -363,6 +411,35 @@ def _checked_slot(slot: Mapping) -> Mapping:
         if missing or candidate["layer"] not in LAYERS:
             raise RuleInputError(f"slot {slot['slot']!r}: A/A candidate {missing or 'layer'}")
     return slot
+
+
+def aa_pair_base_layer(slot: Mapping) -> dict:
+    """Edition 9 design (stats 2.2, :data:`PAIRING_BASE_LAYER`): the first candidate of the
+    slot's order is its A/A pair, counted in the slot's base layer whatever the candidate's
+    own layer (``candidate_layer``, a record); no retry.
+
+    ``state``: ``pair`` (an opportunity), ``same_hash`` (excluded, a record, no next try),
+    ``candidate_not_run`` (the candidate line is missing: never read as "no opportunity"),
+    ``none_in_layer`` (the order is empty: no A/A candidate at all, a record).
+
+    Raises:
+        RuleInputError: The chosen pair has no boolean ``aa_fail``.
+    """
+    provided = list(slot["aa_candidates"][:1])
+    ignored = max(0, len(slot["aa_candidates"]) - 1)
+    if not provided:
+        state = "none_in_layer" if slot["aa_order_length"] == 0 else "candidate_not_run"
+        return {"state": state, "tries": 0, "crossed": [], "ignored_after": 0}
+    candidate = provided[0]
+    crossed = [1] if candidate["layer"] != slot["layer"] else []
+    common = {"tries": 1, "crossed": crossed, "candidate_layer": candidate["layer"],
+              "ignored_after": ignored}
+    if candidate["hash_equal"] is True:
+        return {"state": "same_hash", **common, "same_layer_after": False}
+    if not isinstance(candidate["aa_fail"], bool):
+        raise RuleInputError(f"slot {slot['slot']!r}: A/A pair 1 without aa_fail")
+    return {"state": "pair", **common, "aa_fail": candidate["aa_fail"],
+            "aa_groups": list(candidate.get("aa_groups") or [])}
 
 
 def required_tries(slot: Mapping) -> int:
@@ -405,7 +482,9 @@ def aa_pair_of(slot: Mapping, *, any_layer: bool = False) -> dict:
             raise RuleInputError(f"slot {slot['slot']!r}: A/A pair {tries} without aa_fail")
         return {"state": "pair", "tries": tries, "crossed": crossed,
                 "aa_fail": candidate["aa_fail"], "ignored_after": len(later),
-                **({"same_hash": same_hash} if same_hash else {})}
+                **({"same_hash": same_hash} if same_hash else {}),
+                **({"aa_groups": list(candidate["aa_groups"] or [])}
+                   if "aa_groups" in candidate else {})}
     if same_hash:
         return {"state": "same_hash", "tries": same_hash[-1], "crossed": crossed,
                 "same_hash": same_hash, "ignored_after": 0, "same_layer_after": False}
@@ -420,17 +499,54 @@ def aa_summary(slots: list[Mapping], pairs: Mapping[str, dict]) -> dict:
     """Stats Q2-d record: per slot layer the same-hash slots, those with a later same-layer
     candidate, the crossed tries and the slots without an A/A pair in their layer."""
     out = {layer: {"same_hash_slots": 0, "same_hash_with_same_layer_after": 0,
-                   "crossed_tries": 0, "none_in_layer_slots": 0, "pairs": 0}
+                   "crossed_tries": 0, "none_in_layer_slots": 0, "pairs": 0,
+                   "candidate_not_run_slots": 0}
            for layer in LAYERS}
     for slot in slots:
         pair, counts = pairs[slot["slot"]], out[slot["layer"]]
         counts["crossed_tries"] += len(pair["crossed"])
         counts["pairs"] += pair["state"] == "pair"
         counts["none_in_layer_slots"] += pair["state"] == "none_in_layer"
+        counts["candidate_not_run_slots"] += pair["state"] == "candidate_not_run"
         if pair["state"] == "same_hash":
             counts["same_hash_slots"] += 1
             counts["same_hash_with_same_layer_after"] += bool(pair.get("same_layer_after"))
     return out
+
+
+def aa_breakdown(slots: Iterable[Mapping], pairs: Mapping[str, dict]) -> dict:
+    """Record mode (stats "위임 필요 python"; never a status): per slot layer, the decided A/A
+    pairs (state ``pair`` of a slot whose base passes) counted as ``n`` and their failures as
+    ``x``, by each of :data:`BREAKDOWN_DIMENSIONS`.
+
+    A slot's ``record`` gives ``source``, ``phase_condition``, ``phase_candidate`` and
+    ``shape``; ``item_group`` counts a pair once in every group of its ``aa_groups`` (the
+    groups of the decided candidate's failed and recorded items), so its ``x`` is the pairs
+    showing that group and its ``n`` the layer's pairs. A slot without a ``record`` is counted
+    under ``"unknown"``.
+    """
+    out: dict[str, dict] = {layer: {"n": 0, "x": 0, **{name: {} for name in
+                                                        BREAKDOWN_DIMENSIONS}}
+                            for layer in LAYERS}
+    for slot in slots:
+        pair = pairs[slot["slot"]]
+        if not slot["base_pass"] or pair["state"] != "pair":
+            continue
+        layer = out[slot["layer"]]
+        layer["n"] += 1
+        layer["x"] += pair["aa_fail"]
+        record = slot.get("record") or {}
+        for name in BREAKDOWN_DIMENSIONS[:-1]:
+            cell = layer[name].setdefault(str(record.get(name, "unknown")), {"n": 0, "x": 0})
+            cell["n"] += 1
+            cell["x"] += pair["aa_fail"]
+        for group in pair.get("aa_groups") or []:
+            layer["item_group"].setdefault(group, {"n": 0, "x": 0})["x"] += 1
+    for layer in out.values():
+        for cell in layer["item_group"].values():
+            cell["n"] = layer["n"]
+    return out
+
 
 def _layer_counts(slots: list[Mapping], pairs: Mapping[str, dict], merged: bool) -> dict:
     counts = {layer: {"n": 0, "x_aa": 0, "n_aa": 0} for layer in LAYERS}
@@ -444,31 +560,54 @@ def _layer_counts(slots: list[Mapping], pairs: Mapping[str, dict], merged: bool)
     return counts
 
 
-def stage5_selection(slots: Iterable[Mapping]) -> dict:
+def _pair_of(slot: Mapping, pairing: str) -> dict:
+    if pairing == PAIRING_BASE_LAYER:
+        return aa_pair_base_layer(slot)
+    return aa_pair_of(slot)
+
+
+def stage5_selection(slots: Iterable[Mapping], *, pairing: str = PAIRING_OWN_LAYER) -> dict:
     """Spec 7.3 step order and 7.4 / 7.5 on the stage 5 V0 slots.
 
     A slot's A/A pair counts only when its condition V0 passes (a unit needs a passing base,
     6.1). Order: (1) drop the first aliases, count n_E, n_N; (2) n_E < 16 merges E into N;
     (3) n_N < 200 (after merging) is not judgeable; (4a) E not merged: A/A failures >= 2
     stop, n_AA,E = 0 merges E into N; (4b) N (merged values): n_AA,N = 0 stops, CP95 > 0.025
-    stops; (5) k_N (Jeffreys predictive), k_E = 1.
+    stops; (5) k_N (Jeffreys predictive), k_E = 1. ``pairing`` (:data:`PAIRINGS`) chooses the
+    A/A pair rule; with :data:`PAIRING_BASE_LAYER` a passing slot whose candidate was not run
+    makes the selection not judgeable (after the counts, which stay a record).
 
     Returns:
         The ``ho_k_selection`` record: ``status`` (``frozen`` / ``stop`` / ``not_judgeable``),
         ``reasons``, ``merged`` and why, per layer ``n``, ``x_aa``, ``n_aa``, ``cp95``, ``k``,
-        ``mde80``, the first aliases and the A/A pair records.
+        ``mde80``, the first aliases, the A/A pair records, ``slot_count`` (= the input
+        slots) and the record mode ``aa_breakdown``.
+
+    Raises:
+        RuleInputError: A missing or malformed field, a repeated slot identity or an unknown
+            ``pairing``.
     """
+    if pairing not in PAIRINGS:
+        raise RuleInputError(f"pairing {pairing!r}")
     checked = [_checked_slot(slot) for slot in slots]
+    _refuse_repeated((slot["slot"] for slot in checked), "slot")
     aliases = [slot["slot"] for slot in checked if slot["first_alias"]]
     kept = [slot for slot in checked if not slot["first_alias"]]
-    pairs = {slot["slot"]: aa_pair_of(slot) for slot in kept}
+    pairs = {slot["slot"]: _pair_of(slot, pairing) for slot in kept}
     before = _layer_counts(kept, pairs, merged=False)
     merged_why = "n_E < 16" if before[LAYER_E]["n"] < N_MIN_E else None
     record = {"first_aliases": aliases, "n_before_merge": {k: v["n"] for k, v in before.items()},
               "slot_layers": {slot["slot"]: slot["layer"] for slot in kept},
               "aa_pairs": pairs, "aa_summary": aa_summary(kept, pairs), "reasons": [],
-              "mde80_definition": MDE80_DEFINITION}
+              "mde80_definition": MDE80_DEFINITION, "pairing": pairing,
+              "slot_count": len(checked), "aa_breakdown": aa_breakdown(kept, pairs)}
     counts = _layer_counts(kept, pairs, merged=merged_why is not None)
+    not_run = [slot["slot"] for slot in kept
+               if slot["base_pass"] and pairs[slot["slot"]]["state"] == "candidate_not_run"]
+    if not_run:
+        record["candidate_not_run"] = not_run
+        return _selection(record, "not_judgeable", merged_why, counts,
+                          [f"{len(not_run)} passing slots: the A/A candidate was not run"])
     if counts[LAYER_N]["n"] < N_MIN_N:
         return _selection(record, "not_judgeable", merged_why, counts,
                           [f"n_N {counts[LAYER_N]['n']} < {N_MIN_N}"])
@@ -480,10 +619,12 @@ def stage5_selection(slots: Iterable[Mapping]) -> dict:
         if e_counts["n_aa"] == 0:
             merged_why = "n_AA,E = 0"
             counts = _layer_counts(kept, pairs, merged=True)
-    if merged_why is not None and AA_MATCH_LAYERS == "merged":
+    if (merged_why is not None and AA_MATCH_LAYERS == "merged"
+            and pairing == PAIRING_OWN_LAYER):
         pairs = {slot["slot"]: aa_pair_of(slot, any_layer=True) for slot in kept}
         record["aa_pairs"] = pairs
         record["aa_summary"] = aa_summary(kept, pairs)
+        record["aa_breakdown"] = aa_breakdown(kept, pairs)
         counts = _layer_counts(kept, pairs, merged=True)
     n_counts = counts[LAYER_N]
     if n_counts["n_aa"] == 0:
@@ -533,14 +674,20 @@ def heldout_judgement(units: Iterable[Mapping], selection: Mapping,
     no opportunity after the second alias is "해당 없음" (judged, 0 opportunities); G' with no
     opportunity at all is not judgeable.
 
+    A unit's ``slot`` is the slot identity of :func:`slot_id` (closing 4.1: the layer lookup,
+    the first aliases and the merge row key all read it); ids and slots must be unique.
+
     Raises:
-        RuleInputError: A missing field, a slot not in the selection, or a selection that is
-            not ``frozen``.
+        RuleInputError: A missing field, a repeated unit id or slot, a slot not in the
+            selection, or a selection that is not ``frozen``.
     """
     if selection.get("status") != "frozen":
         raise RuleInputError(f"ho_k_selection status {selection.get('status')!r}")
     if not isinstance(selection.get("first_aliases"), list):
         raise RuleInputError("ho_k_selection without the first_aliases list")
+    units = list(units)
+    _refuse_repeated((unit.get("id") for unit in units), "held-out unit")
+    _refuse_repeated((unit.get("slot") for unit in units), "held-out slot")
     first_aliases = set(selection["first_aliases"])
     census = set(census_hashes)
     first_alias, second_alias, kept = [], [], []
@@ -576,7 +723,7 @@ def heldout_judgement(units: Iterable[Mapping], selection: Mapping,
         status = "not_judgeable"
     else:
         status = "pass"
-    return {"status": status, "first_aliases_left_out": first_alias,
+    return {"status": status, "unit_count": len(units), "first_aliases_left_out": first_alias,
             "second_aliases": second_alias, "layers": layers,
             "merged_units": merged_units["merged"]}
 

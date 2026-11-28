@@ -173,19 +173,20 @@ def test_aa_shape_record_counts_decided_pairs_only() -> None:
         job["twin"].update(depth_m=depth, ramp_s=ramp)
         return job
 
-    lines = [{"slot": "a", "v0_pair": {"job": shaped(0.025, 0.05)},
+    # key-file lines carry their source (edition 9: slots are (source, slot), closing 4.1)
+    lines = [{"source": "b_shape", "slot": "a", "v0_pair": {"job": shaped(0.025, 0.05)},
               "aa_order": [shaped(0.030, 0.04)]},
-             {"slot": "b", "v0_pair": {"job": shaped(0.030, 0.04)},
+             {"source": "b_shape", "slot": "b", "v0_pair": {"job": shaped(0.030, 0.04)},
               "aa_order": [shaped(0.030, 0.04), shaped(0.025, 0.05)]},
-             {"slot": "c", "v0_pair": {"job": shaped(0.030, 0.04)},
+             {"source": "b_shape", "slot": "c", "v0_pair": {"job": shaped(0.030, 0.04)},
               "aa_order": [shaped(0.025, 0.05)]},
-             {"slot": "d", "v0_pair": {"job": shaped(0.030, 0.04)},
+             {"source": "b_shape", "slot": "d", "v0_pair": {"job": shaped(0.030, 0.04)},
               "aa_order": [shaped(0.025, 0.05)]}]
-    slots = [{"slot": name, "base_pass": name != "d"} for name in "abcd"]
-    selection = {"aa_pairs": {"a": {"state": "pair", "tries": 1, "aa_fail": True},
-                              "b": {"state": "pair", "tries": 2, "aa_fail": False},
-                              "c": {"state": "same_hash", "tries": 1},
-                              "d": {"state": "pair", "tries": 1, "aa_fail": True}}}
+    slots = [{"slot": f"b_shape|{name}", "base_pass": name != "d"} for name in "abcd"]
+    selection = {"aa_pairs": {"b_shape|a": {"state": "pair", "tries": 1, "aa_fail": True},
+                              "b_shape|b": {"state": "pair", "tries": 2, "aa_fail": False},
+                              "b_shape|c": {"state": "same_hash", "tries": 1},
+                              "b_shape|d": {"state": "pair", "tries": 1, "aa_fail": True}}}
     record = ed8.aa_shape_record(lines, slots, selection)
     assert record["harsher"] == {"pairs": 1, "failures": 1}
     assert record["milder"] == {"pairs": 1, "failures": 0}

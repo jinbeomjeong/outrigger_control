@@ -53,6 +53,22 @@ Sub-commands (every one writes ``--out``, a new path, never overwritten):
               10, no J-P3 breach, no ③ rev 7 condition breach.
 ``l1ref``     The four L1 reference runs (``L1_VBN0``, ``L1_VBN``, ``L1a_VBN0``,
               ``L1a_VBN``): the edition 7 ``l1ref`` reading with the edition 8 tags.
+``aa-candidates``  Edition 9 design (not a judgement): per held-out slot the A/A candidate
+              of ``--rule-set`` (its index in ``aa_order`` and whether a stage 5 batch ran it),
+              so the slots whose candidate was never run can be listed for a run.
+
+Edition 9 implementation (436.9 판 9, not sealed; ``ed9_design/control_d1_rule/report.md``,
+``ed9_design/stats_aa_j7/report.md``, edition 8 closing judgement 4.1):
+
+* Slot identity (closing 4.1, every place of its table): a G' slot and a held-out unit are
+  ``rules.slot_id(source, slot)``; stage 5 and 8 assert one record per key-file line.
+* ``--rule-set`` (``census``, ``stage5``, ``heldout``, ``aa-candidates``; :data:`RULE_SETS`):
+  ``ed8`` = the T8'''' readings (default); ``ed8_j7a`` = ``ed8`` with the J7 closed list;
+  ``ed9`` = the J7 closed list, the base-layer A/A pair (first candidate, no retry) and the
+  same-shape candidate order. The J7 closed list (:data:`J7_CLOSED_LIST`) turns a J7 failure
+  of a listed one-off warning into a record in C-J (i), the A/A pairs and G' alike.
+* Stage 5 record mode: ``aa_breakdown`` (x, n per layer and per source, phase, shape and item
+  group, :data:`ITEM_GROUPS`) in every ``stage5`` report.
 
 ======  ==================  ====================================================================
 exit    status              meaning
@@ -94,6 +110,7 @@ import math
 import sys
 import traceback
 from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -160,6 +177,48 @@ record), the table label ``VB`` stays for J1 .. J10, SA-4 and R15."""
 AA_ITEM_SCOPE = {"items": "C-J (i) J1..J11", "own_setting_items": dict(AA_OWN_SETTING_ITEMS),
                  "structural_no_input": ["J9", "J11"],
                  "basis": "control_nb1_decision.md 1.4"}
+
+# ------------------------------------------------------------------------------ edition 9 rules
+J7_CLOSED_LIST = ("WARN_D1_IMU_GYRO_MISSING", "WARN_D1_IMU_INPUT_MISSING")
+"""J7 A (user decision 2026-11-28, decision_log 4 "436.9 판 9 설계 방향"): the closed list of
+one-off D1'' input warnings (``two_pressure.py`` ``_event_once`` at most once per line, no
+command or state depends on them). A J7 failure whose event name is listed is a record; a
+warning outside the list still fails. Never widened after the seal (stats 1.2)."""
+
+
+@dataclass(frozen=True)
+class RuleSet:
+    """One reading of the A/A pairs and of J7 (``--rule-set``).
+
+    Attributes:
+        name: The CLI name.
+        pairing: ``rules.PAIRING_OWN_LAYER`` (edition 8 7.4) or ``rules.PAIRING_BASE_LAYER``.
+        is_same_shape_order: The A/A candidate order keeps only the candidates of the
+            condition's shape (stats 3.1; a no-op for ``a_phase`` and ``c_fs`` slots).
+        is_j7_closed_list: :data:`J7_CLOSED_LIST` failures are records.
+    """
+
+    name: str
+    pairing: str
+    is_same_shape_order: bool
+    is_j7_closed_list: bool
+
+
+RULE_SETS = {
+    "ed8": RuleSet("ed8", rules.PAIRING_OWN_LAYER, False, False),
+    "ed8_j7a": RuleSet("ed8_j7a", rules.PAIRING_OWN_LAYER, False, True),
+    "ed9": RuleSet("ed9", rules.PAIRING_BASE_LAYER, True, True),
+}
+"""``ed8``: T8'''' with the slot identity fixed (the default); ``ed8_j7a``: the edition 9 smoke
+step "J7 A on the edition 8 pairs"; ``ed9``: the edition 9 design (not sealed)."""
+DEFAULT_RULE_SET = "ed8"
+ITEM_GROUPS = {"closed_list_warning": "J7 of a J7_CLOSED_LIST warning (failed or recorded)",
+               "fault": "J4 (final not ready) or J7 of a FAULT_* event",
+               "continuous": "J2, J5, J6, J8",
+               "other": "any other failed item"}
+"""Stage 5 record mode item groups (stats "목록 경고 / FAULT / 연속 항목"); a pair counts once in
+each group its failed or recorded items fall in."""
+CONTINUOUS_ITEMS = frozenset({"J2", "J5", "J6", "J8"})
 ED8_SETTINGS_EXPECTED = {
     "probe_k1_scale_settings": {"scale_mid_min_piston_travel_m": 5e-05},
     "r8": {"stiffness_warning_range": [0.8, 3.6],
@@ -351,8 +410,51 @@ def is_base_pass(v0_metric: Mapping) -> bool:
     return True
 
 
+def _j7_event_of_text(text: str) -> str:
+    """The event name of an ``ed7._item_text`` text of a J7 item (``"J7 fail: <detail>"``)."""
+    import jp3_ed7_rules as rules7
+
+    return rules7.j7_event_name(str(text).split(": ", 1)[-1])
+
+
+def apply_j7_closed_list(table: dict) -> list[dict]:
+    """J7 A on a ``_full_items`` table, in place: a J7 failure whose event name is in
+    :data:`J7_CLOSED_LIST` becomes a record (``j7_closed_list``). Returns the changed items."""
+    import jp3_ed7_rules as rules7
+
+    changed = []
+    for part in table.values():
+        for item in part["items"]:
+            if item["item"] != "J7" or item["kind"] != "fail":
+                continue
+            if rules7.j7_event_name(str(item["detail"])) not in J7_CLOSED_LIST:
+                continue
+            item["kind"] = "record"
+            item["j7_closed_list"] = True
+            changed.append(item)
+    return changed
+
+
+def item_groups(failed_items: Iterable[str], closed_list_records: Iterable[str]) -> list[str]:
+    """The :data:`ITEM_GROUPS` of one pair's failed item texts and J7 closed-list records."""
+    groups = {"closed_list_warning"} if list(closed_list_records) else set()
+    for text in failed_items:
+        name = str(text).split(" ", 1)[0]
+        event = _j7_event_of_text(text) if name == "J7" else ""
+        if name == "J7" and event in J7_CLOSED_LIST:
+            groups.add("closed_list_warning")
+        elif name == "J4" or (name == "J7" and event.startswith("FAULT")):
+            groups.add("fault")
+        elif name in CONTINUOUS_ITEMS:
+            groups.add("continuous")
+        else:
+            groups.add("other")
+    return sorted(groups)
+
+
 def unit_item_verdicts(treatment: list[dict], references: list[dict], *,
-                       own_setting_items: Mapping[str, str] | None = None) -> dict:
+                       own_setting_items: Mapping[str, str] | None = None,
+                       j7_closed_list: bool = False) -> dict:
     """The C-J (i) items of every treatment metric (label :data:`TREATMENT_LABEL`) against the
     reference metric of the same (row, phase) (label :data:`V0_LABEL`): J1 .. J11 with the
     edition 7 J7 and reading (1), S8 SA-4 and the R15 worsening (both R15 phases).
@@ -363,10 +465,13 @@ def unit_item_verdicts(treatment: list[dict], references: list[dict], *,
     fails, ``not_judgeable`` is not judgeable, a ``record`` goes to ``own_setting_records``.
     None: the census and G' reading, unchanged.
 
+    ``j7_closed_list`` (J7 A, :func:`apply_j7_closed_list`): the listed J7 failures become
+    records, kept per unit in ``closed_list_records``; False is the T8'''' reading.
+
     Returns:
         ``units``: ``(row, phase)`` -> ``failed_items`` / ``not_judgeable_items`` /
-        ``own_setting_records``; ``no_reference``: the (row, phase) without a reference;
-        ``r15``: the worsening entry.
+        ``own_setting_records`` / ``closed_list_records``; ``no_reference``: the (row, phase)
+        without a reference; ``r15``: the worsening entry.
     """
     import jp3_ed6_judge as ed6
     import jp3_ed7_judge as ed7
@@ -381,6 +486,7 @@ def unit_item_verdicts(treatment: list[dict], references: list[dict], *,
     table = base._full_items(rows_by, (TREATMENT_LABEL,), V0_LABEL)
     ed7.replace_j7(table, rows_by, V0_LABEL)
     ed6.apply_reading_1(table, rows_by, V0_LABEL)
+    closed_list = apply_j7_closed_list(table) if j7_closed_list else []
     if own:
         table[TREATMENT_LABEL]["items"] = [item for item in table[TREATMENT_LABEL]["items"]
                                            if item["item"] not in own]
@@ -392,8 +498,12 @@ def unit_item_verdicts(treatment: list[dict], references: list[dict], *,
     r15 = base.r15_worsening(rows_by)
     units: dict[tuple[str, str], dict] = {
         (m["row"], str(m["phase"])): {"failed_items": [], "not_judgeable_items": [],
-                                      "own_setting_records": []}
+                                      "own_setting_records": [], "closed_list_records": []}
         for m in treatment}
+    for item in closed_list:
+        unit = units.get((item["row"], str(item["phase"])))
+        if unit is not None:
+            unit["closed_list_records"].append(ed7._item_text(item))
     for item in table[TREATMENT_LABEL]["items"]:
         unit = units.get((item["row"], str(item["phase"])))
         if unit is not None and own and item["item"] in own and item["kind"] == "record":
@@ -525,8 +635,9 @@ def _extend(basis: dict, other: Mapping, prefix: str) -> None:
 
 
 def cj_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict],
-             folders: tuple[Path, ...]) -> dict:
-    """C-J (5.2): the VBN units (i), the LSN line counts (ii) and J-P3 (iii)."""
+             folders: tuple[Path, ...], *, j7_closed_list: bool = False) -> dict:
+    """C-J (5.2): the VBN units (i), the LSN line counts (ii) and J-P3 (iii); J7 A on (i)
+    with ``j7_closed_list`` (the LSN counts (ii) keep their reading)."""
     import ed8_key_lists as keys
     import jp3_ed6_judge as ed6
     import jp3_ed7_judge as ed7
@@ -558,7 +669,7 @@ def cj_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict
     if ls_unjudged:
         basis["not_judgeable"].append(f"C-J (ii) not-judgeable items: {len(ls_unjudged)}")
     vb = [m for m in metrics if m["setting"] == TREATMENT_LABEL]
-    verdicts = unit_item_verdicts(vb, v0_metrics)
+    verdicts = unit_item_verdicts(vb, v0_metrics, j7_closed_list=j7_closed_list)
     units = []
     v0_metric_of = {(m["row"], str(m["phase"])): m for m in v0_metrics}
     for (line, row), v0_row in zip(pairs, v0_rows, strict=True):
@@ -888,15 +999,20 @@ def aa_shape_record(lines: Iterable[Mapping], slots: Iterable[Mapping],
                     selection: Mapping) -> dict:
     """Stats Q-3 record (user decision 2026-11-27): the decided A/A pairs (state ``pair`` of
     a slot whose condition passes) whose candidate's event shape differs from the
-    condition's, by :func:`shape_severity`, with their A/A failures."""
-    base_pass = {slot["slot"]: slot["base_pass"] for slot in slots}
+    condition's, by :func:`shape_severity`, with their A/A failures. Slots are matched by
+    :func:`line_slot_id` (closing 4.1) and the candidate is read from the slot's own order
+    (``aa_jobs``, the same-shape order under ``ed9``)."""
+    slot_of = {slot["slot"]: slot for slot in slots}
     out = {name: {"pairs": 0, "failures": 0}
            for name in ("harsher", "milder", "not_comparable")}
     for line in lines:
-        pair = (selection.get("aa_pairs") or {}).get(line["slot"])
-        if not pair or pair["state"] != "pair" or not base_pass.get(line["slot"]):
+        identity = line_slot_id(line)
+        slot = slot_of.get(identity)
+        pair = (selection.get("aa_pairs") or {}).get(identity)
+        if not pair or pair["state"] != "pair" or slot is None or not slot["base_pass"]:
             continue
-        severity = shape_severity(effective_shape(line["aa_order"][pair["tries"] - 1]),
+        jobs = slot.get("aa_jobs") or line["aa_order"]
+        severity = shape_severity(effective_shape(jobs[pair["tries"] - 1]),
                                   effective_shape(line["v0_pair"]["job"]))
         if severity == "same":
             continue
@@ -988,6 +1104,7 @@ def judge_census(args: argparse.Namespace) -> dict:
     step = gate.checked_step(args.step_done, [args.rows])
     selection_input = pinned(args.selection_keys, "selection_keys")
     selection = json.loads(Path(args.selection_keys).read_text(encoding="utf-8"))
+    rule_set = RULE_SETS[args.rule_set]
     rows = gate.read_rows(args.rows)
     matched, problems = match_rows([line["job"] for line in document["lines"]], rows)
     if problems:
@@ -999,7 +1116,8 @@ def judge_census(args: argparse.Namespace) -> dict:
     by_stage: dict[str, list] = {stage: [] for stage in rules.STAGES}
     for line, row in zip(document["lines"], matched, strict=True):
         by_stage[line["stage"]].append((line, row))
-    stages = {"C-J": cj_stage(by_stage["C-J"], v0_by_job, folders),
+    stages = {"C-J": cj_stage(by_stage["C-J"], v0_by_job, folders,
+                              j7_closed_list=rule_set.is_j7_closed_list),
               "C-S": cs_stage(by_stage["C-S"], v0_by_job, folders),
               "C-D": cd_stage(by_stage["C-D"], folders, grid_keys, grid),
               "C-G": cg_stage(by_stage["C-G"], folders, grid)}
@@ -1013,6 +1131,7 @@ def judge_census(args: argparse.Namespace) -> dict:
     if identity:
         outcome["basis"]["setting_defects"].insert(0, f"identity: {len(identity)} lines")
     report = {"rule": "jp3_remedy_spec_v8_rules.md 5, 6, 9, 10 (census), path 1, T8",
+              "rule_set": rule_set.name,
               "inputs": {"keys": keys_input, "rows": step, "v0": v0_input,
                          "grid_keys": grid_input,
                          "selection_keys": selection_input},
@@ -1086,14 +1205,15 @@ def stored_cluster_hashes(grid_keys: Mapping, grid: GridStore) -> dict[str, set[
 
 
 def aa_pair_verdict(base_row: Mapping, candidate_row: Mapping,
-                    folders: tuple[Path, ...]) -> dict:
+                    folders: tuple[Path, ...], *, j7_closed_list: bool = False) -> dict:
     """7.4 with the control-expert NB-1 reading: the candidate V0 judged as the treatment
     against the condition V0 with the C-J (i) items (the candidate takes the condition's row
-    and phase), J11 scoped by the candidate's own setting (:data:`AA_OWN_SETTING_ITEMS`).
+    and phase), J11 scoped by the candidate's own setting (:data:`AA_OWN_SETTING_ITEMS`);
+    J7 A with ``j7_closed_list``.
 
     Returns:
-        ``fail`` (bool) and ``j11_state`` (the J11 record of the candidate, "입력 없음" expected;
-        None when J11 made no record).
+        ``fail`` (bool), ``j11_state`` (the J11 record of the candidate, "입력 없음" expected;
+        None when J11 made no record) and the record-mode ``groups`` (:func:`item_groups`).
 
     Raises:
         SettingDefect: The candidate is not a V0 line without options, or the two lines have
@@ -1111,13 +1231,15 @@ def aa_pair_verdict(base_row: Mapping, candidate_row: Mapping,
         raise SettingDefect("A/A pair groups differ")
     treatment["row"], treatment["phase"] = reference["row"], reference["phase"]
     verdicts = unit_item_verdicts([treatment], [reference],
-                                  own_setting_items=AA_OWN_SETTING_ITEMS)
+                                  own_setting_items=AA_OWN_SETTING_ITEMS,
+                                  j7_closed_list=j7_closed_list)
     unit = verdicts["units"][(reference["row"], str(reference["phase"]))]
     if unit["not_judgeable_items"] or verdicts["no_reference"]:
         raise NotJudgeable(f"A/A pair not judgeable: {unit['not_judgeable_items'][:2]}")
     records = [record["detail"] for record in unit["own_setting_records"]
                if record["item"] == "J11"]
-    return {"fail": bool(unit["failed_items"]), "j11_state": records[0] if records else None}
+    return {"fail": bool(unit["failed_items"]), "j11_state": records[0] if records else None,
+            "groups": item_groups(unit["failed_items"], unit["closed_list_records"])}
 
 
 def aa_item_fail(base_row: Mapping, candidate_row: Mapping, folders: tuple[Path, ...]) -> bool:
@@ -1125,48 +1247,98 @@ def aa_item_fail(base_row: Mapping, candidate_row: Mapping, folders: tuple[Path,
     return aa_pair_verdict(base_row, candidate_row, folders)["fail"]
 
 
+def line_slot_id(line: Mapping) -> str:
+    """The slot identity of a held-out key-file line (closing 4.1: (source, slot))."""
+    return rules.slot_id(line["source"], line["slot"])
+
+
+def shape_label(shape: tuple[float, float]) -> str:
+    return f"d{shape[0]:g}_r{shape[1]:g}"
+
+
+def aa_order_of(line: Mapping, rule_set: RuleSet) -> list[tuple[int, dict]]:
+    """The A/A candidate order of a key-file line as (index in ``aa_order``, job): the whole
+    ``aa_order``, or with :attr:`RuleSet.is_same_shape_order` only the candidates whose
+    :func:`effective_shape` is the condition's (stats 3.1; key order kept)."""
+    order = list(enumerate(line["aa_order"]))
+    if not rule_set.is_same_shape_order:
+        return order
+    condition_shape = effective_shape(line["v0_pair"]["job"])
+    return [(index, job) for index, job in order if effective_shape(job) == condition_shape]
+
+
+def _slot_record(line: Mapping, candidate_job: Mapping | None) -> dict:
+    """Record-mode keys of one slot (:data:`jp3_ed8_rules.BREAKDOWN_DIMENSIONS`)."""
+    import jp3_ed7_judge as ed7
+
+    condition_job = line["v0_pair"]["job"]
+    record = {"source": line["source"], "phase_condition": ed7.phase_of(condition_job),
+              "phase_candidate": "none", "shape": "none"}
+    if candidate_job is not None:
+        record["phase_candidate"] = ed7.phase_of(candidate_job)
+        record["shape"] = (f"{shape_label(effective_shape(condition_job))}->"
+                           f"{shape_label(effective_shape(candidate_job))}")
+    return record
+
+
 def slot_inputs(line: Mapping, rows_by: Mapping[str, dict], folders: tuple[Path, ...],
-                cluster_hashes: Mapping[str, set[str]]) -> dict:
+                cluster_hashes: Mapping[str, set[str]],
+                rule_set: RuleSet = RULE_SETS[DEFAULT_RULE_SET]) -> dict:
     """One stage 5 slot for ``jp3_ed8_rules.stage5_selection``.
 
-    The candidate layers are this tool's 6.3 reading of each candidate V0 line
-    (``reapproach_starts``), never a runner value. The candidates are the lines run, in key
-    order, up to the first one missing; ``aa_order_length`` lets the rules refuse a slot whose
-    needed tries were not run (stats Q2-c). Only the decided candidate is judged (the first of
-    the slot's layer, :func:`aa_pair_verdict`, its J11 record in ``aa_j11_state``); a
-    candidate run beyond it gets no ``aa_fail`` (ignored, recorded by the rules). A missing
-    condition V0 line is not judgeable."""
+    The slot is :func:`line_slot_id` (source, slot). The candidate layers are this tool's
+    6.3 reading of each candidate V0 line (``reapproach_starts``), never a runner value. The
+    candidates are :func:`aa_order_of`: with the own-layer pairing the lines run, in that
+    order, up to the first one missing (``aa_order_length`` lets the rules refuse a slot
+    whose needed tries were not run, stats Q2-c); with the base-layer pairing only the first
+    (none when its line was not run: the rules make it ``candidate_not_run``). Only the
+    decided candidate is judged (:func:`aa_pair_verdict`, its J11 record in
+    ``aa_j11_state``); a candidate run beyond it gets no ``aa_fail``. A missing condition V0
+    line is not judgeable."""
     import ed8_key_lists as keys
     import jp3_ed7_judge as ed7
     import run_v5
 
+    identity = line_slot_id(line)
     condition = rows_by.get(run_v5.job_key(line["v0_pair"]["job"]))
     if condition is None or "error" in condition:
-        raise NotJudgeable(f"slot {line['slot']}: no condition V0 line")
+        raise NotJudgeable(f"slot {identity}: no condition V0 line")
     layer = layer_of(line["job"], keys.main_line_starts(condition))
     cluster = keys._cluster_of(line["v0_pair"]["job"]).key
     is_alias = condition.get("commands_sha256") in cluster_hashes.get(cluster, set())
     base_metric = ed7.metric_of(dict(condition), folders, V0_LABEL)
-    candidates, is_decided = [], False
-    for job in line["aa_order"][:rules.AA_MAX_TRIES]:
+    order = aa_order_of(line, rule_set)
+    is_base_pairing = rule_set.pairing == rules.PAIRING_BASE_LAYER
+    tries = 1 if is_base_pairing else rules.AA_MAX_TRIES
+    candidates, is_decided, decided_job = [], False, None
+    for _, job in order[:tries]:
         found = rows_by.get(run_v5.job_key(job))
         if found is None:
             break  # the runner did not run it (the rules check the needed tries)
         if "error" in found:
-            raise NotJudgeable(f"slot {line['slot']}: an A/A candidate line is an error line")
+            raise NotJudgeable(f"slot {identity}: an A/A candidate line is an error line")
         same = found.get("commands_sha256") == condition.get("commands_sha256")
         candidate_layer = layer_of(job, keys.main_line_starts(found))
-        may_pair = candidate_layer == layer or rules.AA_MATCH_LAYERS == "merged"
+        may_pair = (is_base_pairing or candidate_layer == layer
+                    or rules.AA_MATCH_LAYERS == "merged")
         verdict = {"fail": None, "j11_state": None}
         if may_pair and not is_decided:
             is_decided = not (same and rules.AA_SAME_HASH_TRIES_NEXT)
+            decided_job = job
             if not same:
-                verdict = aa_pair_verdict(condition, found, folders)
+                verdict = aa_pair_verdict(condition, found, folders,
+                                          j7_closed_list=rule_set.is_j7_closed_list)
         candidates.append({"layer": candidate_layer, "hash_equal": same,
-                           "aa_fail": verdict["fail"], "aa_j11_state": verdict["j11_state"]})
-    return {"slot": line["slot"], "first_alias": is_alias, "layer": layer,
+                           "aa_fail": verdict["fail"], "aa_j11_state": verdict["j11_state"],
+                           "aa_groups": list(verdict.get("groups") or [])})
+    record_job = decided_job
+    if record_job is None and order:
+        record_job = order[0][1]
+    return {"slot": identity, "first_alias": is_alias, "layer": layer,
             "base_pass": is_base_pass(base_metric), "aa_candidates": candidates,
-            "aa_order_length": len(line["aa_order"])}
+            "aa_order_length": len(order), "aa_jobs": [job for _, job in order],
+            "aa_order_indices": [index for index, _ in order],
+            "record": _slot_record(line, record_job)}
 
 
 def aa_j11_states(slots: Iterable[Mapping]) -> dict[str, int]:
@@ -1188,6 +1360,7 @@ def judge_stage5(args: argparse.Namespace) -> dict:
 
     document, keys_input = sealed_lines(args.keys, "heldout_keys")
     grid_input = pinned(args.grid_keys, "grid_keys")
+    rule_set = RULE_SETS[args.rule_set]
     if len(args.step_done) != len(args.v0_rows):
         raise NotJudgeable("one --step-done per --v0-rows")
     steps = [gate.checked_step(done, [rows]) for done, rows in
@@ -1199,6 +1372,7 @@ def judge_stage5(args: argparse.Namespace) -> dict:
         basis["setting_defects"].append(f"identity: {len(identity)} lines")
     basis["not_judgeable"] += stage5_completeness(args.v0_rows, args.keys)  # (c)
     report = {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8",
+              "rule_set": rule_set.name,
               "inputs": {"keys": keys_input, "grid_keys": grid_input, "v0_rows": steps},
               "identity_defects": identity}
     if basis["setting_defects"] or basis["not_judgeable"]:
@@ -1208,11 +1382,30 @@ def judge_stage5(args: argparse.Namespace) -> dict:
                     for folder in ed7.t4h_folders_of(path, gate.read_rows(path)))
     grid = GridStore(args.grid_root)
     hashes = stored_cluster_hashes(json.loads(Path(args.grid_keys).read_text("utf-8")), grid)
-    slots = [slot_inputs(line, rows_by, folders, hashes) for line in document["lines"]]
-    selection = rules.stage5_selection(slots)
+    slots = [slot_inputs(line, rows_by, folders, hashes, rule_set)
+             for line in document["lines"]]
+    selection = rules.stage5_selection(slots, pairing=rule_set.pairing)
+    check_stage5_record_count(selection, len(document["lines"]))
     return {**report, **selection, "status_basis": basis,
             "aa_item_scope": AA_ITEM_SCOPE, "aa_j11_states": aa_j11_states(slots),
             "aa_shape_record": aa_shape_record(document["lines"], slots, selection)}
+
+
+class RecordCountError(RuntimeError):
+    """The judge's own records do not cover the key file (a tool error, exit 3)."""
+
+
+def check_stage5_record_count(selection: Mapping, key_lines: int) -> None:
+    """Closing 4.1 (2): one slot record per key-file line (``slot_count``, the kept slots'
+    ``slot_layers`` plus the first aliases).
+
+    Raises:
+        RecordCountError: Another count (a merged identity would hide a slot).
+    """
+    layered = len(selection.get("slot_layers") or {}) + len(selection.get("first_aliases") or [])
+    if selection.get("slot_count") != key_lines or layered != key_lines:
+        raise RecordCountError(f"stage 5 records {selection.get('slot_count')} / {layered}, "
+                               f"key-file lines {key_lines}")
 
 
 STAGE5_BATCHES = ("ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3")
@@ -1248,6 +1441,7 @@ def judge_heldout(args: argparse.Namespace) -> dict:
     import run_v5
 
     document, keys_input = sealed_lines(args.keys, "heldout_keys")
+    rule_set = RULE_SETS[args.rule_set]
     selection_input = gate.pinned_input(args.selection, args.selection_sha256, "ho_k_selection")
     selection = json.loads(Path(args.selection).read_text(encoding="utf-8"))
     steps = {"rows": gate.checked_step(args.step_done, [args.rows]),
@@ -1263,27 +1457,34 @@ def judge_heldout(args: argparse.Namespace) -> dict:
     folders = tuple(ed7.t4h_folders_of(args.rows, [r for r in rows if "error" not in r]))
     folders += tuple(ed7.t4h_folders_of(args.v0_rows, list(v0.values())))
     basis, units, faults = _basis(), [], []
+    skipped = 0
     for line, row in zip(document["lines"], matched, strict=True):
+        identity = line_slot_id(line)
         condition = v0.get(run_v5.job_key(line["v0_pair"]["job"]))
         if row is None or "error" in row or condition is None:
-            basis["not_judgeable"].append(f"slot {line['slot']}: a line missing or error")
+            basis["not_judgeable"].append(f"slot {identity}: a line missing or error")
+            skipped += 1
             continue
         reference = ed7.metric_of(dict(condition), folders, V0_LABEL)
         treatment = ed7.metric_of(dict(row), folders, TREATMENT_LABEL)
         treatment["row"], treatment["phase"] = reference["row"], reference["phase"]
-        verdicts = unit_item_verdicts([treatment], [reference])
+        verdicts = unit_item_verdicts([treatment], [reference],
+                                      j7_closed_list=rule_set.is_j7_closed_list)
         unit = verdicts["units"][(reference["row"], str(reference["phase"]))]
         if unit["not_judgeable_items"]:
-            basis["not_judgeable"].append(f"slot {line['slot']}: not-judgeable items")
-        units.append({"id": line["slot"], "slot": line["slot"],
+            basis["not_judgeable"].append(f"slot {identity}: not-judgeable items")
+        units.append({"id": identity, "slot": identity,
                       "commands_sha256": row.get("commands_sha256"),
                       "base_pass": is_base_pass(reference),
                       "treatment_fail": bool(unit["failed_items"]),
                       "failed_items": unit["failed_items"], "line": row})
         missing = ed6.missing_keys(dict(row), ed6.GRID_REQUIRED_KEYS)
         reasons = None if missing else ed6.fault_reasons(dict(row))
-        faults.append({"slot": line["slot"], "fault_reasons": reasons})
+        faults.append({"slot": identity, "fault_reasons": reasons})
     judged = rules.heldout_judgement(units, selection, census_hashes)
+    if judged["unit_count"] + skipped != len(document["lines"]):
+        raise RecordCountError(f"held-out units {judged['unit_count']}, key-file lines "
+                               f"{len(document['lines'])}")
     fault_basis("G'", faults, basis)
     good = [row for row in rows if "error" not in row]
     jp3 = jp3_of(good, folders)
@@ -1296,6 +1497,7 @@ def judge_heldout(args: argparse.Namespace) -> dict:
     if identity:
         basis["setting_defects"].insert(0, f"identity: {len(identity)} lines")
     return {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.6 (held-out G'), path 1, T8",
+            "rule_set": rule_set.name,
             "inputs": {"keys": keys_input, "selection": selection_input, **steps},
             **judged, "J-P3": jp3, "identity_defects": identity, "faults": faults,
             "records": {"jx": heldout_jx(judged, units)},
@@ -1370,9 +1572,55 @@ def judge_l1ref(args: argparse.Namespace) -> dict:
     return report
 
 
+# ------------------------------------------------------------------------------ edition 9 lists
+STAGE5_RUN_INDICES = (0, 1, 2)
+"""The ``aa_order`` indices the edition 8 stage 5 batches ran (``ed8_heldout_v0`` index 0,
+``ed8_heldout_aa2`` 1, ``ed8_heldout_aa3`` 2; ``run_v5.ED8_HELDOUT_AA_BATCHES``)."""
+
+
+def aa_candidate_list(document: Mapping, rule_set: RuleSet) -> dict:
+    """Per key-file line the decided A/A candidate of ``rule_set`` before any run: the first
+    of :func:`aa_order_of` under the base-layer pairing (the own-layer pairing decides on
+    the run layers, so it lists its first three). A record of the key file only.
+
+    Returns:
+        ``slots`` (identity, source, the candidate ``aa_order`` indices and jobs, whether the
+        stage 5 batches ran them), per source counts and ``not_run_jobs`` (the jobs a run must
+        add, slot order).
+    """
+    tries = 1 if rule_set.pairing == rules.PAIRING_BASE_LAYER else rules.AA_MAX_TRIES
+    slots, not_run_jobs = [], []
+    counts: dict[str, dict[str, int]] = {}
+    for line in document["lines"]:
+        chosen = aa_order_of(line, rule_set)[:tries]
+        indices = [index for index, _ in chosen]
+        is_run = bool(chosen) and all(index in STAGE5_RUN_INDICES for index in indices)
+        slots.append({"slot": line_slot_id(line), "source": line["source"],
+                      "aa_order_indices": indices, "jobs": [job for _, job in chosen],
+                      "run_in_stage5": is_run})
+        source_counts = counts.setdefault(line["source"], {"slots": 0, "not_run": 0})
+        source_counts["slots"] += 1
+        if not is_run:
+            source_counts["not_run"] += 1
+            not_run_jobs += [job for index, job in chosen if index not in STAGE5_RUN_INDICES]
+    return {"rule_set": rule_set.name, "slot_count": len(slots), "by_source": counts,
+            "not_run_jobs": not_run_jobs, "slots": slots}
+
+
+def judge_aa_candidates(args: argparse.Namespace) -> dict:
+    """``aa-candidates`` (module docstring): a list, never a judgement (``pass`` = written)."""
+    document, keys_input = sealed_lines(args.keys, "heldout_keys")
+    listing = aa_candidate_list(document, RULE_SETS[args.rule_set])
+    if listing["slot_count"] != len(document["lines"]):
+        raise RecordCountError(f"{listing['slot_count']} listed, {len(document['lines'])} lines")
+    return {"rule": "edition 9 design: stats_aa_j7/report.md 2.2, 3.1 (a list, not a "
+                    "judgement)", "inputs": {"keys": keys_input}, **listing,
+            "status_basis": _basis(), "status": "pass"}
+
+
 # ------------------------------------------------------------------------------ CLI
 COMMANDS = {"census": judge_census, "stage5": judge_stage5, "heldout": judge_heldout,
-            "cases": judge_cases, "l1ref": judge_l1ref}
+            "cases": judge_cases, "l1ref": judge_l1ref, "aa-candidates": judge_aa_candidates}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -1398,7 +1646,12 @@ def _parser() -> argparse.ArgumentParser:
     l1ref = commands.add_parser("l1ref")
     l1ref.add_argument("--rows", type=Path, action="append", required=True)
     l1ref.add_argument("--step-done", type=Path, required=True)
-    for command in (census, stage5, heldout, cases, l1ref):
+    candidates = commands.add_parser("aa-candidates")
+    candidates.add_argument("--keys", type=Path, required=True)
+    for command in (census, stage5, heldout, candidates):
+        command.add_argument("--rule-set", choices=sorted(RULE_SETS), default=DEFAULT_RULE_SET,
+                             help="A/A pairing and J7 reading (edition 9 design; default ed8)")
+    for command in (census, stage5, heldout, cases, l1ref, candidates):
         command.add_argument("--out", type=Path, required=True,
                              help="report JSON, a new path outside the judge worktree")
     return parser

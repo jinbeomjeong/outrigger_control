@@ -301,9 +301,14 @@ def test_other_gates_are_the_t8ppp_source() -> None:
     assert CHANGED_DEFINITIONS <= names
 
 
+T8PPPP_COMMIT = "7ea782323c427917709ecbb365a58044449beac2"
+"""The judge commit T8'''' these changes made (edition 8 closing judgement 5)."""
+
+
 def test_changes_since_t8ppp_are_the_gate_and_tests_only() -> None:
-    changed = set(_git("diff", "--name-only", T8PPP_COMMIT, "HEAD").splitlines())
-    changed |= set(_git("diff", "--name-only", T8PPP_COMMIT).splitlines())  # + working tree
+    """The T8'''' commit against T8''' (a fixed range: the edition 9 branch grows from T8''''
+    and changes the judge again, which is not this check's subject)."""
+    changed = set(_git("diff", "--name-only", T8PPP_COMMIT, T8PPPP_COMMIT).splitlines())
     for path in sorted(path for path in changed if path):
         assert path == GATE_PATH or path.startswith("05_tests/"), path
 
