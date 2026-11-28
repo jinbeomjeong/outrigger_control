@@ -1,0 +1,161 @@
+--- C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5_resume_4368\rev26_run2\run_judgement_path2_rev26b.ps1
++++ run_j2_path2.ps1
+@@ -21,11 +21,12 @@
+ $ErrorActionPreference = 'Continue'
+ 
+ $Repo = 'C:\workspace\outrigger_control'
+-$WT = 'C:\workspace\outrigger_control\.claude\worktrees\rev26-t26b'
++$WT = 'C:\workspace\outrigger_control\.claude\worktrees\imua-ta'
+ Set-Location -LiteralPath $WT
+-$M4 = '74c27846cbfab498bd59340d1eaec344f1596b0b'
+-$R4 = '74c27846cbfab498bd59340d1eaec344f1596b0b'
++$M4 = '<TA_FULL>'
++$R4 = '<TA_FULL>'
+ $R2 = 'b9f5707d7f3f7a26230b25f4edbc1fec587ca612'
++$AllowedSrc = 'C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5paper_imua\allowed_src_changes.txt'
+ $Conda = 'C:\ProgramData\miniforge3\Scripts\conda.exe'
+ $CondaPython = @('run', '-n', 'dynamics-dev', 'python', '-I', '-B')
+ $env:PYTHONDONTWRITEBYTECODE = '1'; $env:MKL_THREADING_LAYER = 'TBB'
+@@ -55,21 +56,21 @@
+ # blob table (raw bytes of git show 1ab93f0:<file>; three path2_v5c files are CRLF blobs, R-7)
+ $BaseGit = '06_analysis/02_control/verif_matrix/v5_resume_4368'
+ $AllowListPath2 = [ordered]@{
+-    "$BaseGit/path2/README.md"           = 'cf854f1afedb587c60f7ed6cd38a9aadc67d4165cc5f8e12b0a993f04dddef0c'
+-    "$BaseGit/path2/p2_4368.py"          = '4c89a3758983083b768a30ffef13990e5030212d9765df0d086a05d254a687d2'
+-    "$BaseGit/path2/p2_u3.py"            = 'd9f9280b55535cb6aedbca499532f1a3752b41503a7a15d9104aa2674460f0ff'
+-    "$BaseGit/path2/p2_v5j.py"           = 'b815771dcaee69f5b474a7a6328f7699631d4c69309a973314a0ba3eaf06ecb8'
+-    "$BaseGit/path2/p2_x16.py"           = '4bd6b19ba308d10f9c894de820ebee6f202e67bc36bff176220b88ea08b21d03'
+-    "$BaseGit/path2/test_p2_4368.py"     = 'a965ab75f3b41059609ff0f5637463002f9312cea79cc55df24e5392cdd9c855'
+-    "$BaseGit/path2/test_p2_u3.py"       = '98d9d7f255dbc6c09b26a9f2659c01be11adbaf63624946ebd3adfe662b7d9a7'
+-    "$BaseGit/path2/test_p2_v5j.py"      = '017d432730bc6e52d11fc116cd29692f1af3b38b4d098b53f80edb7a061f9092'
+-    "$BaseGit/path2/test_p2_x16.py"      = 'c7efdefd7e7c6633823d6283d72086623055c6c73acafc40307b64b695f890d8'
+-    "$BaseGit/path2_v5c/README.md"       = 'b5952a9acac1472a69cf10a1ef93ea124e340f91d0259677250f43b21a8a5daf'
+-    "$BaseGit/path2_v5c/p2v5c_common.py" = 'f15e75a4433a572f3a9ac5b34df71460a19bac6cbad422522dd2ff1abb8cb232'
+-    "$BaseGit/path2_v5c/p2v5c_grid.py"   = '0d9c6d0f661f9334c7b259eb83b661c45161b901c31cbea7699f09b6350abc44'
+-    "$BaseGit/path2_v5c/p2v5c_noise.py"  = '48fe9cb1b43d9fea02043f58381697fe60009fb8cfd52490b7fb6cff4aecf687'
+-    "$BaseGit/path2_v5c/p2v5c_stage1.py" = '6b5a10841d6a61efd89173cfb7351616c31946490fe36c9a448d0e41c7fcad34'
+-    "$BaseGit/path2_v5c/test_p2v5c.py"   = '65537a8e3864213ae3f457a20273268e81ea6c240b1ba41b3e7b3eeff9e31cd6'
++    "$BaseGit/path2/README.md"           = '<TA_BLOB>'
++    "$BaseGit/path2/p2_4368.py"          = '<TA_BLOB>'
++    "$BaseGit/path2/p2_u3.py"            = '<TA_BLOB>'
++    "$BaseGit/path2/p2_v5j.py"           = '<TA_BLOB>'
++    "$BaseGit/path2/p2_x16.py"           = '<TA_BLOB>'
++    "$BaseGit/path2/test_p2_4368.py"     = '<TA_BLOB>'
++    "$BaseGit/path2/test_p2_u3.py"       = '<TA_BLOB>'
++    "$BaseGit/path2/test_p2_v5j.py"      = '<TA_BLOB>'
++    "$BaseGit/path2/test_p2_x16.py"      = '<TA_BLOB>'
++    "$BaseGit/path2_v5c/README.md"       = '<TA_BLOB>'
++    "$BaseGit/path2_v5c/p2v5c_common.py" = '<TA_BLOB>'
++    "$BaseGit/path2_v5c/p2v5c_grid.py"   = '<TA_BLOB>'
++    "$BaseGit/path2_v5c/p2v5c_noise.py"  = '<TA_BLOB>'
++    "$BaseGit/path2_v5c/p2v5c_stage1.py" = '<TA_BLOB>'
++    "$BaseGit/path2_v5c/test_p2v5c.py"   = '<TA_BLOB>'
+ }
+ 
+ # Expected exit codes per step, fixed before any result (tool README contracts: 0 nothing found,
+@@ -189,8 +190,13 @@
+     git merge-base --is-ancestor $R4 $M4
+     if ($LASTEXITCODE -ne 0) { Add-GateProblem "R4 $R4 is not an ancestor of M4" }
+     $changed = @(git diff --name-only "$R2..$M4" -- 03_src 02_params)
+-    if ($LASTEXITCODE -ne 0 -or $changed.Count -ne 0) {
+-        Add-GateProblem "b9f5707..M4 -- 03_src 02_params not empty (git exit $LASTEXITCODE): $($changed -join '; ')"
++    $gitRc = $LASTEXITCODE
++    $allowedRaw = if (Test-Path -LiteralPath $AllowedSrc -PathType Leaf) { [IO.File]::ReadAllBytes($AllowedSrc) } else { $null }
++    $allowed = if ($null -ne $allowedRaw -and $allowedRaw -notcontains 13 -and $allowedRaw.Length -gt 0 -and $allowedRaw[-1] -eq 10) {
++        @([Text.Encoding]::UTF8.GetString($allowedRaw).TrimEnd("`n").Split("`n")) } else { $null }
++    if ($gitRc -ne 0 -or $null -eq $allowed -or
++            (@($changed | Sort-Object -CaseSensitive) -join "`n") -ne (@($allowed | Sort-Object -CaseSensitive) -join "`n")) {
++        Add-GateProblem "b9f5707..M4 -- 03_src 02_params is not the allowed_src_changes.txt list (git exit $gitRc): $($changed -join '; ')"
+     }
+ }
+ 
+@@ -326,23 +332,23 @@
+     Assert-StepOutput 'seal' "$Out\seal.json"
+ 
+     Invoke-Step 'harness' "$Out\harness.json" @("$P2\p2_4368.py", '--out', "$Out\harness.json", '--data-root', $Repo, 'harness',
+-        '--manifest', "$Out\manifest.json", '--expect-head', $M4)
++        '--manifest', "$Out\manifest.json", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+     Assert-StepOutput 'harness' "$Out\harness.json"
+     Assert-HarnessInputs
+ 
+     Invoke-Step 'anchors' "$Out\anchors.json" @("$P2\p2_4368.py", '--out', "$Out\anchors.json", '--data-root', $Repo, 'anchors',
+-        '--h1', "$Rk\h1_d1.jsonl", '--expect-head', $M4)
++        '--h1', "$Rk\h1_d1.jsonl", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+     Assert-StepOutput 'anchors' "$Out\anchors.json"
+ 
+     Invoke-Step 'jp' "$Out\jp.json" @("$P2\p2_4368.py", '--out', "$Out\jp.json", '--data-root', $Repo, 'jp',
+-        '--shadow', "$V5\las\shadow_jp_b0.jsonl", '--batch', $JpBatches[0], '--batch', $JpBatches[1], '--expect-head', $M4)
++        '--shadow', "$V5\las\shadow_jp_b0.jsonl", '--batch', $JpBatches[0], '--batch', $JpBatches[1], '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+     Assert-StepOutput 'jp' "$Out\jp.json"
+ 
+-    Invoke-Step 'g3' "$Out\g3.json" @("$P2\p2_x16.py", '--out', "$Out\g3.json", '--data-root', $Repo, 'g3', '--h11-dir', "$X\H-11", '--expect-head', $M4)
++    Invoke-Step 'g3' "$Out\g3.json" @("$P2\p2_x16.py", '--out', "$Out\g3.json", '--data-root', $Repo, 'g3', '--h11-dir', "$X\H-11", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+     Assert-StepOutput 'g3' "$Out\g3.json"
+     Assert-G3True
+ 
+-    Invoke-Step 'd1' "$Out\d1.json" @("$P2\p2_x16.py", 'd1', '--expect-head', $M4, '--', '--h1', "$Rk\h1_d1.jsonl", '--out', "$Out\d1.json")
++    Invoke-Step 'd1' "$Out\d1.json" @("$P2\p2_x16.py", 'd1', '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc, '--', '--h1', "$Rk\h1_d1.jsonl", '--out', "$Out\d1.json")
+     Assert-D1HeadCheck
+     Assert-StepOutput 'd1' "$Out\d1.json"
+ 
+@@ -350,23 +356,23 @@
+     Invoke-Step 'u3' "$Out\u3.json" (@("$P2\p2_u3.py", '--out', "$Out\u3.json", '--data-root', $Repo) + $u3Arguments + @(
+             '--u6', "ALL=$Lk\u6_b5_main_VB.json", '--u6', "ALL=$Lk\u6_b5_wide_VB.json",
+             '--u6', "IND_LAS=$Lk\u6_b5_main_VB_IND_LAS.json", '--u6', "IND_LAS=$Lk\u6_b5_wide_VB_IND_LAS.json",
+-            '--h1', "$Rk\h1_d1.jsonl", '--expect-head', $M4))
++            '--h1', "$Rk\h1_d1.jsonl", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc))
+     Assert-StepOutput 'u3' "$Out\u3.json"
+     Assert-U3Counts
+ 
+     # u9: --vb / --stored-main / --stored-p3 as in the first path 2 run (run_all.ps1), H-5 README
+     Invoke-Step 'v5j_u9' "$Out\v5j_u9.json" @("$P2\p2_v5j.py", '--out', "$Out\v5j_u9.json", 'u9',
+         '--v0', "$Rk\h5_u9_v0.jsonl", '--vb', "$Rk\h10_reuse_rerun.jsonl", '--stored-main', "$V5\main.jsonl",
+-        '--stored-p3', "$V5\p3_hash.jsonl", '--expect-head', $M4)
++        '--stored-p3', "$V5\p3_hash.jsonl", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+     Assert-StepOutput 'v5j_u9' "$Out\v5j_u9.json"
+ 
+-    Invoke-Step 'c16' "$Out\c16.json" @("$P2\p2_x16.py", '--out', "$Out\c16.json", '--data-root', $Repo, 'c16', '--out-root', $X, '--expect-head', $M4)
++    Invoke-Step 'c16' "$Out\c16.json" @("$P2\p2_x16.py", '--out', "$Out\c16.json", '--data-root', $Repo, 'c16', '--out-root', $X, '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+     Assert-StepOutput 'c16' "$Out\c16.json"
+ 
+     Invoke-Step 'items' "$Out\rd13_items.json" @("$P2\p2_x16.py", '--out', "$Out\rd13_items.json", 'items')
+     Assert-StepOutput 'items' "$Out\rd13_items.json"
+ 
+-    Invoke-Step 'v5c_stage1' "$Out\p2v5c_stage1.json" @("$V5c\p2v5c_stage1.py", '--expect-head', $M4,
++    Invoke-Step 'v5c_stage1' "$Out\p2v5c_stage1.json" @("$V5c\p2v5c_stage1.py", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc,
+         '--out', "$Out\p2v5c_stage1.json", '--data-root', $Repo, 'stage1', '--h9', "$Rk\h9_stage1.jsonl",
+         '--h10', "$Rk\h10_reuse_rerun.jsonl", '--overlap-ta', "$Rk\h10_overlap_t_a.json")
+     Assert-StepOutput 'v5c_stage1' "$Out\p2v5c_stage1.json"
+@@ -376,12 +382,12 @@
+         '--v0-stored'; "$stem=$StoredGrid\$stem.json"
+         '--v0-sample'; "$stem=$Rk\h9_grid_v0_sample\$stem.json"
+     }
+-    Invoke-Step 'v5c_grid' "$Out\p2v5c_grid.json" (@("$V5c\p2v5c_grid.py", '--expect-head', $M4,
++    Invoke-Step 'v5c_grid' "$Out\p2v5c_grid.json" (@("$V5c\p2v5c_grid.py", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc,
+             '--out', "$Out\p2v5c_grid.json", '--data-root', $Repo, 'grid') + $gridArguments + @('--family-f', "$Rk\h9_family_F.jsonl"))
+     Assert-StepOutput 'v5c_grid' "$Out\p2v5c_grid.json"
+     Assert-GridPairSource
+ 
+-    Invoke-Step 'v5c_noise' "$Out\p2v5c_noise.json" @("$V5c\p2v5c_noise.py", '--expect-head', $M4,
++    Invoke-Step 'v5c_noise' "$Out\p2v5c_noise.json" @("$V5c\p2v5c_noise.py", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc,
+         '--out', "$Out\p2v5c_noise.json", '--data-root', $Repo, 'noise', '--noise-vb', "$Rk\h8_noise_VB.json",
+         '--noise-v0', "$Rk\h8_noise_V0.json", '--h6', "$Rk\h6_dg3_v4on.json",
+         '--seedext-vb', "$Rk\h8_seedext_VB.json", '--seedext-v0', "$Rk\h8_seedext_V0.json",
+@@ -389,7 +395,7 @@
+     Assert-StepOutput 'v5c_noise' "$Out\p2v5c_noise.json"
+     Assert-NoiseSeedext
+ 
+-    Invoke-Step 'v5c_merge' "$Out\p2v5c_merge.json" @("$V5c\p2v5c_stage1.py", '--expect-head', $M4,
++    Invoke-Step 'v5c_merge' "$Out\p2v5c_merge.json" @("$V5c\p2v5c_stage1.py", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc,
+         '--out', "$Out\p2v5c_merge.json", 'merge', '--part', "$Out\p2v5c_noise.json",
+         '--part', "$Out\p2v5c_stage1.json", '--part', "$Out\p2v5c_grid.json")
+     Assert-StepOutput 'v5c_merge' "$Out\p2v5c_merge.json"
+@@ -428,7 +434,7 @@
+ # --------------------------------------------------------------------------------- run
+ Test-PlaceholderHashes  # before any folder is made: a placeholder left in would name the folder
+ if ($GateProblems.Count -gt 0) { Write-Output ($GateProblems -join "`n"); exit 1 }
+-$Out = "$Repo\$Base\judge_rev26_$($M4.Substring(0, 7))\harness_path2"
++$Out = "$Repo\$Base\judge_j2_$($M4.Substring(0, 7))\harness_path2"
+ $Log = "$Out\logs"
+ if (Test-Path -LiteralPath $Out) {
+     $existing = @(Get-ChildItem -LiteralPath $Out -Recurse -File | Where-Object { $_.FullName -notlike "$Log\*" })

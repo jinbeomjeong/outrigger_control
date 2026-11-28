@@ -6,10 +6,11 @@ Per job (the job without the per-run fields ``mask`` and ``t4h_dir``) it compare
 With ``--allowed-from
 <scan_d1_step.json>`` (group ``--allowed-group``, default ``stage5_v0``) the differing jobs must
 be among that scan's ``d1_step_keys`` (P9-D1-2, switch on); without it every job must be
-identical (P9-D1-1, switch off). ``--expect-switch off|on`` also compares the C-m state of
-every line (:func:`switch_problems`: off = the stored ``controller_tag`` and no
+identical (P9-D1-1, switch off). ``--expect-switch off|on|same`` also compares the C-m state
+of every line (:func:`switch_problems`: off = the stored ``controller_tag`` and no
 ``d1_settings``; on = the stored tag with ``_CM`` before a trailing ``_ED8`` and
-``d1_settings`` on); a mismatch makes the status ``differs``. ``--require-allowed-change``:
+``d1_settings`` on; same = the stored tag and the stored ``d1_settings``, the P9-S5 replay);
+a mismatch makes the status ``differs``. ``--require-allowed-change``:
 an allowed job that stayed the same is also ``differs`` (P9-D1-3). ``--only-setting V0``
 compares the lines of one setting (the stored ``v5/main.jsonl`` holds every setting).
 ``--stored-tag-absent <tag>``: a stored line without ``controller_tag`` stands for that tag
@@ -70,7 +71,9 @@ D1_INFO_PREFIX = "INFO_HEAD_PRESSURE_FAULT_REASON"
 D1_MEDIAN_SUFFIX = "_CM"
 ED8_SUFFIX = "_ED8"
 D1_SETTINGS_ON = {"imu_residual_median_check": True}
-SWITCH_STATES = ("off", "on")
+SWITCH_STATES = ("off", "on", "same")
+"""``--expect-switch``: off / on against a stored C-m-off line; ``same`` = the new line has the
+stored line's tag and ``d1_settings`` (the stage 5 hash replay P9-S5, spec v9 draft 12.1, Y9-1)."""
 
 
 def with_d1_median_tag(tag: str | None) -> str | None:
@@ -99,7 +102,9 @@ def switch_problems(stored: dict, new: dict, state: str,
     of :func:`stored_tag_of`)."""
     expected_tag = stored_tag_of(stored, absent_tag)
     expected_settings = None
-    if state == "on":
+    if state == "same":  # a replay of the same switch (P9-S5): the stored line's own record
+        expected_settings = stored.get("d1_settings")
+    elif state == "on":
         expected_tag = with_d1_median_tag(expected_tag)
         expected_settings = D1_SETTINGS_ON
     problems = []
@@ -366,7 +371,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--only-setting", default=None,
                         help="compare the lines of this job.setting only (e.g. V0)")
     parser.add_argument("--expect-switch", choices=SWITCH_STATES, default=None,
-                        help="C-m state of the new lines: off = the stored tag, on = the stored "
+                        help="C-m state of the new lines: same = the stored tag and "
+                             "d1_settings; off = the stored tag, on = the stored "
                              "tag with _CM and d1_settings on (a mismatch differs)")
     parser.add_argument("--stored-tag-absent", default=None,
                         help="the tag a stored line without controller_tag stands for (e.g. "

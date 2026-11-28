@@ -1,0 +1,11 @@
+{
+ "action": "would_copy",
+ "source": "C:/workspace/outrigger_control/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+ "target": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+ "source_sha256": "cec997d7a549788dab269b5e77cbad081796f58fd17d62c853d1164572c67e15",
+ "target_sha256": null,
+ "target_git_ignored": true,
+ "ok": true,
+ "errors": []
+}
+errors 0

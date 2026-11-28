@@ -1,0 +1,28 @@
+--- r11/run_j2_path2.ps1
++++ run_j2_path2.ps1
+@@ -27,6 +27,7 @@
+ $R4 = '<TA_FULL>'
+ $R2 = 'b9f5707d7f3f7a26230b25f4edbc1fec587ca612'
+ $AllowedSrc = 'C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5paper_imua\allowed_src_changes.txt'
++$AllowedSrcSha256 = '<ALLOWED_SHA>'
+ $Conda = 'C:\ProgramData\miniforge3\Scripts\conda.exe'
+ $CondaPython = @('run', '-n', 'dynamics-dev', 'python', '-I', '-B')
+ $env:PYTHONDONTWRITEBYTECODE = '1'; $env:MKL_THREADING_LAYER = 'TBB'
+@@ -177,6 +178,7 @@
+ 
+ # --------------------------------------------------------------------- step 0 start gate
+ function Test-PlaceholderHashes {
++    if ($AllowedSrcSha256 -notmatch '^[0-9a-f]{64}$') { Add-GateProblem "AllowedSrcSha256 is not 64-hex: $AllowedSrcSha256" }
+     foreach ($pair in @(@('M4', $M4), @('R4', $R4))) {
+         if ($pair[1] -notmatch '^[0-9a-f]{40}$') { Add-GateProblem "$($pair[0]) is not a 40-hex commit: $($pair[1])" }
+     }
+@@ -194,6 +196,9 @@
+     $allowedRaw = if (Test-Path -LiteralPath $AllowedSrc -PathType Leaf) { [IO.File]::ReadAllBytes($AllowedSrc) } else { $null }
+     $allowed = if ($null -ne $allowedRaw -and $allowedRaw -notcontains 13 -and $allowedRaw.Length -gt 0 -and $allowedRaw[-1] -eq 10) {
+         @([Text.Encoding]::UTF8.GetString($allowedRaw).TrimEnd("`n").Split("`n")) } else { $null }
++    if ($null -eq $allowedRaw -or ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($allowedRaw)) -replace '-', '').ToLowerInvariant() -ne $AllowedSrcSha256) {
++        Add-GateProblem "allowed_src_changes.txt sha256 is not the sealed $AllowedSrcSha256 ([정의 A-6])"
++    }
+     if ($gitRc -ne 0 -or $null -eq $allowed -or
+             (@($changed | Sort-Object -CaseSensitive) -join "`n") -ne (@($allowed | Sort-Object -CaseSensitive) -join "`n")) {
+         Add-GateProblem "b9f5707..M4 -- 03_src 02_params is not the allowed_src_changes.txt list (git exit $gitRc): $($changed -join '; ')"

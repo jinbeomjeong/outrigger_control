@@ -1,0 +1,25 @@
+head 7931f2d89453d37878929ad9471bc5ced7acf796
+git status after:
+!! .hypothesis/
+!! 03_src/outrigger_sim/__pycache__/
+!! 03_src/outrigger_sim/chrono/__pycache__/
+!! 03_src/outrigger_sim/control/__pycache__/
+!! 03_src/outrigger_sim/hydraulics/__pycache__/
+!! 03_src/outrigger_sim/scenarios/__pycache__/
+!! 03_src/outrigger_sim/sensors/__pycache__/
+!! 03_src/outrigger_sim/verify/__pycache__/
+!! 04_scripts/00_cad/__pycache__/
+!! 04_scripts/01_dynamics/__pycache__/
+!! 04_scripts/02_chrono/__pycache__/
+!! 04_scripts/02_chrono/s9_merge/__pycache__/
+!! 04_scripts/03_control/__pycache__/
+!! 04_scripts/03_control/d8x/__pycache__/
+!! 04_scripts/03_control/r8d1/__pycache__/
+!! 04_scripts/03_control/s8/__pycache__/
+!! 04_scripts/03_control/s9/__pycache__/
+!! 04_scripts/03_control/touch_phase/acceptance/__pycache__/
+!! 04_scripts/04_hydraulic/coupled/__pycache__/
+!! 05_tests/__pycache__/
+!! 05_tests/unit/__pycache__/
+!! 06_analysis/02_control/verif_matrix/scripts/__pycache__/
+!! 06_analysis/03_hydraulic/coupled/v5/paper_runs/scripts/__pycache__/

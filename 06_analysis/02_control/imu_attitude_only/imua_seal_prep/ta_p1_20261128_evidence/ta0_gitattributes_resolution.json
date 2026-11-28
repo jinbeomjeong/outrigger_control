@@ -1,0 +1,22 @@
+{
+ "rule": "r11 3.1 step 2: T26' lines in order + H_I-only lines in H_I order",
+ "t26_rev": "74c27846cbfab498bd59340d1eaec344f1596b0b",
+ "hi_rev": "caa70654",
+ "t26_line_count": 155,
+ "hi_line_count": 160,
+ "hi_only_lines_appended": [
+  "# 436.8 R4 harness judgement and its outputs (decision 140)",
+  "06_analysis/02_control/verif_matrix/v5_resume_4368_harness_judgement.md -text",
+  "06_analysis/02_control/verif_matrix/v5_resume_4368/judge_932f1fb/** -text",
+  "# 436.8 J-P3 cause analysis (decision 144; harness judgement 9.9 quotes the report sha)",
+  "06_analysis/02_control/j_p3_cause/** -text",
+  "# C-8a intervention diagnosis and LAS-c v2 draft (decisions 149/150)",
+  "06_analysis/02_control/c8a_intervention/** -text",
+  "06_analysis/02_control/las_redesign/** -text",
+  "# numpy·Hopsan 기준 시계열: 그림 스크립트가 sha로 대조하므로 줄바꿈 변환 금지(2026-11-22)",
+  "05_tests/data/*.csv -text",
+  "06_analysis/02_control/imu_attitude_only/** -text"
+ ],
+ "merged_line_count": 166,
+ "merged_sha256_lf": "e471b242a6f06081bca9c69b965d3b382d88e1261e637aa086a67fbed9a8c091"
+}

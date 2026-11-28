@@ -1,0 +1,13 @@
+hull hook: WARNING default fast not installed (DLL missing: C:\workspace\outrigger_control\.claude\worktrees\v5-imua\03_src\outrigger_sim\native\chrono_hull\bin\chrono_hull_hook.dll (build.ps1)); running with the original Chrono code (off). Set OUTRIGGER_HULL_HOOK=off to silence, or build native/chrono_hull (build.ps1).
+{
+ "batch": "V5-IMUA-C5",
+ "head": "7931f2d89453d37878929ad9471bc5ced7acf796",
+ "n_rows": 35,
+ "list_sha256": "928a890857f729e32c3220edd5b840332e233c15be8af87c450326dee4fd7a29",
+ "ok": false,
+ "errors": [
+  "hull DLL None != cec997d7a549 at C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\native\\chrono_hull\\bin\\chrono_hull_hook.dll",
+  "untracked inputs missing: 11"
+ ]
+}
+errors 2

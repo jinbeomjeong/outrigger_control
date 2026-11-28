@@ -1,0 +1,697 @@
+{
+ "rules": "06_analysis/02_control/verif_matrix/v5paper_imua_rules_draft_r12.md (revision 12) 2 / 2.1 / 3 C-1r / 3.1 exec / 6; cad C-1r 2026-11-28",
+ "batch": "V5-IMUA-C5",
+ "root": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua",
+ "head": "7931f2d89453d37878929ad9471bc5ced7acf796",
+ "status_porcelain": [],
+ "row_check_errors": [],
+ "build": {
+  "rows": [
+   {
+    "case": "K0V_top_fup3.5_Fs0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K0_top_fup3.2_Fs0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K0V_top_roll5.5_Fs0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K0_top_fdown3.2_Fs0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K0V_top_fdown3.5_Fs0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_G4_Fs8",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K0_top_rpBop_Fs0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_RE1bF_Fs0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_RE1bF_Fs8",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K8_top_rpB_Fs8",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "S_top_fdown3.5_wika_Fs8",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K8_top_fdown3.5_Fs8",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K0V_top_fup3.5_Fs0_LS1",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_G4_Fs8_LS1",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_RE1bF_Fs8_LS1",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "K0V_top_fup3.5_Fs0_LS4",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_G4_Fs8_LS4",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_RE1bF_Fs8_LS4",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_G4_Fs4",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_G4_Fs4_ph0.05",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "E_G4_Fs4_ph0.05_V0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261026",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261027",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261028",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261029",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261026_flow",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "P3b_J1_B_top_Fs4",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "S9SL_X6rpsa_J1_B_top_Fs4_r3p85_p0",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "G1R_FS24_FL_top_o050_Fs0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_P3_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "G1R_FS24_FL_top_o050_Fs0_V0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "P3b_J1_B_top_Fs4_v0v",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_v0v",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "S9SL_X6rpsa_J1_B_top_Fs4_r3p85_p0_v0v",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "controller_expectation_ok": true,
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   },
+   {
+    "case": "E_G4_Fs4_V0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1_IMUA",
+    "expect_controller": "final_C4G2_LAS_K1_IMUA",
+    "imu_setting": {
+     "model": "inclinometer",
+     "gains": "v5_A"
+    },
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   }
+  ],
+  "errors": []
+ },
+ "env_forbidden_set": [],
+ "hull_dll": {
+  "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+  "present": false,
+  "sha256": null,
+  "needed": true
+ },
+ "untracked_inputs": {
+  "ok": false,
+  "checked": 11,
+  "missing": [
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261026",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261027",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261028",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261029",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_seed20261026_flow",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "P3b_J1_B_top_Fs4",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "S9SL_X6rpsa_J1_B_top_Fs4_r3p85_p0",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "P3b_J1_B_top_Fs4_v0v",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "P3b_J2_B_top_Fs4_m1p1_t180_v0v",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   },
+   {
+    "case": "S9SL_X6rpsa_J1_B_top_Fs4_r3p85_p0_v0v",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   }
+  ],
+  "unresolved": []
+ },
+ "n_rows": 35,
+ "list_sha256": "928a890857f729e32c3220edd5b840332e233c15be8af87c450326dee4fd7a29",
+ "errors": [
+  "hull DLL None != cec997d7a549 at C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\native\\chrono_hull\\bin\\chrono_hull_hook.dll",
+  "untracked inputs missing: 11"
+ ],
+ "ok": false
+}

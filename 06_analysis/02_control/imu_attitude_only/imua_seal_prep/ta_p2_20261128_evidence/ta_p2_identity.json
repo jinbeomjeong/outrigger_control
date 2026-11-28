@@ -1,0 +1,107 @@
+{
+ "form": "ta_p2_identity/1",
+ "branch": "imua-ta-p2",
+ "worktree": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\ta-p2",
+ "p2a_commit": "e1b53e7d4e5ba26bbec49dcc198bd0c93de82e39",
+ "base_commit": "a8b336eef480e39484284d0e97984a22d4f70671",
+ "base_parents": [
+  "74c27846cbfab498bd59340d1eaec344f1596b0b",
+  "caa706542ded002f03c4e84a23a8211858d93a93"
+ ],
+ "base_note": "local TA0-equivalent: --no-ff merge of v5-imua caa70654 into T26' 74c27846, .gitattributes by the r11 3.1 union rule; not the official TA0 (main builds it after H_I)",
+ "core_autocrlf": "true",
+ "status_porcelain": "",
+ "files": [
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2/README.md",
+   "blob": "6e6819d56269d76cf4c92ffe3c6949c5e7f39efb",
+   "raw_sha256": "93a89e24bb88bc1231c7af75222547fe110faebe07f63b578b23ce1338afcf70",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2/p2_4368.py",
+   "blob": "db867acd30584bcd1512dfd35ce91550f2f639f9",
+   "raw_sha256": "1fbc5ecd6d85aab378f36c0cf660b9e6d80b28124a76a5980fcf1d706cc5548a",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2/p2_u3.py",
+   "blob": "5240e9887dc40dba3ebcda2726c7dbb392a8bfb1",
+   "raw_sha256": "f8b94f40a4a3152d4effcb980fbecfac1b4f5636edf35278208be67a5fa5049f",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2/p2_v5j.py",
+   "blob": "31fab7b4ac4599907d0bcbf6d2bc19c320d27606",
+   "raw_sha256": "36a227a4754b25edd786f88bfb69c9b8824f8b8cc19afba007c7e2eddf82d9e5",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2/p2_x16.py",
+   "blob": "875aa8fcaea12b9ad3d79cc76d84aef78cca74f1",
+   "raw_sha256": "e3686993382e20035f685dda45aaedac72d6cdb01a69197e54fba073d9f84371",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2/test_p2a_imua.py",
+   "blob": "4e9ed50b36d0f5a9364e93b168db2adeb1bcfd97",
+   "raw_sha256": "53a3ba115a750c38e647005663e8480b7f28cb9d4da612f3990e76de679ee288",
+   "status": "A"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2/test_rev26_p2.py",
+   "blob": "4efe564ab7ebacc2a5e57d5453daf8196bf647b6",
+   "raw_sha256": "04aeab2b92ca66f37466a1289309bb99e3d7feb1fc881e007fc3cee19b0e5855",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2_chrono/README.md",
+   "blob": "19309055cde68076bb20df0c3e36e83260f20ece",
+   "raw_sha256": "a6801410885ade16dec7c3f794c152fcf0e4675b3de5ce05e6430b889ab8ce86",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2_chrono/p2_cd.py",
+   "blob": "91071e29fa176ea3d4d04bb66c26c0f331e134a9",
+   "raw_sha256": "bfb8c9a094f985c3a13344987d560ca90c7b65156212860d0debfc9d8ba6513f",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2_chrono/p2_chrono.py",
+   "blob": "8a3ad1b3e9106546c39f87b22904c40ec094bac9",
+   "raw_sha256": "b2115f0b11e6992e829b7bd28fad58fa46052fff8154eab3ee7fe633caaa7aea",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2_chrono/p2_t45.py",
+   "blob": "f511cbd760f2ff8585cf60c5e2aa442c70a5b017",
+   "raw_sha256": "fe7fdef7bc3067f92977ddad01c678003400eed7be8ecfe785467b2875d443b1",
+   "status": "M"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2_chrono/test_p2a_chrono_imua.py",
+   "blob": "874de3df1d807325cecb484ca8c1952d03cfb0a1",
+   "raw_sha256": "4d8af049caad1f4c95ebb47b3c5f93b93c53d4dcab1fcf980df884550cec14da",
+   "status": "A"
+  },
+  {
+   "path": "06_analysis/02_control/verif_matrix/v5_resume_4368/path2_v5c/p2v5c_common.py",
+   "blob": "f74c96d8334cea7b418ec4571df630600f02eaea",
+   "raw_sha256": "ae861b0c427773b298257d73c2a76688ade626ff6a13de91ac815c3ca69091e6",
+   "status": "M"
+  }
+ ],
+ "runner_drafts_sha256": {
+  "fill_runner.py": "91cedbc9a2c418695a33f392f4beef5d4ed42b3c498ea1ca45bb34b61cc5a6a2",
+  "make_imua_harness_runner.py": "286a3cb9d02fb1e6fb2bc57ecdaf590b95139763193617fa3058e5d3c7550163",
+  "make_runners.py": "afe5e343d72f5d00541064e0cd9f032af026b84c08721c2a11b5005e34c61693",
+  "run_imua_chrono_path2.ps1": "94dc34f5808aa2024ff827c14f76b4d194519e2626e6ed6fae2948dd139d8e91",
+  "run_imua_harness_path2.diff.txt": "b0044a086e0f4e320fe9ed5f94eb5d059df3cf15912fdff9219a55709291116f",
+  "run_imua_harness_path2.ps1": "94fa20347359c620d51d96c157aa413f78a462463a3688ffc7f2c094a44c7726",
+  "run_j2_path2.diff.txt": "21c830f376fa6f5f14f9bbfa6641b10c939e78238fce0ee0825086adabe230a3",
+  "run_j2_path2.ps1": "80ac374315f64be076e656789e8b0851a01ca7fdce666e7c713d01544ece5c6c",
+  "run_j2c_path2.diff.txt": "82f8cb8b3bd2bfa40b9361ee91df2f37bcfa3c55d3ef733d06f968e3389a720a",
+  "run_j2c_path2.ps1": "e96c888d288f58d74081a7a7d940f1f93ca4e7d989b1572b867c2b979ae76541"
+ },
+ "overlap_with_h_i_diff": []
+}

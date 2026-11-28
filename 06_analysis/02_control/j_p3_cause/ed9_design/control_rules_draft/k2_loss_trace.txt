@@ -1,0 +1,36 @@
+== ML10_ep0 kind=settle leg=FR depth=0.02543 ramp=0.212 has_gyro=False M_eff=40012
+   period t-te=-0.20 lifted=True r-r_pre=    -0.5 sumF-sumF_pre=    -0.3 Mfz-Mfz_pre=    +0.2 dh_bar=[  +0.2,   +0.1,   +0.1,   +0.1]
+   period t-te=-0.10 lifted=True r-r_pre=    +0.0 sumF-sumF_pre=    +0.0 Mfz-Mfz_pre=    +0.0 dh_bar=[  -0.4,   +0.4,   +0.1,   +0.5]
+   period t-te=+0.00 lifted=True r-r_pre=    +0.0 sumF-sumF_pre=    +0.4 Mfz-Mfz_pre=    +0.4 dh_bar=[  +0.6,   -0.2,   -0.2,   -0.0]
+   period t-te=+0.10 lifted=True r-r_pre=   -20.4 sumF-sumF_pre=   -52.1 Mfz-Mfz_pre=   -31.7 dh_bar=[ +32.0,  -60.8,   -1.8,  +27.3]
+   period t-te=+0.20 lifted=True r-r_pre=   -32.0 sumF-sumF_pre=   +22.3 Mfz-Mfz_pre=   +54.3 dh_bar=[ +71.2,   -0.3,  -34.6,  +54.2]
+   period t-te=+0.30 lifted=True r-r_pre=   -10.7 sumF-sumF_pre=   -60.6 Mfz-Mfz_pre=   -49.9 dh_bar=[ -92.2,  +50.8,  -39.5,  -39.2]
+   period t-te=+0.40 lifted=True r-r_pre=    +3.2 sumF-sumF_pre=    -2.5 Mfz-Mfz_pre=    -5.7 dh_bar=[ -37.2,  +62.7,   +0.3,  +19.5]
+  keep t-te=+0.10 leg=FL dh=  +32.0bar step= +132.0 jf= 132.7 theta=  87.6 r_j+jf-r_j-1= +112.4 r_j+jf-r_j-2= +112.4 r_j+jf-r_j-3= +112.9 r_j+jf-med= +112.4 dsum+jf=  +80.3 flags={'d1p': np.False_, 'c0': np.True_, 'cm': np.True_}
+  keep t-te=+0.10 leg=RR dh=  +27.3bar step= +127.3 jf=  95.0 theta=  60.5 r_j+jf-r_j-1=  +74.7 r_j+jf-r_j-2=  +74.7 r_j+jf-r_j-3=  +75.2 r_j+jf-med=  +74.7 dsum+jf=  +42.6 flags={'d1p': np.False_, 'c0': np.True_, 'cm': np.True_}
+  LOSS t-te=+0.20 leg=FL dh=  +71.2bar step= +171.2 jf= 132.7 theta= 113.7 r_j+jf-r_j-1= +121.1 r_j+jf-r_j-2= +100.7 r_j+jf-r_j-3= +100.7 r_j+jf-med= +100.7 dsum+jf= +207.1 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.False_}
+  LOSS t-te=+0.20 leg=RR dh=  +54.2bar step= +154.2 jf=  95.0 theta=  73.3 r_j+jf-r_j-1=  +83.4 r_j+jf-r_j-2=  +63.0 r_j+jf-r_j-3=  +63.0 r_j+jf-med=  +63.0 dsum+jf= +169.4 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.False_}
+== ML18_ep3 kind=settle leg=RR depth=0.01884 ramp=0.3069 has_gyro=False M_eff=39681
+   period t-te=-0.20 lifted=True r-r_pre=    +0.9 sumF-sumF_pre=    +0.7 Mfz-Mfz_pre=    -0.2 dh_bar=[  +0.2,   +0.2,   -0.2,   +0.2]
+   period t-te=-0.10 lifted=True r-r_pre=    +0.0 sumF-sumF_pre=    +0.0 Mfz-Mfz_pre=    +0.0 dh_bar=[  -0.3,   +0.1,   +0.4,   -0.6]
+   period t-te=+0.00 lifted=True r-r_pre=    +0.9 sumF-sumF_pre=    +0.9 Mfz-Mfz_pre=    -0.0 dh_bar=[  +0.2,   +0.1,   -0.2,   +0.5]
+   period t-te=+0.10 lifted=True r-r_pre=   -20.4 sumF-sumF_pre=   -39.6 Mfz-Mfz_pre=   -19.3 dh_bar=[  -0.6,   +5.0,  +12.2,  -39.1]
+   period t-te=+0.20 lifted=True r-r_pre=   -17.3 sumF-sumF_pre=    -3.4 Mfz-Mfz_pre=   +13.9 dh_bar=[ -19.6,  +15.7,  +64.6,   -6.1]
+   period t-te=+0.30 lifted=True r-r_pre=   -12.8 sumF-sumF_pre=   -20.3 Mfz-Mfz_pre=    -7.5 dh_bar=[ -43.2,  +29.5,  +23.2,  -26.4]
+   period t-te=+0.40 lifted=True r-r_pre=    -2.6 sumF-sumF_pre=   -17.0 Mfz-Mfz_pre=   -14.4 dh_bar=[ -22.6,  +23.5,  -11.3,  +20.5]
+  keep t-te=+0.10 leg=FR dh=   +5.0bar step= +105.0 jf= 132.7 theta=  69.7 r_j+jf-r_j-1= +111.5 r_j+jf-r_j-2= +112.4 r_j+jf-r_j-3= +111.5 r_j+jf-med= +111.5 dsum+jf=  +92.2 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.True_}
+  keep t-te=+0.10 leg=RL dh=  +12.2bar step= +112.2 jf=  95.0 theta=  53.3 r_j+jf-r_j-1=  +73.8 r_j+jf-r_j-2=  +74.7 r_j+jf-r_j-3=  +73.8 r_j+jf-med=  +73.8 dsum+jf=  +54.5 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.True_}
+  keep t-te=+0.20 leg=FR dh=  +15.7bar step= +115.7 jf= 132.7 theta=  76.8 r_j+jf-r_j-1= +135.8 r_j+jf-r_j-2= +114.5 r_j+jf-r_j-3= +115.4 r_j+jf-med= +115.4 dsum+jf= +169.0 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.True_}
+  LOSS t-te=+0.20 leg=RL dh=  +64.6bar step= +164.6 jf=  95.0 theta=  78.2 r_j+jf-r_j-1=  +98.1 r_j+jf-r_j-2=  +76.8 r_j+jf-r_j-3=  +77.7 r_j+jf-med=  +77.7 dsum+jf= +131.3 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.False_}
+== ML21_ep1 kind=settle leg=FR depth=0.02228 ramp=0.3962 has_gyro=True M_eff=39511
+   period t-te=-0.20 lifted=True r-r_pre=    +4.0 sumF-sumF_pre=    +0.7 Mfz-Mfz_pre=    -3.3 dh_bar=[  -1.0,   +0.8,   +0.5,   -0.2]
+   period t-te=-0.10 lifted=True r-r_pre=    +0.0 sumF-sumF_pre=    +0.0 Mfz-Mfz_pre=    +0.0 dh_bar=[  +0.2,   -0.4,   -0.5,   -0.4]
+   period t-te=+0.00 lifted=True r-r_pre=    +4.4 sumF-sumF_pre=    +1.0 Mfz-Mfz_pre=    -3.4 dh_bar=[  +0.5,   -0.2,   +0.0,   +0.8]
+   period t-te=+0.10 lifted=True r-r_pre=   -18.6 sumF-sumF_pre=   -39.2 Mfz-Mfz_pre=   -20.6 dh_bar=[ +12.8,  -26.9,   -1.1,   +6.9]
+   period t-te=+0.20 lifted=True r-r_pre=   -16.9 sumF-sumF_pre=    -6.5 Mfz-Mfz_pre=   +10.4 dh_bar=[ +77.7,  -22.0,  -34.7,  +36.5]
+   period t-te=+0.30 lifted=True r-r_pre=    -2.5 sumF-sumF_pre=    -6.0 Mfz-Mfz_pre=    -3.5 dh_bar=[  -4.9,  -39.1,  -38.4,  +64.1]
+   period t-te=+0.40 lifted=True r-r_pre=   -16.8 sumF-sumF_pre=    -1.9 Mfz-Mfz_pre=   +14.9 dh_bar=[ -62.3,  +88.8,   +0.0,  -30.9]
+  keep t-te=+0.10 leg=FL dh=  +12.8bar step= +112.8 jf= 132.7 theta=  74.8 r_j+jf-r_j-1= +109.7 r_j+jf-r_j-2= +114.1 r_j+jf-r_j-3= +110.1 r_j+jf-med= +110.1 dsum+jf=  +92.6 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.True_}
+  keep t-te=+0.10 leg=RR dh=   +6.9bar step= +106.9 jf=  95.0 theta=  50.8 r_j+jf-r_j-1=  +72.0 r_j+jf-r_j-2=  +76.4 r_j+jf-r_j-3=  +72.4 r_j+jf-med=  +72.4 dsum+jf=  +54.9 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.True_}
+  LOSS t-te=+0.20 leg=FL dh=  +77.7bar step= +177.7 jf= 132.7 theta= 117.9 r_j+jf-r_j-1= +134.4 r_j+jf-r_j-2= +111.4 r_j+jf-r_j-3= +115.8 r_j+jf-med= +115.8 dsum+jf= +165.4 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.False_}
+  keep t-te=+0.20 leg=RR dh=  +36.5bar step= +136.4 jf=  95.0 theta=  64.8 r_j+jf-r_j-1=  +96.7 r_j+jf-r_j-2=  +73.7 r_j+jf-r_j-3=  +78.1 r_j+jf-med=  +78.1 dsum+jf= +127.7 flags={'d1p': np.True_, 'c0': np.True_, 'cm': np.True_}

@@ -1,0 +1,825 @@
+{
+  "tool": "worktree_tests",
+  "worktree": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+  "data_root": "C:\\workspace\\outrigger_control",
+  "python": "C:\\ProgramData\\miniforge3\\envs\\Chrono-dev\\python.exe",
+  "inifile": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\pyproject.toml",
+  "rebase_dirs": [
+    "07_results"
+  ],
+  "probe_modules": [
+    "outrigger_sim"
+  ],
+  "pin_modules": [],
+  "run_dir": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108",
+  "progress_file": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\progress.json",
+  "pytest": {
+    "command": [
+      "C:\\ProgramData\\miniforge3\\envs\\Chrono-dev\\python.exe",
+      "-B",
+      "-m",
+      "pytest",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_chrono_t45_replay.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_d8x_chrono_rows.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_las_chrono_rows.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_las_off_chrono.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s8_control.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s8_ml_main.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s8_rev56_cad.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s8_soil_restore.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s9_final.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s9_mass_scale.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s9_p3b_rev60.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s9_rev420_records.py",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_two_pressure_d1_imu.py",
+      "--rootdir",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree",
+      "--confcutdir",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree",
+      "-c",
+      "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\pyproject.toml",
+      "-p",
+      "no:cacheprovider",
+      "-p",
+      "_wt_probe",
+      "--junitxml",
+      "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\junit.xml",
+      "-q",
+      "-rfEsxX",
+      "-n",
+      "8"
+    ],
+    "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+    "dropped_environment": [],
+    "set_environment": [],
+    "exit_code": 0,
+    "wall_s": 226.7,
+    "log_tail": [
+      "bringing up nodes...",
+      "bringing up nodes...",
+      "",
+      ".........................s..........................................s... [ 23%]",
+      "......................................s.......................s...s..s.. [ 47%]",
+      "........................................................................ [ 70%]",
+      "........................................................................ [ 94%]",
+      ".................                                                        [100%]",
+      "============================== warnings summary ===============================",
+      "05_tests/unit/test_s8_control.py::test_rev43_on_the_p1_re1bf_fs8_case",
+      "  C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\verify\\s6_control.py:1011: RuntimeWarning: Mean of empty slice",
+      "    reference = np.nanmean(anchors[before], axis=0)  # (4, 3)",
+      "",
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+      "=========================== short test summary info ===========================",
+      "SKIPPED [1] ..\\..\\..\\..\\..\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_las_chrono_rows.py:92: LAS-b merged: no blocked row",
+      "SKIPPED [1] ..\\..\\..\\..\\..\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_d8x_chrono_rows.py:276: VERIFICATION_EXT installed",
+      "SKIPPED [1] ..\\..\\..\\..\\..\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s8_soil_restore.py:432: S8 ML plan not present (07_results is not tracked): C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\ml_main_20261025_090131\\ml_plan.json",
+      "SKIPPED [1] ..\\..\\..\\..\\..\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s9_final.py:383: former S6 batch not here",
+      "SKIPPED [1] ..\\..\\..\\..\\..\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s9_final.py:163: no former run folders under 07_results/S9",
+      "SKIPPED [1] ..\\..\\..\\..\\..\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\tree\\05_tests\\unit\\test_s9_final.py:556: source run folder absent (07_results is not in git)",
+      "299 passed, 6 skipped, 1 warning in 226.32s (0:03:46)"
+    ]
+  },
+  "tests": {
+    "tests": 305,
+    "passed": 299,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 6,
+    "xfailed": 0,
+    "xpassed": 0
+  },
+  "cases": [
+    {
+      "report": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\junit.xml",
+      "node_id": "05_tests.unit.test_las_chrono_rows::test_run_refuses_blocked_rows",
+      "file": "",
+      "outcome": "skipped",
+      "type": "pytest.skip",
+      "reason": "LAS-b merged: no blocked row",
+      "strict": null
+    },
+    {
+      "report": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\junit.xml",
+      "node_id": "05_tests.unit.test_d8x_chrono_rows::test_refuses_without_verification_ext",
+      "file": "",
+      "outcome": "skipped",
+      "type": "pytest.skip",
+      "reason": "VERIFICATION_EXT installed",
+      "strict": null
+    },
+    {
+      "report": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\junit.xml",
+      "node_id": "05_tests.unit.test_s8_soil_restore::test_soil_restore_check_reads_the_plan_of_this_tree",
+      "file": "",
+      "outcome": "skipped",
+      "type": "pytest.skip",
+      "reason": "S8 ML plan not present (07_results is not tracked): C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\ml_main_20261025_090131\\ml_plan.json",
+      "strict": null
+    },
+    {
+      "report": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\junit.xml",
+      "node_id": "05_tests.unit.test_s9_final::test_final_r_s6_rows_match_their_former_batch",
+      "file": "",
+      "outcome": "skipped",
+      "type": "pytest.skip",
+      "reason": "former S6 batch not here",
+      "strict": null
+    },
+    {
+      "report": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\junit.xml",
+      "node_id": "05_tests.unit.test_s9_final::test_source_args_check_on_the_former_runs",
+      "file": "",
+      "outcome": "skipped",
+      "type": "pytest.skip",
+      "reason": "no former run folders under 07_results/S9",
+      "strict": null
+    },
+    {
+      "report": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\claude\\63917d480778c1ba\\c52f3f13-1809-41e7-8ed4-76fbbd933dd2\\scratchpad\\cad-imua-c1r\\wt_runs\\wt_tests_20261128_205727_88108\\junit.xml",
+      "node_id": "05_tests.unit.test_s9_final::test_final_rep_x_check_sources",
+      "file": "",
+      "outcome": "skipped",
+      "type": "pytest.skip",
+      "reason": "source run folder absent (07_results is not in git)",
+      "strict": null
+    }
+  ],
+  "probe_records": [
+    {
+      "worker": "gw0",
+      "pid": 107784,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py"
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 16,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results",
+          "C:\\workspace\\outrigger_control\\07_results"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0",
+          "C:\\workspace\\outrigger_control\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\p1_20261024_204911",
+          "C:\\workspace\\outrigger_control\\07_results\\S8\\p1_20261024_204911"
+        ]
+      ],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    },
+    {
+      "worker": "gw1",
+      "pid": 77028,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py"
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 17,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results",
+          "C:\\workspace\\outrigger_control\\07_results"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0",
+          "C:\\workspace\\outrigger_control\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\p1_20261024_204911",
+          "C:\\workspace\\outrigger_control\\07_results\\S8\\p1_20261024_204911"
+        ]
+      ],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    },
+    {
+      "worker": "gw2",
+      "pid": 68148,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py"
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 16,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results",
+          "C:\\workspace\\outrigger_control\\07_results"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0",
+          "C:\\workspace\\outrigger_control\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\p1_20261024_204911",
+          "C:\\workspace\\outrigger_control\\07_results\\S8\\p1_20261024_204911"
+        ]
+      ],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    },
+    {
+      "worker": "gw3",
+      "pid": 42156,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py"
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 16,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results",
+          "C:\\workspace\\outrigger_control\\07_results"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0",
+          "C:\\workspace\\outrigger_control\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\p1_20261024_204911",
+          "C:\\workspace\\outrigger_control\\07_results\\S8\\p1_20261024_204911"
+        ]
+      ],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    },
+    {
+      "worker": "gw4",
+      "pid": 98460,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py"
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 16,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results",
+          "C:\\workspace\\outrigger_control\\07_results"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0",
+          "C:\\workspace\\outrigger_control\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\p1_20261024_204911",
+          "C:\\workspace\\outrigger_control\\07_results\\S8\\p1_20261024_204911"
+        ]
+      ],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    },
+    {
+      "worker": "gw5",
+      "pid": 128352,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py"
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 16,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results",
+          "C:\\workspace\\outrigger_control\\07_results"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0",
+          "C:\\workspace\\outrigger_control\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\p1_20261024_204911",
+          "C:\\workspace\\outrigger_control\\07_results\\S8\\p1_20261024_204911"
+        ]
+      ],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    },
+    {
+      "worker": "gw6",
+      "pid": 27752,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py"
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 22,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results",
+          "C:\\workspace\\outrigger_control\\07_results"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0",
+          "C:\\workspace\\outrigger_control\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\p1_20261024_204911",
+          "C:\\workspace\\outrigger_control\\07_results\\S8\\p1_20261024_204911"
+        ]
+      ],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    },
+    {
+      "worker": "gw7",
+      "pid": 107396,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py"
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 16,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results",
+          "C:\\workspace\\outrigger_control\\07_results"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0",
+          "C:\\workspace\\outrigger_control\\07_results\\S7\\ctrl3_20261024_154939\\L2b_D8_top_rpB_b1.0"
+        ],
+        [
+          "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\p1_20261024_204911",
+          "C:\\workspace\\outrigger_control\\07_results\\S8\\p1_20261024_204911"
+        ]
+      ],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    },
+    {
+      "worker": "main",
+      "pid": 65340,
+      "cwd": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua",
+      "modules": {
+        "outrigger_sim": null
+      },
+      "pinned": {},
+      "rebase": {
+        "rebased": 0,
+        "already_in_data_root": 0,
+        "unmatched": 0
+      },
+      "rebased_examples": [],
+      "unmatched_values": [],
+      "progress_write_errors": 0
+    }
+  ],
+  "rebase_totals": {
+    "rebased": 135,
+    "already_in_data_root": 0,
+    "unmatched": 0
+  },
+  "copies": [
+    {
+      "file": "05_tests/unit/test_chrono_t45_replay.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [
+        {
+          "line": 25,
+          "expression": "PROJECT_ROOT / \"07_results\""
+        },
+        {
+          "line": 28,
+          "expression": "PROJECT_ROOT / \"07_results\""
+        },
+        {
+          "line": 31,
+          "expression": "PROJECT_ROOT / \"07_results\""
+        },
+        {
+          "line": 35,
+          "expression": "PROJECT_ROOT / \"07_results\""
+        },
+        {
+          "line": 38,
+          "expression": "PROJECT_ROOT / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_d8x_chrono_rows.py",
+      "is_test": true,
+      "file_references": 2,
+      "wrapped": [],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_las_chrono_rows.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_las_off_chrono.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [
+        {
+          "line": 22,
+          "expression": "PROJECT_ROOT / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_s8_control.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [
+        {
+          "line": 95,
+          "expression": "ROOT / \"07_results/S7/ctrl3_20261024_154939/L2b_D8_top_rpB_b1.0\""
+        },
+        {
+          "line": 414,
+          "expression": "ROOT / \"07_results/S8/p1_20261024_204911\""
+        }
+      ],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_s8_ml_main.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [
+        {
+          "line": 22,
+          "expression": "ROOT / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_s8_rev56_cad.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [
+        {
+          "line": 18,
+          "expression": "ROOT / \"07_results\""
+        },
+        {
+          "line": 19,
+          "expression": "ROOT / \"07_results\""
+        },
+        {
+          "line": 20,
+          "expression": "ROOT / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": [
+        {
+          "line": 247,
+          "text": "07_results/S8/mlj_20261025_080212"
+        }
+      ]
+    },
+    {
+      "file": "05_tests/unit/test_s8_soil_restore.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_s9_final.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [
+        {
+          "line": 24,
+          "expression": "ROOT / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": [
+        {
+          "line": 369,
+          "text": "07_results/S6/bundleC_g8c76_p28acc_p28_L1R_20261027_222426/"
+        }
+      ]
+    },
+    {
+      "file": "05_tests/unit/test_s9_mass_scale.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [
+        {
+          "line": 162,
+          "expression": "ROOT / \"07_results\""
+        },
+        {
+          "line": 280,
+          "expression": "ROOT / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_s9_p3b_rev60.py",
+      "is_test": true,
+      "file_references": 1,
+      "wrapped": [
+        {
+          "line": 24,
+          "expression": "ROOT / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_s9_rev420_records.py",
+      "is_test": true,
+      "file_references": 2,
+      "wrapped": [
+        {
+          "line": 21,
+          "expression": "ROOT / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": []
+    },
+    {
+      "file": "05_tests/unit/test_two_pressure_d1_imu.py",
+      "is_test": true,
+      "file_references": 2,
+      "wrapped": [
+        {
+          "line": 429,
+          "expression": "Path(__file__).resolve().parents[2] / \"07_results\""
+        }
+      ],
+      "unwrapped_literals": [
+        {
+          "line": 592,
+          "text": "07_results/S8 D1' ML records not present"
+        },
+        {
+          "line": 604,
+          "text": "07_results/S8 ML pilot not present"
+        },
+        {
+          "line": 617,
+          "text": "07_results/S8 old ML episodes not present"
+        },
+        {
+          "line": 636,
+          "text": "07_results/S8 ML pilot not present"
+        },
+        {
+          "line": 720,
+          "text": "07_results/S8 ML pilot not present"
+        }
+      ]
+    },
+    {
+      "file": "05_tests/conftest.py",
+      "is_test": false,
+      "file_references": 1,
+      "wrapped": [],
+      "unwrapped_literals": []
+    }
+  ],
+  "originals": {
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_chrono_t45_replay.py": "f186c291fdb9e809e9baf77f1bb708355c3206c0688a69c37fcaf08c3deb86fb",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_d8x_chrono_rows.py": "4e4cd33a37df9c566cbc230586ae3a7ce94e83034da48590bdc0a06c43cea1e9",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_las_chrono_rows.py": "05c57c20b09c97d19b0e6fb225a8a24da05d9a45e92bd4af5167c79b4eb3b3f0",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_las_off_chrono.py": "0c9af0a93b8231e7a01830ca7fd1540fc6c62d395a62679fab98efeb934c8a4d",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_s8_control.py": "7b3b5d18b02440e8eae5cf18a106dcfe084cf6dfbc339d4c4e89e1a8ddb0a56c",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_s8_ml_main.py": "c01cad3209da2e1c7fb675d754a6bf06ac43287be384f139e110da6e72a4e5a0",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_s8_rev56_cad.py": "088e8880008165fee9cf41d4caa8046bc99d21269938f0bc6e59eeb343851127",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_s8_soil_restore.py": "98c612ff1914bccbca0345417c49414f81db6b526e70dd9015f55c536e65157e",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_s9_final.py": "fbd0834ba53650fe2f8172ab64957cf1ee0b428e528b781f0527ad5829dd77d9",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_s9_mass_scale.py": "ceacf493f65ef2b3c9b288998df2285e2559e68d89ddac0b63163767e8b32360",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_s9_p3b_rev60.py": "f22e28983cf929bea96a0742d6a8a2febcd4164465a82574de57ae48c85e5469",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_s9_rev420_records.py": "3b79414475e85b755459dcc2130626d9fd830ae6d2aea598fd8b6559725be8f1",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\unit\\test_two_pressure_d1_imu.py": "f4c7e048e8adb5613c73c68ffed5931304ba5b7d2054f8eb148bfbc7895cd617",
+    "C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\05_tests\\conftest.py": "035a1b6ff423b47e59e4d0def251c442e3601dc8bfe256d8cc763fedd4749edc"
+  },
+  "worktree_status": {
+    "before": 25,
+    "after": 25,
+    "after_cleanup": null,
+    "new_count": 0,
+    "new": [],
+    "new_kinds": {
+      "pycache": 0,
+      "hypothesis": 0,
+      "other": 0
+    },
+    "removed_pycache": [],
+    "error": ""
+  },
+  "summary": {
+    "tool": "worktree_tests",
+    "command": "run",
+    "pytest_exit": 0,
+    "pytest_exit_text": "모든 시험 통과",
+    "tests": 305,
+    "passed": 299,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 6,
+    "xfailed": 0,
+    "xpassed": 0,
+    "probe": {
+      "outrigger_sim": "worktree"
+    },
+    "rebased_paths": 135,
+    "copies": 14,
+    "test_files": 13,
+    "args_file": false,
+    "originals_unchanged": true,
+    "run_dir_removed": true,
+    "status_lines_before": 25,
+    "status_lines_after": 25,
+    "error": 0,
+    "warning": 13,
+    "info": 4,
+    "categories": {
+      "data_literal_not_rebased": 7,
+      "no_data_paths": 3,
+      "probe_worktree": 1,
+      "skipped": 6
+    }
+  },
+  "findings": [
+    {
+      "severity": "warning",
+      "category": "skipped",
+      "file": "05_tests/unit/test_d8x_chrono_rows.py",
+      "line": 0,
+      "message": "05_tests.unit.test_d8x_chrono_rows::test_refuses_without_verification_ext: 건너뜀 (pytest.skip: VERIFICATION_EXT installed)",
+      "target": "05_tests.unit.test_d8x_chrono_rows::test_refuses_without_verification_ext"
+    },
+    {
+      "severity": "warning",
+      "category": "skipped",
+      "file": "05_tests/unit/test_las_chrono_rows.py",
+      "line": 0,
+      "message": "05_tests.unit.test_las_chrono_rows::test_run_refuses_blocked_rows: 건너뜀 (pytest.skip: LAS-b merged: no blocked row)",
+      "target": "05_tests.unit.test_las_chrono_rows::test_run_refuses_blocked_rows"
+    },
+    {
+      "severity": "warning",
+      "category": "data_literal_not_rebased",
+      "file": "05_tests/unit/test_s8_rev56_cad.py",
+      "line": 247,
+      "message": "감싸지 않은 데이터 경로 글자 '07_results/S8/mlj_20261025_080212': 여기는 worktree를 읽는다",
+      "target": ""
+    },
+    {
+      "severity": "warning",
+      "category": "skipped",
+      "file": "05_tests/unit/test_s8_soil_restore.py",
+      "line": 0,
+      "message": "05_tests.unit.test_s8_soil_restore::test_soil_restore_check_reads_the_plan_of_this_tree: 건너뜀 (pytest.skip: S8 ML plan not present (07_results is not tracked): C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\07_results\\S8\\ml_main_20261025_090131\\ml_plan.json)",
+      "target": "05_tests.unit.test_s8_soil_restore::test_soil_restore_check_reads_the_plan_of_this_tree"
+    },
+    {
+      "severity": "warning",
+      "category": "skipped",
+      "file": "05_tests/unit/test_s9_final.py",
+      "line": 0,
+      "message": "05_tests.unit.test_s9_final::test_final_r_s6_rows_match_their_former_batch: 건너뜀 (pytest.skip: former S6 batch not here)",
+      "target": "05_tests.unit.test_s9_final::test_final_r_s6_rows_match_their_former_batch"
+    },
+    {
+      "severity": "warning",
+      "category": "skipped",
+      "file": "05_tests/unit/test_s9_final.py",
+      "line": 0,
+      "message": "05_tests.unit.test_s9_final::test_source_args_check_on_the_former_runs: 건너뜀 (pytest.skip: no former run folders under 07_results/S9)",
+      "target": "05_tests.unit.test_s9_final::test_source_args_check_on_the_former_runs"
+    },
+    {
+      "severity": "warning",
+      "category": "skipped",
+      "file": "05_tests/unit/test_s9_final.py",
+      "line": 0,
+      "message": "05_tests.unit.test_s9_final::test_final_rep_x_check_sources: 건너뜀 (pytest.skip: source run folder absent (07_results is not in git))",
+      "target": "05_tests.unit.test_s9_final::test_final_rep_x_check_sources"
+    },
+    {
+      "severity": "warning",
+      "category": "data_literal_not_rebased",
+      "file": "05_tests/unit/test_s9_final.py",
+      "line": 369,
+      "message": "감싸지 않은 데이터 경로 글자 '07_results/S6/bundleC_g8c76_p28acc_p28_L1R_20261027_222426/': 여기는 worktree를 읽는다",
+      "target": ""
+    },
+    {
+      "severity": "warning",
+      "category": "data_literal_not_rebased",
+      "file": "05_tests/unit/test_two_pressure_d1_imu.py",
+      "line": 592,
+      "message": "감싸지 않은 데이터 경로 글자 \"07_results/S8 D1' ML records not present\": 여기는 worktree를 읽는다",
+      "target": ""
+    },
+    {
+      "severity": "warning",
+      "category": "data_literal_not_rebased",
+      "file": "05_tests/unit/test_two_pressure_d1_imu.py",
+      "line": 604,
+      "message": "감싸지 않은 데이터 경로 글자 '07_results/S8 ML pilot not present': 여기는 worktree를 읽는다",
+      "target": ""
+    },
+    {
+      "severity": "warning",
+      "category": "data_literal_not_rebased",
+      "file": "05_tests/unit/test_two_pressure_d1_imu.py",
+      "line": 617,
+      "message": "감싸지 않은 데이터 경로 글자 '07_results/S8 old ML episodes not present': 여기는 worktree를 읽는다",
+      "target": ""
+    },
+    {
+      "severity": "warning",
+      "category": "data_literal_not_rebased",
+      "file": "05_tests/unit/test_two_pressure_d1_imu.py",
+      "line": 636,
+      "message": "감싸지 않은 데이터 경로 글자 '07_results/S8 ML pilot not present': 여기는 worktree를 읽는다",
+      "target": ""
+    },
+    {
+      "severity": "warning",
+      "category": "data_literal_not_rebased",
+      "file": "05_tests/unit/test_two_pressure_d1_imu.py",
+      "line": 720,
+      "message": "감싸지 않은 데이터 경로 글자 '07_results/S8 ML pilot not present': 여기는 worktree를 읽는다",
+      "target": ""
+    },
+    {
+      "severity": "info",
+      "category": "no_data_paths",
+      "file": "05_tests/unit/test_d8x_chrono_rows.py",
+      "line": 0,
+      "message": "바꿀 데이터 경로가 없다(worktree에서 그냥 돌려도 같다)",
+      "target": ""
+    },
+    {
+      "severity": "info",
+      "category": "no_data_paths",
+      "file": "05_tests/unit/test_las_chrono_rows.py",
+      "line": 0,
+      "message": "바꿀 데이터 경로가 없다(worktree에서 그냥 돌려도 같다)",
+      "target": ""
+    },
+    {
+      "severity": "info",
+      "category": "no_data_paths",
+      "file": "05_tests/unit/test_s8_soil_restore.py",
+      "line": 0,
+      "message": "바꿀 데이터 경로가 없다(worktree에서 그냥 돌려도 같다)",
+      "target": ""
+    },
+    {
+      "severity": "info",
+      "category": "probe_worktree",
+      "file": "probe",
+      "line": 0,
+      "message": "worktree에서 import됨: C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\__init__.py (gw0, gw1, gw2, gw3, gw4, gw5, gw6, gw7)",
+      "target": "outrigger_sim"
+    }
+  ]
+}

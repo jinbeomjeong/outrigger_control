@@ -1,0 +1,2 @@
+{"d1_rows": 217, "family_paths": {"H-R-0|steady": 66, "H-R-A|g6": 36, "H-R-A-J2|g6": 1, "H-R-A-S1|g6": 1, "H-R-A-stop|g6": 1, "H-S-0|steady": 54, "H-S-1|steady": 3, "H-S-A|g6": 18, "H-S-A-J2|g6": 1, "H-S-C|event": 30, "H-S-C-g|event": 6}}
+{"u6_cases": 242, "harness": {"slope": 124, "g6": 118}, "hold_s": {"A4-G4RR-Fs0": 30.0, "A4-G4RR-Fs8": 30.0}}

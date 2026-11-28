@@ -1,0 +1,61 @@
+{
+ "clause": "r14 [정의 A-10] (rev24 CD-2 (1), TA replacement)",
+ "reference": "b9f5707",
+ "checkout_commit": "e1b53e7d4e5ba26bbec49dcc198bd0c93de82e39",
+ "a": {
+  "src_params_changed": [
+   "03_src/outrigger_sim/control/c2.py",
+   "03_src/outrigger_sim/control/extend_start_bound.py",
+   "03_src/outrigger_sim/control/ground_contact.py",
+   "03_src/outrigger_sim/control/imu_outputs.py",
+   "03_src/outrigger_sim/control/standstill.py",
+   "03_src/outrigger_sim/control/two_pressure.py",
+   "03_src/outrigger_sim/hydraulics/check_open_delay.py",
+   "03_src/outrigger_sim/hydraulics/rod_release.py",
+   "03_src/outrigger_sim/hydraulics/v5_options.py",
+   "03_src/outrigger_sim/sensors/__init__.py",
+   "03_src/outrigger_sim/sensors/attitude.py",
+   "03_src/outrigger_sim/sensors/attitude_only.py",
+   "03_src/outrigger_sim/sensors/suite.py",
+   "03_src/outrigger_sim/signals.py"
+  ],
+  "list_form_ok": true,
+  "equal_to_list": true
+ },
+ "b": {
+  "run_S6C_diff": [],
+  "ok": true
+ },
+ "c": {
+  "run_S8C_commits": [
+   "caa706542ded002f03c4e84a23a8211858d93a93"
+  ],
+  "provenance": [
+   "caa706542ded002f03c4e84a23a8211858d93a93"
+  ],
+  "ok": true
+ },
+ "d": {
+  "block_sha256": {
+   "reference": "22200de64d65a140259ec685515d102a71b6fcb5993c7c944e013bdd279181b8",
+   "head": "22200de64d65a140259ec685515d102a71b6fcb5993c7c944e013bdd279181b8"
+  },
+  "defs_sha256": {
+   "reference": {
+    "Path": "6d69f2ac09017b8a49d050ab336e953b8fa02ae08c24396916ea7ea42418e627",
+    "json": "ff3e4d4dcf7250cae8d622d77c9a6d69aefcf4ab04ef9920218fafe93c0f1991"
+   },
+   "head": {
+    "Path": "6d69f2ac09017b8a49d050ab336e953b8fa02ae08c24396916ea7ea42418e627",
+    "json": "ff3e4d4dcf7250cae8d622d77c9a6d69aefcf4ab04ef9920218fafe93c0f1991"
+   }
+  },
+  "why": null,
+  "ok": true
+ },
+ "judge_files_sha256": {
+  "04_scripts/02_chrono/run_S8C.py": "68a13fdb38396c559421a670279dde5b428cfce4cc5ec28499a85d6a9b9a318e",
+  "04_scripts/02_chrono/run_S6C.py": "7359bdd585b013b7df6bb7e43b54589bf7786fc697a6b68d039abb25b3134914"
+ },
+ "ok": true
+}

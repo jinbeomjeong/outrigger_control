@@ -1,0 +1,5 @@
+batch V5-IMUA-IC: 1 git-ignored input(s) missing; nothing was launched:
+  P3b_J1_B_top_Fs4: hull_hook_dll C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll (missing (hull request fast))
+  -> hull_hook_dll: copy 03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll from the main checkout (git-ignored) or run that folder's build.ps1; OUTRIGGER_HULL_HOOK=off runs without it
+MISSING
+errors 1

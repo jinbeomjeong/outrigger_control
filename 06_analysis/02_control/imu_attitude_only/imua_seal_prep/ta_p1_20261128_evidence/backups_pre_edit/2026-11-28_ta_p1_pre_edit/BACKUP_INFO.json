@@ -1,0 +1,25 @@
+{
+  "tool": "backup_copy",
+  "repo": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\ta-p1",
+  "reason": "ta_p1_pre_edit",
+  "copies": [
+    {
+      "copied_at": "2026-11-28T20:37:08+09:00",
+      "files": [
+        "04_scripts/02_chrono/chrono_bundle_grade_4368.py",
+        "04_scripts/02_chrono/chrono_rows_judge_4368_README.md",
+        "04_scripts/04_hydraulic/coupled/README_judges_4368.md",
+        "04_scripts/04_hydraulic/coupled/judge4368_common.py",
+        "04_scripts/04_hydraulic/coupled/u3_judge_4368.py",
+        "04_scripts/04_hydraulic/coupled/u3_judge_k1.py",
+        "06_analysis/02_control/verif_matrix/scripts/resume4368_judge.py"
+      ]
+    },
+    {
+      "copied_at": "2026-11-28T20:58:31+09:00",
+      "files": [
+        "05_tests/unit/test_resume4368_supplement4.py"
+      ]
+    }
+  ]
+}

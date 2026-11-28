@@ -1,0 +1,126 @@
+{
+ "worktree": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua",
+ "data_root": "C:/workspace/outrigger_control",
+ "s9_batch": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/04_scripts/02_chrono/s9_batch.py",
+ "tests": {
+  "test_source_args_check_on_the_former_runs": {
+   "pass": true,
+   "ok_rows": 47,
+   "batches": {
+    "RV6": {
+     "ok": true,
+     "statuses": [
+      "ok",
+      "no_source_defined",
+      "no_source_defined",
+      "no_source_defined",
+      "no_source_defined"
+     ],
+     "differs": []
+    },
+    "FINAL1": {
+     "ok": true,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "differs": []
+    },
+    "FINAL2": {
+     "ok": true,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "differs": []
+    },
+    "FINAL3": {
+     "ok": true,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "differs": []
+    },
+    "FINAL4": {
+     "ok": true,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "differs": []
+    },
+    "FINAL5": {
+     "ok": true,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "differs": []
+    },
+    "FINAL6": {
+     "ok": true,
+     "statuses": [
+      "no_source",
+      "no_source",
+      "no_source_defined",
+      "no_source_defined",
+      "no_source_defined",
+      "no_source_defined"
+     ],
+     "differs": []
+    }
+   }
+  },
+  "test_final_r_s6_rows_match_their_former_batch": {
+   "source_present": true,
+   "pass": true,
+   "statuses": [
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+   ]
+  },
+  "test_final_rep_x_check_sources": {
+   "status": "ok_expected_diff",
+   "pass": true
+  }
+ }
+}

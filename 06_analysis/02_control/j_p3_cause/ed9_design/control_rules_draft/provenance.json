@@ -1,0 +1,41 @@
+{
+ "purpose": "Edition 9 rules draft (control-expert, 2026-11-28): mechanism check of the event-band k2 +100 bar C-m loss (stats_register/report.md 5.2, 4/53) and status-only read of the R3 comparisons and R4 summary keys. Design input, not a judgement.",
+ "inputs": {
+  "ml_batch": "07_results/S8/ml_pilot_20261025_002044 (episodes ML10_ep0, ML18_ep3, ML21_ep1: result.json, r8_series.npz, record/record.npz)",
+  "rules_module": "06_analysis/02_control/j_p3_cause/ed9_design/d1_prerun/scripts/ml_inject_cm.py sha256 4fb43a6c46bc8e0760341720e4346048e1e7f3dc20816fd99f2a9c6a6f275684 (imported: load_episode, flags_of, _median_reference)",
+  "params": "02_params/rexome33.yaml",
+  "runs_ev_csv": "ed9_design/d1_prerun/ml_inject_cm_runs_ev.csv sha256 6dcb58ced05aa660974d6cd6f67ba023f3ce1456d924bdd7137104ff7aa85264 (rows with event_band k2, jump +100 read to find the 3 runs carrying the 4 losses)",
+  "bands_ev_csv": "ed9_design/d1_prerun/ml_inject_cm_bands_ev.csv sha256 4d73ab49fba462eb8087d3046383144687c6028b3e2cbf9ca73d0a5aacc63dfe (episodes +100 transient tail k1/k2 rows)",
+  "r3_runs": "ed9_design/r3_runs/cmp/c1..c9.json (status only) and r4_c79b009a/ho_k_selection.json sha256 65617f1ca0e2dfceab8d990f6782f1c55f8beebbd164ab3883a89653021de895 (summary keys only)"
+ },
+ "commands": [
+  "conda run -n dynamics-dev python -I -B scripts/k2_loss_trace.py <d1_prerun/scripts> <ml batch> <rexome33.yaml> ML10_ep0 ML18_ep3 ML21_ep1 > k2_loss_trace.txt",
+  "conda run -n dynamics-dev python -I -B scripts/seal_shift_check.py <d1_prerun/scripts> <ml batch> <rexome33.yaml> ML10_ep0 ML18_ep3 ML21_ep1 > seal_shift_check.txt",
+  "conda run -n dynamics-dev python -I -B scripts/status_only.py <ed9_design/r3_runs> > r3_status_only.txt"
+ ],
+ "columns": {
+  "k2_loss_trace.txt": {
+   "t-te": "t - event_t_s of the 10 Hz period (s); event band k1 = [0.1, 0.2), k2 = [0.2, 0.3)",
+   "r-r_pre": "D1'' residual r = sum F_meas - M_eff f_z (ml_inject_cm.py replay_episode) minus r of the last pre-event period (kN)",
+   "sumF-sumF_pre": "four-leg pressure net force sum change from the last pre-event period (kN)",
+   "Mfz-Mfz_pre": "M_eff f_z change from the last pre-event period (kN)",
+   "dh_bar": "per-leg real head step h_j - h_{j-1} (bar g), FL FR RL RR",
+   "LOSS/keep": "LOSS = C0 flags and C-m explains for the +100 bar injection; keep = otherwise (both flag here)",
+   "step": "dh + 100 bar, the candidate step (|step| > 100 bar gate)",
+   "jf": "injected force 100 bar x A_p (kN), A_p front 1.3273e-2, rear 9.5033e-3 m^2",
+   "theta": "0.5 |step| A_p (kN), imu_residual_step_ratio 0.5",
+   "r_j+jf-r_j-k": "C0 statistic for k = 1; differences against r_{j-2}, r_{j-3} (kN)",
+   "r_j+jf-med": "C-m second statistic against med(r_{j-1}, r_{j-2}, r_{j-3}) (kN); C-m stat = C0 stat + (r_{j-1} - med)",
+   "dsum+jf": "D1' statistic sum F_j - sum F_{j-1} + jf (kN)",
+   "flags": "rule flags from ml_inject_cm.flags_of (True = unexplained = FAULT)"
+  },
+  "seal_shift_check.txt": {
+   "A(meas-Fcyl)": "sum F_meas(t_k) - sum F_cyl(t_k) change from the last pre-event period (kN); F_cyl = rod axial force truth incl. seal friction (record F_cyl), F_meas = p_h A_p - p_r A_ann of the measured pressures",
+   "B(time share)": "sum F_cyl(t_k) - 10 ms mean; NOT resolvable here: record.npz is 10 Hz (dt 100 ms), the window holds one sample, so B = 0 by construction",
+   "C(rest)": "remaining part (10 ms-mean F_cyl - M_eff f_z); includes the time share, rod/pad mass, crawler, lever term (ML10_ep0 and ML18_ep3 have no gyro samples, lever uncorrected)"
+  },
+  "r3_status_only.txt": "status of c1..c9, sha prefixes, and the R4 summary keys cited by stats_register (no per-slot values)"
+ },
+ "sign_convention": "forces positive = compressive leg load (pressure net force), residual sign as in ml_inject_cm.py",
+ "discrete": "10 Hz instantaneous samples, T = 0.1 s, open-loop record replay"
+}

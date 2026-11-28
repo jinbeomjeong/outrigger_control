@@ -1,0 +1,95 @@
+c1 status= identical sha= c07ed2ef1945db72
+c2 status= as_expected sha= 2fc4e928d5bd4380
+c3 status= identical sha= b49ae7476b7950b9
+c4 status= identical sha= 2004b9d5ea2b1d9a
+c5 status= identical sha= 52fc9265f7baf304
+c6a status= identical sha= 99f7cab761ea9896
+c6b status= identical sha= a2b61242e1b245ee
+c6c status= identical sha= ba0b38c396f72c56
+c7 status= as_expected sha= 09dba45aaafdc3df
+c8 status= identical sha= c68d9e74da549487
+c9 status= identical sha= 46d3e962c4b40f33
+scan_same_shape_off sha= b67923fda6f8bd45
+r4 sha= 65617f1ca0e2dfceab8d990f6782f1c55f8beebbd164ab3883a89653021de895
+{
+ "status": "frozen",
+ "reasons": [],
+ "slot_count": 339,
+ "merged": false,
+ "merged_why": null,
+ "pairing": "base_layer_first",
+ "spec_sha256": "<ED9_SPEC_SHA256>",
+ "design_reading": true,
+ "rule": "jp3_remedy_spec_v9_rules.md 7.3 .. 7.5 (stage 5, V0 only), T9",
+ "first_aliases_n": 0,
+ "identity_defects_n": 0,
+ "layers": {
+  "E": {
+   "n": 27,
+   "n_aa": 27,
+   "x_aa": 0,
+   "cp95": 0.10501923017634429,
+   "k": 1,
+   "mde80": 0.10687878716294415
+  },
+  "N": {
+   "n": 312,
+   "n_aa": 312,
+   "x_aa": 0,
+   "cp95": 0.009555756807037344,
+   "k": 3,
+   "mde80": 0.017605248473209698
+  }
+ },
+ "n_before_merge": {
+  "E": 27,
+  "N": 312
+ },
+ "aa_summary": {
+  "E": {
+   "pairs": 27,
+   "same_hash_slots": 0,
+   "none_in_layer": null,
+   "candidate_not_run": null,
+   "crossed_tries": 12
+  },
+  "N": {
+   "pairs": 312,
+   "same_hash_slots": 0,
+   "none_in_layer": null,
+   "candidate_not_run": null,
+   "crossed_tries": 13
+  }
+ },
+ "top_keys": [
+  "aa_breakdown",
+  "aa_item_scope",
+  "aa_j11_states",
+  "aa_pairs",
+  "aa_shape_record",
+  "aa_summary",
+  "command",
+  "design_reading",
+  "first_aliases",
+  "identity_defects",
+  "inputs",
+  "j7_closed_list_flips",
+  "judge_code",
+  "layers",
+  "mde80_definition",
+  "merged",
+  "merged_why",
+  "n_before_merge",
+  "pairing",
+  "reasons",
+  "rule",
+  "rule_set",
+  "run_commit",
+  "slot_count",
+  "slot_layers",
+  "spec_sha256",
+  "spec_v8_sha256",
+  "status",
+  "status_basis"
+ ]
+}

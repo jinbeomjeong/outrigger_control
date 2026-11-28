@@ -1,0 +1,18 @@
+== ML10_ep0 record dt=100.00 ms
+   t-te=-0.10 r-r_pre=   +0.0 A(meas-Fcyl)=   +0.0 B(time share)=   +0.0 C(rest)=   +0.0
+   t-te=+0.00 r-r_pre=   +0.0 A(meas-Fcyl)=   -0.0 B(time share)=   +0.0 C(rest)=   +0.1
+   t-te=+0.10 r-r_pre=  -20.4 A(meas-Fcyl)=  -20.9 B(time share)=   +0.0 C(rest)=   +0.6
+   t-te=+0.20 r-r_pre=  -32.0 A(meas-Fcyl)=  -17.2 B(time share)=   +0.0 C(rest)=  -14.7
+   t-te=+0.30 r-r_pre=  -10.7 A(meas-Fcyl)=   -9.1 B(time share)=   +0.0 C(rest)=   -1.6
+== ML18_ep3 record dt=100.00 ms
+   t-te=-0.10 r-r_pre=   +0.0 A(meas-Fcyl)=   +0.0 B(time share)=   +0.0 C(rest)=   +0.0
+   t-te=+0.00 r-r_pre=   +0.9 A(meas-Fcyl)=   +1.0 B(time share)=   +0.0 C(rest)=   -0.1
+   t-te=+0.10 r-r_pre=  -20.4 A(meas-Fcyl)=  -19.9 B(time share)=   +0.0 C(rest)=   -0.5
+   t-te=+0.20 r-r_pre=  -17.3 A(meas-Fcyl)=   -8.9 B(time share)=   +0.0 C(rest)=   -8.4
+   t-te=+0.30 r-r_pre=  -12.8 A(meas-Fcyl)=  -14.3 B(time share)=   +0.0 C(rest)=   +1.6
+== ML21_ep1 record dt=100.00 ms
+   t-te=-0.10 r-r_pre=   +0.0 A(meas-Fcyl)=   +0.0 B(time share)=   +0.0 C(rest)=   +0.0
+   t-te=+0.00 r-r_pre=   +4.4 A(meas-Fcyl)=   +0.1 B(time share)=   +0.0 C(rest)=   +4.4
+   t-te=+0.10 r-r_pre=  -18.6 A(meas-Fcyl)=  -18.5 B(time share)=   +0.0 C(rest)=   -0.2
+   t-te=+0.20 r-r_pre=  -16.9 A(meas-Fcyl)=  -18.4 B(time share)=   +0.0 C(rest)=   +1.5
+   t-te=+0.30 r-r_pre=   -2.5 A(meas-Fcyl)=   -8.5 B(time share)=   +0.0 C(rest)=   +6.0

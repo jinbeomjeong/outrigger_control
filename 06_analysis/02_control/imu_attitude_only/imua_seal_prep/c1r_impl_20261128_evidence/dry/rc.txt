@@ -1,0 +1,10 @@
+manifest rc=0
+check rc=0
+hull_dll_dry rc=0
+check_inputs_c5 rc=1
+check_inputs_ic rc=1
+preflight_c5 rc=1
+preflight_ic rc=1
+check_inputs_c5_maindll_demo rc=0
+check_inputs_ic_maindll_demo rc=0
+pytest_c1r rc=0

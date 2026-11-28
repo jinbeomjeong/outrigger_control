@@ -11,9 +11,10 @@ Usage (python-dev ``python.exe -I -B``)::
 
     python scan_d1_step_rows.py --rows <jsonl> [--rows ...] --group <name> --out <scan.json>
 
-Exit codes: 0 written; 2 input error (a missing file, an existing ``--out``); 3 tool error.
-The stdout's last line is JSON with ``status``, the line count and ``out`` (the D1_step count
-stays in the file).
+Exit codes: 0 written and usable; 1 written but not usable as an allowed set (0 lines or an
+error line, :func:`scan_problems`; Y9-3); 2 input error (a missing file, an existing
+``--out``); 3 tool error. The stdout's last line is JSON with ``status``, the line and error
+line counts, the problems and ``out`` (the D1_step count stays in the file).
 """
 from __future__ import annotations
 
@@ -27,7 +28,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scan_d1_step as base_scan  # noqa: E402
 
-EXIT_OK, EXIT_INPUT, EXIT_ERROR = 0, 2, 3
+EXIT_OK, EXIT_NOT_USABLE, EXIT_INPUT, EXIT_ERROR = 0, 1, 2, 3
+
+
+def scan_problems(group: dict) -> list[str]:
+    """Audit ``audit_r3_prerun/report_2.md`` R2-5 (spec v9 draft Y9-3): a scan of 0 lines or
+    with an error line is no allowed set (an empty set would read as "nothing may change")."""
+    problems = []
+    if group["lines"] == 0:
+        problems.append("0 lines scanned")
+    if group["error_lines"] > 0:
+        problems.append(f"{group['error_lines']} error lines")
+    return problems
 
 
 def scan(args: argparse.Namespace) -> dict:
@@ -64,9 +76,12 @@ def main(argv: list[str] | None = None) -> int:
         with args.out.open("x", encoding="utf-8") as handle:
             json.dump(report, handle, indent=1)
         group = report["groups"][args.group]
+        problems = scan_problems(group)
         # the D1_step count is a measured value: in the file only, never on the console
-        print(json.dumps({"status": "ok", "lines": group["lines"], "out": str(args.out)}))
-        return EXIT_OK
+        print(json.dumps({"status": "not_usable" if problems else "ok",
+                          "lines": group["lines"], "error_lines": group["error_lines"],
+                          "problems": problems, "out": str(args.out)}))
+        return EXIT_NOT_USABLE if problems else EXIT_OK
     except SystemExit as exc:
         return EXIT_INPUT if exc.code else EXIT_OK
     except base_scan.InputError as exc:

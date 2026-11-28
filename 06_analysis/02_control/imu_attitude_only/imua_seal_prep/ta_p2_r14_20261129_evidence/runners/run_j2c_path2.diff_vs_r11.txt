@@ -1,0 +1,51 @@
+--- r11/run_j2c_path2.ps1
++++ run_j2c_path2.ps1
+@@ -21,6 +21,10 @@
+ $repo = 'C:\workspace\outrigger_control'
+ $WT = 'C:\workspace\outrigger_control\.claude\worktrees\imua-ta'
+ $AllowedSrc = 'C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5paper_imua\allowed_src_changes.txt'
++$AllowedSrcSha256 = '<ALLOWED_SHA>'
++$T45Prov = 'C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5paper_imua\t45_provenance.json'
++$T45ProvSha256 = '<T45_PROV_SHA>'
++if ($AllowedSrcSha256 -like '<*' -or $T45ProvSha256 -like '<*') { Write-Error 'sealed sha placeholders not replaced'; exit 2 }
+ $R2 = 'b9f5707d7f3f7a26230b25f4edbc1fec587ca612'
+ $vm = "$repo\06_analysis\02_control\verif_matrix\v5_resume_4368"
+ $R3C = "$vm\judge_f9bc3c7\chrono_path2"
+@@ -179,12 +183,11 @@
+ 
+ # 0b. CD-2 (1): the original judge code of this checkout = R2 b9f5707 (diff 0, working tree), else S-11; commit and
+ # judge file sha256 recorded (the bundle outputs carry the same record, `cd2_judge_provenance`).
+-$jall = @(git -C $WT diff --name-only $R2 -- @JUDGE_CODE)
+-$jsrc = @($jall | Where-Object { $_ -like '03_src/*' } | Sort-Object -CaseSensitive)
+-$allowedSrcList = @(if (Test-Path -LiteralPath $AllowedSrc -PathType Leaf) { Get-Content -LiteralPath $AllowedSrc -Encoding utf8 | Where-Object { $_ -like '03_src/*' } | Sort-Object -CaseSensitive })
+-$jdiff = @($jall | Where-Object { $_ -notlike '03_src/*' })
+-if (($jsrc -join "`n") -ne ($allowedSrcList -join "`n")) { $jdiff += '03_src differs from allowed_src_changes.txt' }
+-"[$((Get-Date).ToString('s'))] CD-2 (1) judge code diff vs $R2 : $(if ($jdiff.Count) { 'S-11 ' + ($jdiff -join ', ') } else { 'none' }); checkout $(git -C $WT rev-parse HEAD)" |
++$ccRc = Run '00_p2_chrono_code_check_A10' @("$pc\p2_chrono.py", 'code-check', '--repo', $WT, '--allowed-src-changes', $AllowedSrc,
++  '--allowed-src-changes-sha256', $AllowedSrcSha256, '--t45-provenance', $T45Prov, '--t45-provenance-sha256', $T45ProvSha256,
++  '--out', "$OUT\code_check_A10.json")
++$jdiff = @(if ($ccRc -ne 0) { "[정의 A-10] code-check exit $ccRc (code_check_A10.json)" })
++"[$((Get-Date).ToString('s'))] [정의 A-10] (CD-2 (1) TA replacement) vs $R2 : $(if ($jdiff.Count) { 'S-11 ' + ($jdiff -join ', ') } else { 'none' }); checkout $(git -C $WT rev-parse HEAD)" |
+   Tee-Object -FilePath $log -Append | Out-Host
+ if ($jdiff.Count) { exit 2 }
+ foreach ($f in @('03_src/outrigger_sim/verify/s8_control.py', '03_src/outrigger_sim/verify/s6_control.py',
+@@ -221,7 +224,8 @@
+     Run-Judge "03b_verify_S8C_$leaf" @("$WT\04_scripts\02_chrono\run_S8C.py", 'judge', '--batch', $d, '--out', "$S8C\$leaf\verify_S8C.json") | Out-Null
+   }
+   # 3c. J-2c: T4-0 / T4 / T5 gate + regression + replay rebuilt at TA (r11 3.4: the replay tool changed)
+-  Run '03c_p2_t45' (@("$pc\p2_t45.py", $WT, "$repo\07_results", "$OUT\t45") + $c5l2b) | Out-Null
++  Run '03c_p2_t45' (@("$pc\p2_t45.py", $WT, "$repo\07_results", "$OUT\t45") + $c5l2b + @('--t45-provenance', $T45Prov,
++      '--t45-provenance-sha256', $T45ProvSha256)) | Out-Null
+   # 4. judge per bundle
+   foreach ($k in $BUNDLES.Keys) {
+     $n = $k -replace '-', ''
+@@ -230,7 +234,8 @@
+     $a += @('--git-at-start', $R2, '--out', "$OUT\p2_$n.json")
+     if ($k -eq 'C-2') { $a += @('--aux', "e7=$OUT\e7_path2.json") }
+     if ($k -eq 'C-5') { $a += @('--aux', "t45=$OUT\t45\t45_path2.json") }
+-    if ($CD2_BUNDLES -contains $k) { $a += @('--allowed-src-changes', $AllowedSrc) }
++    if ($CD2_BUNDLES -contains $k) { $a += @('--allowed-src-changes', $AllowedSrc, '--allowed-src-changes-sha256', $AllowedSrcSha256,
++      '--t45-provenance', $T45Prov, '--t45-provenance-sha256', $T45ProvSha256) }
+     if ($CD2_BUNDLES -contains $k) { $a += @('--s8c-dir', $S8C) }
+     if ($k -eq 'C-8') { $a += @('--r3d-c8', "$R3D\p2_C8.json") }
+     Run "04_p2_chrono_judge_$n" $a | Out-Null

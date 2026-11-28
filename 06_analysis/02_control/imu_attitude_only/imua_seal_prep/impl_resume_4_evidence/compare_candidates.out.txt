@@ -1,0 +1,6 @@
+{"cell": "harness_c2", "json_value_equal": true, "canonical_text_equal": true}
+{"cell": "harness_ind", "json_value_equal": true, "canonical_text_equal": true}
+{"cell": "chrono_c2", "json_value_equal": true, "canonical_text_equal": true}
+{"cell": "chrono_c2_status", "json_value_equal": true, "canonical_text_equal": true}
+{"cell": "setting", "json_value_equal": true, "canonical_text_equal": true}
+{"old_checkout": {"head": "32ed04fc1637299d43c33b6bea8571259299b62c", "is_clean": false, "script_sha256_lf": "1ac07cd55152c49e9b99aec721cef8fbf46b6bb31432af449b7507f0bf791b08"}, "new_checkout": {"head": "e23a37d9d4afb2d61a39a69dfe02822070aa0484", "is_clean": true, "script_sha256_lf": "bab29d43c80ed0d5c461cf69da157f5ff4f673bd3807bd4ca7345a56b22cbabc"}}

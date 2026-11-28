@@ -1,0 +1,20 @@
+v5 paper A-type IMU C-1r: Chrono C-5 row definitions V5-IMUA-C5 / V5-IMUA-IC (no run)
+
+New file 04_scripts/02_chrono/v5paper_imua_chrono_rows.py (rules draft r12 2 / 2.1 / 3 C-1r,
+category exec; v5_resume_4368_chrono_rows.py and s9_batch.py are not changed):
+
+- V5-IMUA-C5: the 35 rows of 436.8 V5-RESUME-K1-C5 (L2b 24 + SCM 11), same case keys and
+  order; argv = 436.8 argv with --expect-controller set to the _IMUA tag and
+  --imu-model inclinometer --imu-gains v5_A appended, no other token changed.
+- V5-IMUA-IC: the I-C identity rows (shortest L2b by est_s, shortest SCM by --duration),
+  436.8 argv as it is.
+- manifest / check (row checks + controller build without Chrono, also on the 436.8 rows),
+  hull-dll (copy the main checkout DLL cec997d7 to this checkout, dry run unless --apply),
+  check-inputs / preflight / run (s9_batch.run_batch with the two batches added for the
+  call only, after a passing preflight). SCM rows --threads 4, start_env
+  OMP_WAIT_POLICY=PASSIVE, hull hook fast (env unset).
+
+Tests: 05_tests/unit/test_v5paper_imua_chrono_rows.py (20).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01S2ErLKQQpuRHeBUsoPmLoF

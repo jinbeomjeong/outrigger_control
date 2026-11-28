@@ -1,0 +1,22 @@
+TA path 1 (P1A, second version): rules draft r14 3.3.1 / 3.3.2
+
+Supersedes the r11/r12 P1A e89a540c (rules changed before the official TA,
+r14 3.1 "TA 조립" 3; not an extra supplement):
+- [A-1]/[A-11] chrono_bundle_grade_4368 --tag-mode imua: expected tag = the
+  same-case 436.8 C-5 row --expect-controller + _IMUA (bare tags S-2); row
+  v5_setting and argv tail = the 436.8 row's (+ A-type tag and args), S-2;
+  imua_rows.json = imua_c5_manifest.json rows (S-15); L2b row folder only by
+  s8c_check.batch_dir + case log (else input missing); no S-2 without result.
+- [A-6] sealed input sha256: --imu-sensor-expected-sha256 (harness r4-inputs,
+  u3_judge_4368, Chrono grade), --manifest-sha256, head-check
+  --allowed-src-changes-sha256 (checked when given).
+- [A-5]/[A-10] new resume4368_judge source-check: HEAD, 03_src/02_params list,
+  run_S6C unchanged, run_S8C commits = t45_provenance run_S8C_commits, run_S8C
+  judge branch and the definitions it names unchanged (AST, LF); blocks
+  allowed_src_changes / runner_code_A10.
+- [A-12] (ga): anchor-map and k1-class --anchor-map refused in imua mode.
+- [A-2] JSON value equality kept (bool vs number apart), documented.
+No file changed by caa70654..7931f2d8 (v5-imua) or by M4..caa70654 is touched.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01S2ErLKQQpuRHeBUsoPmLoF

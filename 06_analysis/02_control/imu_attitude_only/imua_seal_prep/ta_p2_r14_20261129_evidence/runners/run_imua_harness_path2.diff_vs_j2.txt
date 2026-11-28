@@ -1,0 +1,260 @@
+--- run_j2_path2.ps1
++++ run_imua_harness_path2.ps1
+@@ -28,6 +28,15 @@
+ $R2 = 'b9f5707d7f3f7a26230b25f4edbc1fec587ca612'
+ $AllowedSrc = 'C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5paper_imua\allowed_src_changes.txt'
+ $AllowedSrcSha256 = '<ALLOWED_SHA>'
++$RA = '<RA_FULL>'
++$RA7 = $RA.Substring(0, [Math]::Min(7, $RA.Length))
++$Ir = "$Repo\06_analysis\02_control\verif_matrix\v5paper_imua\run_$RA7"
++$Ia = "$Repo\06_analysis\02_control\v5_rerun\imua_$RA7"
++$Expected = "$Repo\06_analysis\02_control\verif_matrix\v5paper_imua\imua_expected_imu_sensor.json"
++$ExpectedSha256 = '<EXPECTED_SHA>'
++$OwnG3 = 'C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5_resume_4368\judge_932f1fb\harness_path2\g3.json'   # [정의 A-13]: this path's 436.8 R4 H-11 G-3 output (R2)
++$ImuaArgs = @('--tag-mode', 'imua', '--imua-ra', $RA, '--imua-expected', $Expected, '--imua-expected-sha256', $ExpectedSha256)
++$AllowArgs = @('--allowed-src-changes', $AllowedSrc, '--allowed-src-changes-sha256', $AllowedSrcSha256)
+ $Conda = 'C:\ProgramData\miniforge3\Scripts\conda.exe'
+ $CondaPython = @('run', '-n', 'dynamics-dev', 'python', '-I', '-B')
+ $env:PYTHONDONTWRITEBYTECODE = '1'; $env:MKL_THREADING_LAYER = 'TBB'
+@@ -78,23 +87,14 @@
+ # 1 fail / undecidable, 2 stop S-* / H-* or gate, 3 tool error). A finding is not a failure here;
+ # the outputs are read by the judgement. Not listed = this run fails.
+ $ExpectedRc = [ordered]@{
+-    seal       = @(0)
+-    harness    = @(0, 1, 2)   # S-6 / S-8 / S-15 stops are findings; S-1 and HEAD are checked apart
+-    anchors    = @(0, 1, 2)
+-    jp         = @(0, 2)      # 2 = RD-11 stop markers (S-15, unreadable events / shadow)
+-    g3         = @(0)         # 2 = G-3 false: H-3 / H-4 are not judged, the run stops (rev16:142)
+-    d1         = @(0, 1)      # 2 = G-2 input missing, seal mismatch or S-12 (p2_d1 / wrapper)
+-    u3         = @(0, 1, 2)   # 1 = G-5 (ask), 2 = gates incl. G-6 (JD-7 expects 3 G-6 records)
+-    v5j_u9     = @(0, 1, 2)
+-    c16        = @(0, 1, 2)
+-    items      = @(0)
+-    v5c_stage1 = @(0, 1, 2)
+-    v5c_grid   = @(0, 1, 2)   # 2 includes the supplement 6-4 "H-10" marker
+-    v5c_noise  = @(0, 1, 2)
+-    v5c_merge  = @(0, 1, 2)   # 2 includes the RD-7 markers and S-8; not_merged is checked apart
+-}
+-$HeadCheckedSteps = @('harness', 'anchors', 'jp', 'g3', 'u3', 'v5j_u9', 'c16',
+-    'v5c_stage1', 'v5c_grid', 'v5c_noise', 'v5c_merge')
++    seal          = @(0)
++    imua_manifest = @(0)
++    harness       = @(0, 1, 2)   # S-2 / S-15 / A-4 stops are findings; S-1 and HEAD are checked apart
++    anchors       = @(0)         # [정의 A-12] (가): "해당 없음(A형)"
++    d1            = @(0, 1)      # 2 = G-2 input missing, seal mismatch, S-12 or a sealed sha mismatch
++    u3            = @(0, 1, 2)   # 2 includes S-2 of [정의 A-2] and S-11 of [정의 A-6]
++}
++$HeadCheckedSteps = @('harness', 'anchors', 'u3')
+ $FatalStopCodes = @('S-1', 'P2-SHA')
+ 
+ $StepRc = [ordered]@{}
+@@ -179,7 +179,8 @@
+ # --------------------------------------------------------------------- step 0 start gate
+ function Test-PlaceholderHashes {
+     if ($AllowedSrcSha256 -notmatch '^[0-9a-f]{64}$') { Add-GateProblem "AllowedSrcSha256 is not 64-hex: $AllowedSrcSha256" }
+-    foreach ($pair in @(@('M4', $M4), @('R4', $R4))) {
++    if ($ExpectedSha256 -notmatch '^[0-9a-f]{64}$') { Add-GateProblem "ExpectedSha256 is not 64-hex: $ExpectedSha256" }
++    foreach ($pair in @(@('M4', $M4), @('R4', $R4), @('RA', $RA))) {
+         if ($pair[1] -notmatch '^[0-9a-f]{40}$') { Add-GateProblem "$($pair[0]) is not a 40-hex commit: $($pair[1])" }
+     }
+ }
+@@ -219,36 +220,19 @@
+ }
+ 
+ function Copy-Manifest {
+-    if (-not (Test-Path -LiteralPath $ManifestSource -PathType Leaf) -or (Get-Sha256 $ManifestSource) -ne $ManifestSha256) {
+-        Add-GateProblem "manifest source missing or its sha256 is not $ManifestSha256 (R-4)"
+-        return
+-    }
+-    Copy-Item -LiteralPath $ManifestSource -Destination "$Out\manifest.json"
+-    if ((Get-Sha256 "$Out\manifest.json") -ne $ManifestSha256) { Add-GateProblem 'manifest copy sha256 differs (R-4)' }
++    # imua: the manifest is written by the imua-manifest step from the 2.1 folders of RA
+ }
+ 
+ function Get-RequiredInputs {
+-    # Supplement 4-4: RK 21 + LK 22 result files, 5 key sources, 4 stored V0 grids; then the
+-    # other inputs of steps 3 .. 13 (names only, no content is read).
+-    $rkFiles = @('h1_d1.jsonl', 'h5_u9_v0.jsonl', 'h6_dg3_v4on.json', 'h7_dg3_off.json',
+-        'h8_noise_VB.json', 'h8_noise_V0.json', 'h8_seedext_VB.json', 'h8_seedext_V0.json',
+-        'h9_stage1.jsonl', 'h9_family_F.jsonl', 'h9_family_F_VB.json', 'h9_family_F_V0.json',
+-        'h10_reuse_rerun.jsonl') | ForEach-Object { "$Rk\$_" }
+-    $rkFiles += $GridStems | ForEach-Object { "$Rk\h9_grid\$_.json"; "$Rk\h9_grid_v0_sample\$_.json" }
+-    $lkFiles = foreach ($name in $U3Names) { "$Lk\u3_${name}_V0.json"; "$Lk\u3_${name}_VB.json" }
+-    $lkFiles += $U6Files | ForEach-Object { "$Lk\$_" }
+-    $keySources = @("$V5\dg3\dg3_v4_on.json", "$V5\noise_vb\r79_VB_L1L2L3.json",
+-        "$V5\noise_v0\r79_V0_L1L2L3.json", "$V5\seedext\r79_VB_seedext.json", "$V5\seedext\r79_V0_seedext.json")
+-    $storedGrids = $GridStems | ForEach-Object { "$StoredGrid\$_.json" }
+-    $other = @("$Rk\h10_overlap_t_a.json", "$V5\main.jsonl", "$V5\p3_hash.jsonl",
+-        "$V5\las\shadow_jp_b0.jsonl") + ($JpBatches | ForEach-Object { "$_\batch.json" })
+-    return [ordered]@{ result_files = @($rkFiles + $lkFiles); key_sources = $keySources;
+-        stored_v0_grids = @($storedGrids); other = $other }
++    # r11 2.1: H-1 1 + H-3 18 + H-4 4 A-type result files of RA; sealed expected file; [정의 A-13] own G-3 output
++    $u3 = foreach ($name in $U3Names) { "$Ia\u3_${name}_V0.json"; "$Ia\u3_${name}_VB.json" }
++    return [ordered]@{ result_files = @(@("$Ir\h1_d1.jsonl") + $u3 + ($U6Files | ForEach-Object { "$Ia\$_" }));
++        expected = @($Expected); own_g3 = @($OwnG3) }
+ }
+ 
+ function Test-RequiredInputs {
+     $inputs = Get-RequiredInputs
+-    $expectedCounts = @{ result_files = 43; key_sources = 5; stored_v0_grids = 4; other = 6 }
++    $expectedCounts = @{ result_files = 23; expected = 1; own_g3 = 1 }
+     foreach ($group in $inputs.Keys) {
+         $files = @($inputs[$group])
+         if ($files.Count -ne $expectedCounts[$group]) { Add-GateProblem "$group lists $($files.Count) files, $($expectedCounts[$group]) expected" }
+@@ -256,9 +240,12 @@
+             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Add-GateProblem "$group missing: $file" }
+         }
+     }
+-    # R11-2 convention T4h folders exist, so --t4h-root is not given (decided before results)
+-    foreach ($folder in "$X\H-11", "$X\_identity", "$X\_runners", "$Rk\h10_reuse_rerun_t4h", "$Rk\h6_dg3_v4on_t4h") {
+-        if (-not (Test-Path -LiteralPath $folder -PathType Container)) { Add-GateProblem "folder missing: $folder" }
++    if ((Test-Path -LiteralPath $Expected -PathType Leaf) -and (Get-Sha256 $Expected) -ne $ExpectedSha256) {
++        Add-GateProblem "expected imu_sensor file sha256 is not the sealed $ExpectedSha256 ([정의 A-6])"
++    }
++    if (Test-Path -LiteralPath $OwnG3 -PathType Leaf) {
++        Copy-Item -LiteralPath $OwnG3 -Destination "$Out\g3_436.8_R4_own.json"
++        Add-Content -LiteralPath "$Log\rc.tsv" "OWN_G3`t-`t0`t-`t$(Get-Sha256 $OwnG3)`t-"
+     }
+ }
+ 
+@@ -274,24 +261,20 @@
+ 
+ # ---------------------------------------------------------------------- step assertions
+ function Assert-HarnessInputs {
+-    # R-2: the 9 bundles are there, the supplement 4-4 input check ran on 42 files without
+-    # stops, and the H-9 parts are all three.
++    # [정의 A-4]: the three bundles are there and the A-type input check ran on 23 files without stops
+     $doc = Read-JsonFile "$Out\harness.json"
+     $bundles = Get-JsonValue $doc 'bundles'
+-    foreach ($bundle in 'H-1', 'H-3', 'H-4', 'H-5', 'H-6', 'H-7', 'H-8', 'H-9', 'H-10') {
+-        if ($null -eq (Get-JsonValue $bundles $bundle)) { throw "R-2: bundle $bundle missing in harness.json" }
+-        if ((Get-JsonValue $bundles $bundle, 'missing_from_manifest') -eq $true) { throw "R-2: bundle $bundle missing from the manifest" }
+-    }
+-    if ((Get-JsonValue $doc 'r4_input_check', 'expected_files') -ne 42) { throw 'R-2: r4_input_check.expected_files is not 42' }
+-    if (@(Get-JsonValue $doc 'r4_input_check', 'stops').Where({ $null -ne $_ }).Count -gt 0) { throw 'R-2: r4_input_check has stops' }
+-    foreach ($part in 'main', 'V0-sample', 'family-F') {
+-        if ($null -eq (Get-JsonValue $bundles 'H-9', 'parts', $part)) { throw "R-2: H-9 part $part missing" }
+-    }
++    foreach ($bundle in 'H-1', 'H-3', 'H-4') {
++        if ($null -eq (Get-JsonValue $bundles $bundle)) { throw "imua: bundle $bundle missing in harness.json" }
++        if ((Get-JsonValue $bundles $bundle, 'missing_from_manifest') -eq $true) { throw "imua: bundle $bundle input missing" }
++    }
++    if ((Get-JsonValue $doc 'r4_input_check', 'expected_files') -ne 23) { throw 'imua: r4_input_check.expected_files is not 23' }
++    if (@(Get-JsonValue $doc 'r4_input_check', 'stops').Where({ $null -ne $_ }).Count -gt 0) { throw 'imua: r4_input_check has stops' }
+ }
+ 
+ function Assert-G3True {
+-    # Step 5: a false G-3 (H-11) means H-3 / H-4 are not judged; stop and ask (rev16:142)
+-    if ((Get-JsonValue (Read-JsonFile "$Out\g3.json") 'G-3') -ne $true) { throw 'G-3 is not true: H-3 / H-4 not judged, stop and ask' }
++    # [정의 A-13]: G-3 of A-type H-3 / H-4 = this path's 436.8 R4 H-11 G-3 output (copied at the start gate)
++    if ((Get-JsonValue (Read-JsonFile "$Out\g3_436.8_R4_own.json") 'G-3') -ne $true) { throw 'own 436.8 G-3 is not true: H-3 / H-4 not judged' }
+ }
+ 
+ function Assert-D1HeadCheck {
+@@ -336,75 +319,33 @@
+     Invoke-Step 'seal' "$Out\seal.json" @("$P2\p2_4368.py", '--out', "$Out\seal.json", 'seal')
+     Assert-StepOutput 'seal' "$Out\seal.json"
+ 
+-    Invoke-Step 'harness' "$Out\harness.json" @("$P2\p2_4368.py", '--out', "$Out\harness.json", '--data-root', $Repo, 'harness',
+-        '--manifest', "$Out\manifest.json", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
++    Invoke-Step 'imua_manifest' "$Out\manifest.json" (@("$P2\p2_4368.py", '--out', "$Out\manifest.json", '--data-root', $Repo) + $ImuaArgs + @('imua-manifest'))
++    Assert-StepOutput 'imua_manifest' "$Out\manifest.json"
++
++    Invoke-Step 'harness' "$Out\harness.json" (@("$P2\p2_4368.py", '--out', "$Out\harness.json", '--data-root', $Repo) + $ImuaArgs + @('harness',
++        '--manifest', "$Out\manifest.json", '--expect-head', $M4) + $AllowArgs)
+     Assert-StepOutput 'harness' "$Out\harness.json"
+     Assert-HarnessInputs
+ 
+-    Invoke-Step 'anchors' "$Out\anchors.json" @("$P2\p2_4368.py", '--out', "$Out\anchors.json", '--data-root', $Repo, 'anchors',
+-        '--h1', "$Rk\h1_d1.jsonl", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
++    # [정의 A-12] (가): the 436.8 bit anchors do not apply to A-type lines; the tool writes "해당 없음(A형)"
++    Invoke-Step 'anchors' "$Out\anchors.json" (@("$P2\p2_4368.py", '--out', "$Out\anchors.json", '--data-root', $Repo) + $ImuaArgs + @('anchors',
++        '--expect-head', $M4) + $AllowArgs)
+     Assert-StepOutput 'anchors' "$Out\anchors.json"
+ 
+-    Invoke-Step 'jp' "$Out\jp.json" @("$P2\p2_4368.py", '--out', "$Out\jp.json", '--data-root', $Repo, 'jp',
+-        '--shadow', "$V5\las\shadow_jp_b0.jsonl", '--batch', $JpBatches[0], '--batch', $JpBatches[1], '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+-    Assert-StepOutput 'jp' "$Out\jp.json"
+-
+-    Invoke-Step 'g3' "$Out\g3.json" @("$P2\p2_x16.py", '--out', "$Out\g3.json", '--data-root', $Repo, 'g3', '--h11-dir', "$X\H-11", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+-    Assert-StepOutput 'g3' "$Out\g3.json"
+     Assert-G3True
+ 
+-    Invoke-Step 'd1' "$Out\d1.json" @("$P2\p2_x16.py", 'd1', '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc, '--', '--h1', "$Rk\h1_d1.jsonl", '--out', "$Out\d1.json")
++    Invoke-Step 'd1' "$Out\d1.json" (@("$P2\p2_x16.py", 'd1', '--expect-head', $M4) + $AllowArgs + @('--', '--h1', "$Ir\h1_d1.jsonl", '--out', "$Out\d1.json"))
+     Assert-D1HeadCheck
+     Assert-StepOutput 'd1' "$Out\d1.json"
+ 
+-    $u3Arguments = foreach ($name in $U3Names) { '--u3'; "V0=$Lk\u3_${name}_V0.json"; '--u3'; "VB=$Lk\u3_${name}_VB.json" }
+-    Invoke-Step 'u3' "$Out\u3.json" (@("$P2\p2_u3.py", '--out', "$Out\u3.json", '--data-root', $Repo) + $u3Arguments + @(
+-            '--u6', "ALL=$Lk\u6_b5_main_VB.json", '--u6', "ALL=$Lk\u6_b5_wide_VB.json",
+-            '--u6', "IND_LAS=$Lk\u6_b5_main_VB_IND_LAS.json", '--u6', "IND_LAS=$Lk\u6_b5_wide_VB_IND_LAS.json",
+-            '--h1', "$Rk\h1_d1.jsonl", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc))
++    $u3Arguments = foreach ($name in $U3Names) { '--u3'; "V0=$Ia\u3_${name}_V0.json"; '--u3'; "VB=$Ia\u3_${name}_VB.json" }
++    Invoke-Step 'u3' "$Out\u3.json" (@("$P2\p2_u3.py", '--out', "$Out\u3.json", '--data-root', $Repo, '--tag-mode', 'imua',
++            '--imua-expected', $Expected, '--imua-expected-sha256', $ExpectedSha256) + $u3Arguments + @(
++            '--u6', "ALL=$Ia\u6_b5_main_VB.json", '--u6', "ALL=$Ia\u6_b5_wide_VB.json",
++            '--u6', "IND_LAS=$Ia\u6_b5_main_VB_IND_LAS.json", '--u6', "IND_LAS=$Ia\u6_b5_wide_VB_IND_LAS.json",
++            '--h1', "$Ir\h1_d1.jsonl", '--expect-head', $M4) + $AllowArgs)
+     Assert-StepOutput 'u3' "$Out\u3.json"
+     Assert-U3Counts
+-
+-    # u9: --vb / --stored-main / --stored-p3 as in the first path 2 run (run_all.ps1), H-5 README
+-    Invoke-Step 'v5j_u9' "$Out\v5j_u9.json" @("$P2\p2_v5j.py", '--out', "$Out\v5j_u9.json", 'u9',
+-        '--v0', "$Rk\h5_u9_v0.jsonl", '--vb', "$Rk\h10_reuse_rerun.jsonl", '--stored-main', "$V5\main.jsonl",
+-        '--stored-p3', "$V5\p3_hash.jsonl", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+-    Assert-StepOutput 'v5j_u9' "$Out\v5j_u9.json"
+-
+-    Invoke-Step 'c16' "$Out\c16.json" @("$P2\p2_x16.py", '--out', "$Out\c16.json", '--data-root', $Repo, 'c16', '--out-root', $X, '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc)
+-    Assert-StepOutput 'c16' "$Out\c16.json"
+-
+-    Invoke-Step 'items' "$Out\rd13_items.json" @("$P2\p2_x16.py", '--out', "$Out\rd13_items.json", 'items')
+-    Assert-StepOutput 'items' "$Out\rd13_items.json"
+-
+-    Invoke-Step 'v5c_stage1' "$Out\p2v5c_stage1.json" @("$V5c\p2v5c_stage1.py", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc,
+-        '--out', "$Out\p2v5c_stage1.json", '--data-root', $Repo, 'stage1', '--h9', "$Rk\h9_stage1.jsonl",
+-        '--h10', "$Rk\h10_reuse_rerun.jsonl", '--overlap-ta', "$Rk\h10_overlap_t_a.json")
+-    Assert-StepOutput 'v5c_stage1' "$Out\p2v5c_stage1.json"
+-
+-    $gridArguments = foreach ($stem in $GridStems) {
+-        '--vb'; "$stem=$Rk\h9_grid\$stem.json"
+-        '--v0-stored'; "$stem=$StoredGrid\$stem.json"
+-        '--v0-sample'; "$stem=$Rk\h9_grid_v0_sample\$stem.json"
+-    }
+-    Invoke-Step 'v5c_grid' "$Out\p2v5c_grid.json" (@("$V5c\p2v5c_grid.py", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc,
+-            '--out', "$Out\p2v5c_grid.json", '--data-root', $Repo, 'grid') + $gridArguments + @('--family-f', "$Rk\h9_family_F.jsonl"))
+-    Assert-StepOutput 'v5c_grid' "$Out\p2v5c_grid.json"
+-    Assert-GridPairSource
+-
+-    Invoke-Step 'v5c_noise' "$Out\p2v5c_noise.json" @("$V5c\p2v5c_noise.py", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc,
+-        '--out', "$Out\p2v5c_noise.json", '--data-root', $Repo, 'noise', '--noise-vb', "$Rk\h8_noise_VB.json",
+-        '--noise-v0', "$Rk\h8_noise_V0.json", '--h6', "$Rk\h6_dg3_v4on.json",
+-        '--seedext-vb', "$Rk\h8_seedext_VB.json", '--seedext-v0', "$Rk\h8_seedext_V0.json",
+-        '--judge-dir', "$Out\p2v5c_r79_judge", '--git-at-start', $R2)
+-    Assert-StepOutput 'v5c_noise' "$Out\p2v5c_noise.json"
+-    Assert-NoiseSeedext
+-
+-    Invoke-Step 'v5c_merge' "$Out\p2v5c_merge.json" @("$V5c\p2v5c_stage1.py", '--expect-head', $M4, '--allowed-src-changes', $AllowedSrc,
+-        '--out', "$Out\p2v5c_merge.json", 'merge', '--part', "$Out\p2v5c_noise.json",
+-        '--part', "$Out\p2v5c_stage1.json", '--part', "$Out\p2v5c_grid.json")
+-    Assert-StepOutput 'v5c_merge' "$Out\p2v5c_merge.json"
+-    if ((Get-JsonValue (Read-JsonFile "$Out\p2v5c_merge.json") 'not_merged') -eq $true) { throw 'v5c_merge: not merged (S-11 / S-12)' }
+ }
+ 
+ # ---------------------------------------------------------------- step 15 and 16
+@@ -439,7 +380,7 @@
+ # --------------------------------------------------------------------------------- run
+ Test-PlaceholderHashes  # before any folder is made: a placeholder left in would name the folder
+ if ($GateProblems.Count -gt 0) { Write-Output ($GateProblems -join "`n"); exit 1 }
+-$Out = "$Repo\$Base\judge_j2_$($M4.Substring(0, 7))\harness_path2"
++$Out = "$Repo\06_analysis\02_control\verif_matrix\v5paper_imua\judge_$($M4.Substring(0, 7))\harness_path2"
+ $Log = "$Out\logs"
+ if (Test-Path -LiteralPath $Out) {
+     $existing = @(Get-ChildItem -LiteralPath $Out -Recurse -File | Where-Object { $_.FullName -notlike "$Log\*" })
+@@ -463,5 +404,5 @@
+ if ($RunFailure) { Write-Output "stopped: $RunFailure" }
+ if ($EndProblemCount -gt 0) { Write-Output "end gate: $EndProblemCount problem(s), see $Log\end_gate.txt" }
+ if ($RunFailure -or $EndProblemCount -gt 0) { exit 1 }
+-Write-Output "path 2 done: $Out (sha256 list sha256_manifest.txt, exit codes logs\rc_gate.tsv)"
++Write-Output "path 2 imua done: $Out (sha256 list sha256_manifest.txt, exit codes logs\rc_gate.tsv)"
+ exit 0

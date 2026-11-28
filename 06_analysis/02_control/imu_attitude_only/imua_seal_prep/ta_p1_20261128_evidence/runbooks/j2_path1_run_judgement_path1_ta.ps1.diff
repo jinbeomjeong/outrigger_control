@@ -1,0 +1,38 @@
+--- C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5_resume_4368\rev26_run2\run_judgement_path1_rev26b.ps1
++++ j2_path1_run_judgement_path1_ta.ps1
+@@ -10,21 +10,21 @@
+ # CPU placement: set by the main session from the compute-scheduler-expert table (the first run
+ # used ProcessorAffinity 0x00FF0000 and BelowNormal).
+ Set-Location C:\workspace\outrigger_control
+-$M4 = '74c27846cbfab498bd59340d1eaec344f1596b0b'
+-$R4 = '74c27846cbfab498bd59340d1eaec344f1596b0b'
++$M4 = '__TA_FULL__'   # r12 3.2 change 1: TA
++$R4 = '__TA_FULL__'   # r12 3.2 change 1: TA
+ $Py = 'C:\ProgramData\miniforge3\envs\dynamics-dev\python.exe'
+ $PyDev = 'C:\ProgramData\miniforge3\envs\python-dev\python.exe'
+ $env:MKL_THREADING_LAYER = 'TBB'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:PYTHONIOENCODING = 'utf-8'
+ foreach ($n in 'MKL_NUM_THREADS', 'OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'NUMBA_NUM_THREADS') { Set-Item "env:$n" '1' }
+ $R2 = 'b9f5707d7f3f7a26230b25f4edbc1fec587ca612'
+ $Base = '06_analysis/02_control/verif_matrix/v5_resume_4368'
+-$Out = "$Base/judge_rev26_$($M4.Substring(0, 7))/harness_path1"
++$Out = "$Base/judge_j2_$($M4.Substring(0, 7))/harness_path1"   # r12 3.2 change 6
+ $Log = "$Out/logs"; New-Item -ItemType Directory -Force $Log | Out-Null
+ $Rk = '06_analysis/03_hydraulic/coupled/v5/resume_k1'
+ $V5 = '06_analysis/03_hydraulic/coupled/v5'
+ $U3 = '06_analysis/02_control/v5_rerun/las_k1'
+-$Judge = 'C:\workspace\outrigger_control\.claude\worktrees\rev26-t26b\06_analysis\02_control\verif_matrix\scripts\resume4368_judge.py'
+-$Co = 'C:\workspace\outrigger_control\.claude\worktrees\rev26-t26b\04_scripts\04_hydraulic\coupled'
++$Judge = 'C:\workspace\outrigger_control\.claude\worktrees\imua-ta\06_analysis\02_control\verif_matrix\scripts\resume4368_judge.py'   # r12 3.2 change 2
++$Co = 'C:\workspace\outrigger_control\.claude\worktrees\imua-ta\04_scripts\04_hydraulic\coupled'   # r12 3.2 change 2
+ $Steps = "$Base/run_b9f5707/src/csched/steps_s1/steps_h2.json"
+ $X = '07_results/S9/R4368X_b9f5707_20261115_013947'
+ $Path1Files = @(
+@@ -82,7 +82,7 @@
+ # --- 1 RD-1 5 / RD-1 4: HEAD = M4 (else S-12), path 1 allow-list blobs M4 = R4 and no
+ #       b9f5707..M4 change under 03_src / 02_params (else S-11); runs also with -Only (audit A-3)
+ $rc = Invoke-Logged 'head_check' $Py (@($Judge, 'head-check', '--expect', $M4, '--r4', $R4, '--files') +
+-    $Path1Files + @('--out', "$Out/head_check.json")) -Always
++    $Path1Files + @('--allowed-src-changes', '06_analysis/02_control/verif_matrix/v5paper_imua/allowed_src_changes.txt', '--out', "$Out/head_check.json")) -Always   # r12 3.2 change 5
+ if ($rc -ne 0) { throw "head-check exit ${rc}: S-12 / S-11 stop, nothing judged" }
+ 
+ # --- 1b supplement 4-1 .. 4-4: the 43 original files, 5 key sources, 4 stored V0 grids, per-line

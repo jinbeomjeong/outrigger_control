@@ -1,0 +1,57 @@
+{
+ "checkout": {
+  "head": "e23a37d9d4afb2d61a39a69dfe02822070aa0484",
+  "is_clean": true,
+  "script_sha256_lf": "bab29d43c80ed0d5c461cf69da157f5ff4f673bd3807bd4ca7345a56b22cbabc"
+ },
+ "chrono_c2": null,
+ "chrono_c2_source": null,
+ "chrono_c2_status": "pending C-1",
+ "harness_c2": {
+  "attitude_ki": 0.004,
+  "attitude_kp": 0.1,
+  "controller": {
+   "imu_outputs": "attitude",
+   "probe_cue": "off",
+   "two_pressure": "D1' explained (d1_prime_two_pressure)"
+  },
+  "gains_preset": "v5_A",
+  "guard_kg": 0.08,
+  "model": "inclinometer",
+  "raw_imu": "error-free (the harness IMU samples), ImuErrorConfig()",
+  "sensor": {
+   "a_0_1_s2": 63.877421505912515,
+   "a_1_1_s": 13.843130589492304,
+   "delay_samples": 2,
+   "internal_filter": "bessel2",
+   "internal_filter_hz": 1.0,
+   "kind": "inclinometer",
+   "resolution_deg": 0.01,
+   "resolution_rad": 0.00017453292519943296,
+   "sample_period_s": 0.01
+  }
+ },
+ "harness_ind": {
+  "controller": {
+   "c8": "constants unchanged; the inclinometer angles go into the C8 attitude low-pass in place of the tilt from the specific force"
+  },
+  "model": "inclinometer",
+  "raw_imu": "error-free (the harness IMU samples), ImuErrorConfig()",
+  "sensor": {
+   "a_0_1_s2": 63.877421505912515,
+   "a_1_1_s": 13.843130589492304,
+   "delay_samples": 2,
+   "internal_filter": "bessel2",
+   "internal_filter_hz": 1.0,
+   "kind": "inclinometer",
+   "resolution_deg": 0.01,
+   "resolution_rad": 0.00017453292519943296,
+   "sample_period_s": 0.01
+  }
+ },
+ "rule": "v5paper_imua_rules_draft_r11.md revision 11, 1.1 (whole-block comparison)",
+ "setting": {
+  "gains_preset": "v5_A",
+  "model": "inclinometer"
+ }
+}

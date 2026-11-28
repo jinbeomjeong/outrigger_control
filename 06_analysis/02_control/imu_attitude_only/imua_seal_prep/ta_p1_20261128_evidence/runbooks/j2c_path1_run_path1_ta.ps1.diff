@@ -1,0 +1,57 @@
+--- C:\workspace\outrigger_control\06_analysis\02_control\verif_matrix\v5_resume_4368\judge_8a0c843\chrono_path1\run_path1_r3f.ps1
++++ j2c_path1_run_path1_ta.ps1
+@@ -27,15 +27,16 @@
+ $Py = 'C:\ProgramData\miniforge3\envs\Chrono-dev\python.exe'
+ $R2 = 'b9f5707d7f3f7a26230b25f4edbc1fec587ca612'
+ $V = Join-Path $Root '06_analysis\02_control\verif_matrix\v5_resume_4368'
+-$R3fShort = '8a0c843'   # change (1): the R3f merge commit short hash, filled in by the main session
+-$R3fFull = '8a0c8432d23c9db0916bf6f9cb9139466bd32551'     # change (6): the R3f merge commit full hash
++$R3fShort = '__TA7__'   # J-2c (r12 3.4): TA short hash (output folder token judge_j2c_<TA7>)
++$R3fFull = '__TA_FULL__'     # J-2c (r12 3.4): expected HEAD = TA
+ if ($R3fShort -like '<*' -or $R3fFull -like '<*') { Write-Output 'set $R3fShort and $R3fFull first'; exit 2 }
+-$Head = (& git -C $Root rev-parse HEAD).Trim()
++$ToolRoot = 'C:\workspace\outrigger_control\.claude\worktrees\imua-ta'   # J-2c: tools in the TA worktree, data in the main checkout
++$Head = (& git -C $ToolRoot rev-parse HEAD).Trim()
+ if ($Head -ne $R3fFull -or -not $R3fFull.StartsWith($R3fShort)) {   # change (6): rev25 R25-3 checkout check
+     Write-Output "S-12: checkout HEAD $Head is not R3f $R3fFull (rules rev25 R25-3)"
+     exit 2
+ }
+-$J = Join-Path $V "judge_$R3fShort\chrono_path1"
++$J = Join-Path $V "judge_j2c_$R3fShort\chrono_path1"   # J-2c: output judge_j2c_<TA7>
+ $R3cJ = Join-Path $V 'judge_f9bc3c7\chrono_path1'   # change (2): R3c folder, read only
+ $R3dJ = Join-Path $V 'judge_0220671\chrono_path1'   # change (3): R3d folder, read only (comparison basis)
+ $SumsSha = @{ $R3cJ = '12f1f5b4e437f7f552410fc52089cd287df323d437c3adbbdb11a5b18cb8d10c'
+@@ -43,13 +44,13 @@
+ $R3J = Join-Path $V 'judge_576eb87\chrono_path1'
+ $View = Join-Path $R3J 'chrono_view'
+ $RJ = Join-Path $R3cJ 'runner_judge'               # change (2): reused runner judge outputs
+-$T45Out = Join-Path $R3cJ 't45_C5.json'           # change (2): reused t45 output
++$T45Out = Join-Path $J 't45_C5.json'           # J-2c: t45 replay made anew in TA (not reused)
+ $S9 = Join-Path $Root '07_results\S9'
+-$Rows = Join-Path $Root '04_scripts\02_chrono\v5_resume_4368_chrono_rows.py'
+-$Judge = Join-Path $Root '04_scripts\02_chrono\chrono_rows_judge_4368.py'
+-$Grade = Join-Path $Root '04_scripts\02_chrono\chrono_bundle_grade_4368.py'
+-$P1 = Join-Path $Root '06_analysis\02_control\verif_matrix\scripts\resume4368_judge.py'
+-$T45 = Join-Path $Root '04_scripts\04_hydraulic\coupled\chrono_t45_replay.py'
++$Rows = Join-Path $ToolRoot '04_scripts\02_chrono\v5_resume_4368_chrono_rows.py'
++$Judge = Join-Path $ToolRoot '04_scripts\02_chrono\chrono_rows_judge_4368.py'
++$Grade = Join-Path $ToolRoot '04_scripts\02_chrono\chrono_bundle_grade_4368.py'
++$P1 = Join-Path $ToolRoot '06_analysis\02_control\verif_matrix\scripts\resume4368_judge.py'
++$T45 = Join-Path $ToolRoot '04_scripts\04_hydraulic\coupled\chrono_t45_replay.py'
+ 
+ $self = [System.Diagnostics.Process]::GetCurrentProcess()
+ $self.ProcessorAffinity = [IntPtr][long]0xFF   # P cores 0-7 (caller note)
+@@ -128,7 +129,12 @@
+     Grade-Bundle 'C-2' 'C2' @('--rows-judge', (Join-Path $J 'judge_C2.json'), '--runner-judge-dir', $RJ)
+     Grade-Bundle 'C-3' 'C3' @('--rows-judge', (Join-Path $J 'judge_C3.json'), '--runner-judge-dir', $RJ)
+ }
+-if ($Stage -eq 't45') {   # change (2): reused, never re-run
++if ($Stage -in 'all', 't45') {   # J-2c (r12 3.4): the t45 replay made anew in TA (R3c run_path1_r3c.ps1 95-100)
++    $judgeC5 = Get-Content (Join-Path $J 'judge_C5.json') -Raw | ConvertFrom-Json
++    $folders = @($judgeC5.rows | Where-Object { $_.case -in $T45Cases } | ForEach-Object { $_.dir })
++    Invoke-Step 't45_C5' (@('run', '-n', 'dynamics-dev', 'python', '-I', '-B', $T45, $T45Out) + $folders + @('--t5')) 'conda'
++}
++if ($false) {   # R3f reuse guard kept for the diff (never taken)
+     throw "t45 is reused from $T45Out (rev22 R22-3), not re-run"
+ }
+ if ($Stage -in 'all', 'grade_C5') {   # change (3): the R22-1 pairing inputs (R3c judge_C5.json, R3c $T45Cases)

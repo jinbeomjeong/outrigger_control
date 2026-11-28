@@ -1,0 +1,17 @@
+{
+ "rules": "06_analysis/02_control/verif_matrix/v5paper_imua_rules_draft_r12.md (revision 12) 2 / 2.1 / 3 C-1r / 3.1 exec / 6; cad C-1r 2026-11-28",
+ "apply": false,
+ "target": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+ "want_sha256": "cec997d7a549788dab269b5e77cbad081796f58fd17d62c853d1164572c67e15",
+ "errors": [],
+ "validated_sha256": "cec997d7a549788dab269b5e77cbad081796f58fd17d62c853d1164572c67e15",
+ "source": "C:/workspace/outrigger_control/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+ "same_checkout": false,
+ "source_sha256": "cec997d7a549788dab269b5e77cbad081796f58fd17d62c853d1164572c67e15",
+ "target_git_ignored": true,
+ "status_before": [],
+ "target_sha256_before": null,
+ "action": "would_copy",
+ "status_after": [],
+ "ok": true
+}

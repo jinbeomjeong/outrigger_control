@@ -1,0 +1,67 @@
+{
+ "rules": "06_analysis/02_control/verif_matrix/v5paper_imua_rules_draft_r12.md (revision 12) 2 / 2.1 / 3 C-1r / 3.1 exec / 6; cad C-1r 2026-11-28",
+ "batch": "V5-IMUA-IC",
+ "root": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua",
+ "head": "7931f2d89453d37878929ad9471bc5ced7acf796",
+ "status_porcelain": [],
+ "row_check_errors": [],
+ "build": {
+  "rows": [
+   {
+    "case": "E_G4_Fs4_ph0.05_V0",
+    "engine": "L2b_NSC",
+    "run_s8c_dry_run": {
+     "ok": true
+    },
+    "ok": true,
+    "built_tag": "final_C4G2_LAS_K1",
+    "expect_controller": "final_C4G2_LAS_K1",
+    "imu_setting": null,
+    "imu_grade": "ideal",
+    "level": "top",
+    "engine_case": "L2b_NSC",
+    "params_note": "l2b_params(case): YAML plant / controller params, no Chrono model"
+   },
+   {
+    "case": "P3b_J1_B_top_Fs4",
+    "engine": "SCM",
+    "ok": true,
+    "built_tag": "final_C4G2_P3_LAS_K1",
+    "expect_controller": "final_C4G2_P3_LAS_K1",
+    "controller_expectation_ok": true,
+    "imu_setting": null,
+    "threads": 4,
+    "imu_grade": "ideal",
+    "failed_expectations": []
+   }
+  ],
+  "errors": []
+ },
+ "env_forbidden_set": [],
+ "hull_dll": {
+  "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+  "present": false,
+  "sha256": null,
+  "needed": true
+ },
+ "untracked_inputs": {
+  "ok": false,
+  "checked": 1,
+  "missing": [
+   {
+    "case": "P3b_J1_B_top_Fs4",
+    "input": "hull_hook_dll",
+    "path": "C:/workspace/outrigger_control/.claude/worktrees/v5-imua/03_src/outrigger_sim/native/chrono_hull/bin/chrono_hull_hook.dll",
+    "reason": "missing (hull request fast)"
+   }
+  ],
+  "unresolved": []
+ },
+ "n_rows": 2,
+ "list_sha256": "ccaefe237d8d07fc4db1bc4e20df5d8c7da7ef0812cbdc512d6e33f9114a825b",
+ "errors": [
+  "hull DLL None != cec997d7a549 at C:\\workspace\\outrigger_control\\.claude\\worktrees\\v5-imua\\03_src\\outrigger_sim\\native\\chrono_hull\\bin\\chrono_hull_hook.dll",
+  "untracked inputs missing: 1"
+ ],
+ "ok": false
+}
