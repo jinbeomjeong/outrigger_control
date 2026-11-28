@@ -97,6 +97,13 @@ commands and its phase.
   leg's load unknown the step explanation (sum, IMU residual) is undetermined;
   ``INFO_D1_STEP_SUSPENDED:<leg>`` once. Range, current, finite-value and stuck checks stay.
   :meth:`TwoPressureMonitor.suspend_step_rule` does the same on request. Off by default.
+* D1'' median check C-m (436.9 edition 9 design, ``ed9_design/control_d1_rule/report.md``
+  3.1): with ``imu_residual_median_check`` a head step that the last-period residual change
+  leaves unexplained is still explained (``INFO_PRESSURE_STEP:<leg>:head:imu_residual_median``)
+  when the residual stays near the median of the last three valid consecutive periods, so a
+  single outlier reference sample (a lift-off instant between a 10 Hz pressure sample and the
+  10 ms IMU mean) gives no FAULT. Every C-m fault is a D1'' fault of the same period. Off by
+  default (bit for bit the rule before it).
 
 Every threshold here depends on the cylinder dimensions; the defaults are the values of spec 53
 for the YAML cylinder and are settings only, to be replaced after the REXOME35 recalculation
@@ -194,6 +201,10 @@ IMU_RESIDUAL_STEP_RATIO = 0.5
 """D1'' head step (218.4): explained when the IMU residual changes by less than this fraction
 of the step's own force ``|dp_h| A_p`` (ML pilot rerun: real steps 0.00-0.22, a sensor jump
 about 1)."""
+D1_MEDIAN_REFERENCES = 3
+"""C-m (436.9 edition 9 design, ``ed9_design/control_d1_rule/report.md`` 3.1): the valid
+reference periods ``j-1 .. j-3`` whose residual median a D1'' head step is also compared with;
+three is the least window that outvotes one outlier sample."""
 IMU_MASS_MIN_SAMPLES = 3
 """READY samples a stay needs before its ``M_eff`` is used (the rev. 48 analysis minimum)."""
 IMU_MASS_WINDOW_S = 60.0
@@ -384,6 +395,9 @@ class StepReason(StrEnum):
     """Head step with the four-leg net-force sum nearly unchanged."""
     IMU_RESIDUAL = "imu_residual"
     """D1'' head step with the IMU residual ``sum F - M_eff f_z`` nearly unchanged."""
+    IMU_RESIDUAL_MEDIAN = "imu_residual_median"
+    """C-m (``imu_residual_median_check``): the residual moved against the last period but
+    stayed near the median of the last three valid periods (one outlier reference sample)."""
     LOCK_LOAD_REGAIN = "lock_load_regain"
     """D1'' rod side down, head up, stroke still, ratio within ``1.4 R_ub(s)`` (a locked leg
     taking load back, the lock law in reverse)."""
@@ -550,6 +564,14 @@ class TwoPressureSettings:
     read 0.5."""
     # D1'' (P-S8-14). Class defaults, so settings pickled before it read them.
     imu_residual_step_ratio: float = IMU_RESIDUAL_STEP_RATIO
+    imu_residual_median_check: bool = False
+    """C-m (436.9 edition 9 design, ``ed9_design/control_d1_rule/report.md`` 3.1): a D1'' head
+    step is unexplained only when ``|r_j - r_{j-1}|`` and ``|r_j - med(r_{j-1}, r_{j-2},
+    r_{j-3})|`` both reach ``imu_residual_step_ratio |dp_h| A_p`` (the references with this
+    period's ``M_eff``); with fewer than :data:`D1_MEDIAN_REFERENCES` valid consecutive
+    references the first test alone (D1'' as before). Every C-m fault is also a D1'' fault.
+    Class default off: old pickles and the rule before it, bit for bit; its meta key appears
+    only when on."""
     imu_mass_min_samples: int = IMU_MASS_MIN_SAMPLES
     """``median``: READY samples a stay needs before its median is used."""
     imu_mass_calibration: ImuMassCalibration = ImuMassCalibration.MEDIAN
@@ -906,6 +928,8 @@ class TwoPressureSettings:
             del meta["imu_mass_before_ready"]
         if not self.suspend_steps_after_head_fault:
             del meta["suspend_steps_after_head_fault"]
+        if not self.imu_residual_median_check:  # C-m: stored metas compare as before
+            del meta["imu_residual_median_check"]
         # v5 LC (spec 2.6): a column-bound key that appears only when t_c is not 0, so the meta
         # of a run without LC stays as before (kept out of COLUMN_BOUND_META_KEYS, which every
         # column-bound meta must hold)
@@ -1349,6 +1373,11 @@ class TwoPressureMonitor:
     # P-S8-25: class default for monitors pickled before it.
     _step_rule_suspended_by: int | None = None
     """Leg whose head fault suspended the D1 step rule (``None`` = the rule runs)."""
+    # C-m (436.9 edition 9 design): created on the first read with the check on, so a monitor
+    # without it (or pickled before it) carries no new state
+    _d1_reference_pairs: deque[tuple[float, float]] | None = None
+    """(``sum F``, ``f_z``) of the last :data:`D1_MEDIAN_REFERENCES` consecutive periods D1''
+    could use (newest last); emptied by any other period and by :meth:`reset`."""
     # ③ start option (p3 spec 4 #2 / #5): created on the first read with the option on, so a
     # monitor without it (or pickled before it) carries no new state
     _extend_tracker: ExtendStartTracker | None = None
@@ -1495,6 +1524,7 @@ class TwoPressureMonitor:
         self._step_rule_suspended_by = None
         self.__dict__.pop("_extend_tracker", None)
         self.__dict__.pop("_premise_record", None)
+        self.__dict__.pop("_d1_reference_pairs", None)
         for name in ("_carry_states", "_extend_trace_row", "_stretch_log", "_carry_log",
                      "_witness_previous_stroke_m", "_witness_log", "_read_witnesses",
                      "_read_r510_candidates"):
@@ -2002,6 +2032,8 @@ class TwoPressureMonitor:
                     self._head_fault(leg, "D1_stuck")
                 else:
                     self._fall_back(leg, "D1_stuck")
+        if self.settings.imu_residual_median_check:
+            self._keep_d1_reference(head, rod, imu_input)
         self._previous = (np.array(head), np.array(rod))
         self._previous_commanded_m_s = np.array(commanded, dtype=float)
         self._previous_imu_f_z_m_s2 = imu_input.f_z_m_s2 if imu_input.has_f_z else None
@@ -2068,9 +2100,12 @@ class TwoPressureMonitor:
         if mass_kg is not None:
             residual_change_N = abs((net_sum_N - mass_kg * imu_input.f_z_m_s2)
                                     - (previous_sum_N - mass_kg * self._previous_imu_f_z_m_s2))
+            median_change_N = self._median_residual_change_N(
+                net_sum_N - mass_kg * imu_input.f_z_m_s2, mass_kg)
             unexplained = self._judge_head_steps(legs, head, residual_change_N,
                                                  self.settings.imu_residual_step_ratio,
-                                                 StepReason.IMU_RESIDUAL)
+                                                 StepReason.IMU_RESIDUAL,
+                                                 median_change_N=median_change_N)
         else:
             unexplained = self._judge_head_steps(legs, head, abs(net_sum_N - previous_sum_N),
                                                  self.settings.explained_step_sum_ratio,
@@ -2082,18 +2117,54 @@ class TwoPressureMonitor:
         change, and ``M_eff`` is taken on the same sum)."""
         return float(np.sum(head * self.head_area_m2 - rod * self.annulus_area_m2))
 
-    def _judge_head_steps(self, legs, head, change_N, ratio, reason) -> list[int]:
+    def _judge_head_steps(self, legs, head, change_N, ratio, reason, *,
+                          median_change_N: float | None = None) -> list[int]:
         """Legs whose step force times ``ratio`` does not exceed ``change_N`` (unexplained);
-        the others are logged as explained by ``reason``."""
+        the others are logged as explained by ``reason``. With ``median_change_N`` (C-m) a leg
+        that the first test leaves unexplained is still explained (``imu_residual_median``)
+        when the change against the reference median stays below the same threshold."""
         head_previous, _ = self._previous
         unexplained = []
         for leg in legs:
             step_force_N = abs(head[leg] - head_previous[leg]) * self.head_area_m2[leg]
-            if change_N < ratio * step_force_N:
+            threshold_N = ratio * step_force_N
+            if change_N < threshold_N:
                 self._log_explained_step(leg, "head", reason)
+            elif median_change_N is not None and median_change_N < threshold_N:
+                self._log_explained_step(leg, "head", StepReason.IMU_RESIDUAL_MEDIAN)
             else:
                 unexplained.append(leg)
         return unexplained
+
+    def _median_residual_change_N(self, residual_N: float, mass_kg: float) -> float | None:
+        """C-m: ``|r_j - med(r_{j-1}, r_{j-2}, r_{j-3})|`` with every reference residual taken
+        with this period's ``mass_kg``; ``None`` when the check is off or fewer than
+        :data:`D1_MEDIAN_REFERENCES` valid consecutive references exist (D1'' alone)."""
+        if not self.settings.imu_residual_median_check:
+            return None
+        pairs = self._d1_reference_pairs
+        if pairs is None or len(pairs) < D1_MEDIAN_REFERENCES:
+            return None
+        references_N = [sum_N - mass_kg * f_z for sum_N, f_z in pairs]
+        return abs(residual_N - float(np.median(references_N)))
+
+    def _keep_d1_reference(self, head, rod, imu_input: _ImuInput) -> None:
+        """C-m: this period joins the references when D1'' could use it (rule
+        ``explained_imu``, crawler off the ground - the controller passes ``False`` while it
+        suspects a re-contact -, ``f_z`` given, finite sum); any other period empties them, so
+        the references are consecutive periods after the last break, reset or restore."""
+        pairs = self._d1_reference_pairs
+        if pairs is None:
+            pairs = deque(maxlen=D1_MEDIAN_REFERENCES)
+            self._d1_reference_pairs = pairs
+        sum_N = self._net_sum_N(head, rod)
+        is_valid = (self.settings.step_rule is StepRule.EXPLAINED_IMU
+                    and imu_input.is_crawler_lifted and imu_input.has_f_z
+                    and math.isfinite(sum_N) and math.isfinite(imu_input.f_z_m_s2))
+        if is_valid:
+            pairs.append((sum_N, float(imu_input.f_z_m_s2)))
+        else:
+            pairs.clear()
 
     def _imu_residual_mass_kg(self, imu_input: _ImuInput) -> float | None:
         """``M_eff`` when D1'' applies: rule ``explained_imu``, crawler off, a mass

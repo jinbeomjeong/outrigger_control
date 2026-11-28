@@ -315,10 +315,11 @@ def test_changes_since_t8ppp_are_the_gate_and_tests_only() -> None:
 
 # ------------------------------------------------------------------------------ T-f
 def test_working_tree_changes_since_c8_stay_off_the_run_path() -> None:
-    """P8-11 for the working tree too (``test_ed8_run_path.py`` checks HEAD)."""
+    """P8-11 for T8'''' (``test_ed8_run_path.py`` checks the same commit; the edition 9 branch
+    changes the run path on purpose, a new run commit C9)."""
     document = json.loads(RUN_PATH_LIST.read_text(encoding="utf-8"))
     run_path = {entry["path"] for entry in document["files"]}
-    changed = _git("diff", "--name-only", gate.RUN_COMMIT).splitlines()
+    changed = _git("diff", "--name-only", gate.RUN_COMMIT, T8PPPP_COMMIT).splitlines()
     for path in (path for path in changed if path):
         assert path.startswith(("04_scripts/", "05_tests/")), path
         assert path not in run_path, path
