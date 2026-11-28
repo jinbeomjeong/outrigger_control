@@ -308,15 +308,19 @@ def test_stage5_main_ed8_keeps_its_report_keys(tmp_path: Path, monkeypatch) -> N
 C8_RUN_COMMIT = "56849248371b4916e2fe683265e7abffdd6fb8d7"
 RUN_PATH_LIST = ROOT / "05_tests" / "data" / "ed8_run_path_modules_56849248.json"
 ED9_JUDGE_TOOLS = frozenset(f"04_scripts/04_hydraulic/coupled/{name}" for name in (
-    "jp3_ed8_judge.py", "jp3_ed8_gate_judge.py", "jp3_ed8_rules.py"))
-"""The judge tools T9 / T9' change after the run commit (audit M-6 (a))."""
+    "jp3_ed8_judge.py", "jp3_ed8_gate_judge.py", "jp3_ed8_rules.py", "jp3_tjr_judge_ed8.py",
+    "jp3_12b_judge_ed8.py"))
+"""The judge tools the edition 9 judge commit changes after the run commit (audit M-6 (a);
+T9'' adds the 12a / 12b wrappers, user decision 2026-11-29)."""
 C8_TO_ED9_RUN_PATH_CHANGES = frozenset({
     "03_src/outrigger_sim/control/c2.py", "03_src/outrigger_sim/control/two_pressure.py",
     "03_src/outrigger_sim/hydraulics/v5_options.py",
     "04_scripts/04_hydraulic/coupled/run_v5.py",
-    "04_scripts/04_hydraulic/coupled/verdict_runs.py"})
+    "04_scripts/04_hydraulic/coupled/verdict_runs.py",
+    "04_scripts/04_hydraulic/coupled/las_t3_dg3.py",
+    "04_scripts/03_control/s8/r79_sensor_screen.py"})
 """Audit M-6 (b): the run path files C8 -> the edition 9 run commit changes (C-m, the batch
-switch, the treated-arm batches, the C-m-needs-soil gate)."""
+switch, the treated-arm batches, the C-m-needs-soil gate, the r79-path switch of C9'')."""
 
 
 def _git_lines(*args: str) -> list[str]:
