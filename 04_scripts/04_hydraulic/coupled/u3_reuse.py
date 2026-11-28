@@ -18,6 +18,12 @@ its D-1 run only if all of:
        without a tag or with another tag (a ``_LAS`` line of the K1-off preset included) is
        not. The reused record keeps the line's tag.
 A reused record carries ``reuse: "d1"`` and ``d1_key``.
+
+A-type IMU (v5 paper rerun, the parent's ``--imu-model inclinometer``): Q-6 expects the A-type
+tag (``final_C4G2_LAS_K1_IMUA`` / ``final_C4G2_P3_LAS_K1_IMUA``) and Q-7 the same ``imu_sensor``
+block as this run; the reused ``v5`` block copies the D-1 line's ``imu_sensor`` and
+``imua_check_g5`` and points at its attitude record (``imua_record_file`` in the folder
+``imua_record_source``, the D-1 output's ``<stem>_imua``).
 """
 
 from __future__ import annotations
@@ -71,6 +77,8 @@ class Plan:
     family_of: dict[str, str]
     samples: dict[str, str]
     rejected: dict[str, str]
+    d1_path: Path | None = None
+    """The D-1 output the lines came from (its ``<stem>_imua`` folder holds A-type records)."""
 
     @property
     def reusable_ids(self) -> set[str]:
@@ -118,14 +126,26 @@ def _tag_problem(line: dict, setting: str) -> str:
     """Rules rev2 1 #6 with 436.8 rules 7.1: only a D-1 line with the K1 tag of the setting is
     reused (``v5/resume_k1/h1_d1.jsonl``; the stored ``v5/d1.jsonl`` lines carry another tag or
     none)."""
+    import imu_a_harness
     import v5_rerun
 
+    imu = imu_a_harness.setting_from_environment()
     tag = line.get("controller_tag")
     expected = v5_rerun.SETTING_TAGS_LAS_K1[setting]
+    if imu.is_active:
+        from outrigger_sim.hydraulics.v5_options import IMU_ATTITUDE_TAG_SUFFIX
+
+        expected += IMU_ATTITUDE_TAG_SUFFIX
     if tag is None:
         return "Q-6: the D-1 line has no controller_tag (a run before the LAS-b switch)"
     if tag != expected:
         return f"Q-6: D-1 controller_tag {tag!r} != {expected!r} (rules rev2 1 #6, 436.8 7.1)"
+    if imu.is_active:
+        stored = json.dumps(line.get(imu_a_harness.RECORD_KEY), sort_keys=True)
+        wanted = json.dumps(imu.to_meta(), sort_keys=True)  # the stored block went through JSON
+        if stored != wanted:
+            return (f"Q-7: D-1 {imu_a_harness.RECORD_KEY} {stored} is not this run's A-type "
+                    f"setting {wanted}")
     return ""
 
 
@@ -188,7 +208,7 @@ def plan(d1_path: Path, setting: str, jobs: list[dict], *, settle_hook: str) -> 
     for key, family in family_of.items():
         samples.setdefault(family, key)
     return Plan(setting=setting, lines=found, family_of=family_of, samples=samples,
-                rejected=rejected)
+                rejected=rejected, d1_path=Path(d1_path))
 
 
 def decide(plan_: Plan, sample_records: dict[str, dict]) -> Decision:
@@ -244,5 +264,20 @@ def reused_record(plan_: Plan, job: dict, decision: Decision) -> dict:
         v5["extend_start"] = {"rule": "tracked_bound",
                               "revision": extend_start_revision_of_tag(v5["controller_tag"]),
                               "source": "D-1 run check (check_last_extend_start)"}
+    v5.update(_a_type_reuse_fields(plan_, line))
     return {"suite": job["suite"], "id": job["id"], "candidate": job["candidate"],
             **d1["u3"], "reuse": "d1", "d1_key": d1["key"], "v5": v5, "wall_s": 0.0}
+
+
+def _a_type_reuse_fields(plan_: Plan, line: dict) -> dict:
+    """The A-type keys of a reused record (module docstring; empty behind the full IMU)."""
+    import imu_a_harness
+    import imua_records
+
+    if imu_a_harness.RECORD_KEY not in line:
+        return {}
+    source = None if plan_.d1_path is None else imua_records.record_dir_of(plan_.d1_path).name
+    return {imu_a_harness.RECORD_KEY: line[imu_a_harness.RECORD_KEY],
+            imua_records.G5_KEY: line.get(imua_records.G5_KEY),
+            imua_records.RECORD_FILE_KEY: line.get(imua_records.RECORD_FILE_KEY),
+            "imua_record_source": source}

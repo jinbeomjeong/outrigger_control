@@ -28,7 +28,9 @@ harness patches stay in the process. Deterministic (no noise). Values only; the 
 
 A-type IMU (v5 paper rerun, ``imu_a_harness.py``): ``--imu-model inclinometer --imu-gains
 {study_Ag,v5_A}`` runs every job behind the inclinometer with the A-type controller (tag suffix
-``_IMUA``, line key ``imu_sensor``); without the options nothing changes.
+``_IMUA``, line key ``imu_sensor``); it needs ``--out``. Every A-type line also gets
+``imua_check_g5`` and ``imua_record_file``, its attitude record in ``<out stem>_imua/``
+(``imua_records``, P-5; V0 and VB, D-1 included). Without the options nothing changes.
 
 Usage (dynamics-dev, project root):
   python -I -B 04_scripts/04_hydraulic/coupled/run_v5.py <batch> [--workers N] [--mask HEX] [--list]
@@ -573,6 +575,10 @@ def run_one(job: dict) -> dict:
         import verdict_runs
         from run_m1 import command_stats, event_names
 
+        finished_run: dict = {}
+        if imu_setting.is_active:  # P-5: the plant and controller of the A-type record
+            _keep_finished_run(finished_run)
+
         if job.get("mask") is not None:
             import s9_soil_slope as slope
 
@@ -622,10 +628,54 @@ def run_one(job: dict) -> dict:
                                                 HARNESS_HASH_KEY)
                    if key in result},
                 **({} if t4h is None else {"t4h_file": t4h["path"].name}),
-                **imu_a_harness.line_record(imu_setting)}
+                **imu_a_harness.line_record(imu_setting),
+                **_a_type_fields(job, imu_setting, finished_run, result.get("controller_tag"))}
     except Exception as exc:  # the batch goes on; the line records the failure
         return {"job": job, "error": repr(exc), "tb": traceback.format_exc()[-3000:],
                 "wall_s": round(time.perf_counter() - t_start, 1)}
+
+
+def _keep_finished_run(store: dict) -> None:
+    """Record only: wrap ``verdict_runs._finish`` (the steady, event and D-1 paths call it by
+    its module name) so ``store`` gets the run's plant and controller; the result is unchanged."""
+    import verdict_runs
+
+    original = verdict_runs._finish
+
+    def _finish(plant, controller, extra, *args, **kwargs):
+        store["plant"], store["controller"] = plant, controller
+        return original(plant, controller, extra, *args, **kwargs)
+
+    verdict_runs._finish = _finish
+
+
+def a_type_record_label(job: dict) -> str:
+    """Readable part of an A-type record name: the D-1 row key with setting and eps, else the
+    T4h name stem (:func:`t4h_file_name`)."""
+    if job.get("d1") is not None:
+        return f"{job['d1']['key']}_{job['setting']}_e{job.get('eps', 0.0)}"
+    return Path(t4h_file_name(job)).stem
+
+
+def _a_type_fields(job: dict, imu_setting, finished_run: dict, controller_tag) -> dict:
+    """P-5 keys of an A-type line (``imua_records.line_fields``): the G5 inputs, and the
+    attitude record when the parent named a record folder (:func:`main`; the ``imua_check``
+    runner keeps its own T4h records and names none). Empty behind the full IMU.
+
+    Raises:
+        RuntimeError: An A-type run whose ``verdict_runs._finish`` was never called.
+    """
+    if not imu_setting.is_active:
+        return {}
+    if "controller" not in finished_run:
+        raise RuntimeError("A-type run: verdict_runs._finish was not called (no record)")
+    import imua_records
+
+    identity = {k: v for k, v in job.items() if k not in RUNTIME_JOB_KEYS}
+    return imua_records.line_fields(
+        finished_run["plant"], finished_run["controller"], label=a_type_record_label(job),
+        identity=identity, controller_tag=controller_tag, imu_sensor=imu_setting.to_meta(),
+        folder=imua_records.record_dir_from_environment())
 
 
 def _check_stored_definition(path: Path, record: dict) -> None:
@@ -711,7 +761,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
     imu_a_harness.add_arguments(parser)
     args = parser.parse_args(argv)
-    imu_a_harness.setting_from_arguments(parser, args)  # exported to the spawned workers
+    imu_setting = imu_a_harness.setting_from_arguments(parser, args)  # exported to the workers
+    if imu_setting.is_active and args.out is None and not args.list:
+        # an A-type line must never land in a stored v5/<batch>.jsonl (or its T4h folder)
+        parser.error("--imu-model inclinometer needs --out (a new output file)")
     if (args.jobs_file is not None) != (args.batch == J9_V0_SAMPLE_BATCH):
         parser.error(f"--jobs-file belongs to the {J9_V0_SAMPLE_BATCH} batch (and it needs it)")
     J9_V0_SAMPLE_FILE[0] = args.jobs_file
@@ -831,6 +884,12 @@ def main(argv: list[str] | None = None) -> None:
         job["t4h_dir"] = str(t4h_dir)
     if args.overlap_reference is not None:  # before the pool: the spawned workers inherit it
         os.environ[OVERLAP_REFERENCE_ENV] = str(args.overlap_reference.resolve())
+    import imu_a_harness
+
+    if imu_a_harness.setting_from_environment().is_active:  # P-5: <out stem>_imua/ for workers
+        import imua_records
+
+        imua_records.prepare_record_dir(path, allow_existing=bool(done))
     import verdict_runs
 
     verdict_runs.warm_numba_cache()

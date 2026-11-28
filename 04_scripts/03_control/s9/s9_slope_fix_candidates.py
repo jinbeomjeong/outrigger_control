@@ -2864,7 +2864,8 @@ def _v5_block(suite: str, record: dict, controller) -> dict:
     v5 = _v5_rerun()
     block = v5.run_record(_TRUTH["plant"], controller,
                           harness_commands_sha256=record.get("hash"),
-                          head_only_declared=suite not in ROD_READING_SUITES)
+                          head_only_declared=suite not in ROD_READING_SUITES,
+                          record_key=f"{suite}|{record['id']}")
     r72_record = _RUNNING.pop("r72_record", None)
     if suite == "g6" and r72_record is not None:
         block["r72"] = {key: r72_record.get(key) for key in (

@@ -402,12 +402,24 @@ class IndustryC8(c8.C8Controller):
         self._delayed_speeds_m_s = np.zeros(4)
 
     def _update_filters(self, measurements) -> None:
-        """Run the attitude filter on every IMU sample of the period (C2 parity)."""
+        """Run the attitude filter on every IMU sample of the period (C2 parity); attitude
+        samples of an attitude-only IMU (the v5 paper A-type, P-6) go into the same low-pass
+        as angles, in place of the tilt from the specific force."""
+        attitudes = measurements.imu_attitude_samples_rad
+        if attitudes is not None:
+            for roll_rad, pitch_rad in attitudes:
+                estimate = self._attitude.update_angles(measurements.t_s, roll_rad, pitch_rad)
+            self._set_attitude(estimate)
+            return
         samples = measurements.imu_specific_force_samples_m_s2
         if samples is None:
             samples = [measurements.specific_force_m_s2]
         for sample in samples:
             estimate = self._attitude.update(measurements.t_s, sample)
+        self._set_attitude(estimate)
+
+    def _set_attitude(self, estimate) -> None:
+        """The filtered attitude of the period and the C8 completion filter on it."""
         self._roll_rad, self._pitch_rad = estimate.roll_rad, estimate.pitch_rad
         slow = self._completion_filter.update([estimate.roll_rad, estimate.pitch_rad])
         self._slow_roll_rad, self._slow_pitch_rad = float(slow[0]), float(slow[1])
@@ -686,9 +698,10 @@ def make_factory(name: str):
 
     def factory(cl, c2, variant):
         if name == "IND":
-            ctrl = HarnessIndustry(IndustryC8.from_params(cl.PARAMS))
+            ctrl = HarnessIndustry(_industry_class(IndustryC8).from_params(cl.PARAMS))
         elif name == "IND_LAS":  # record-only attribution column (spec 436.9.4)
-            ctrl = HarnessIndustry(IndustryC8Las.from_params(cl.PARAMS), name="IND_LAS")
+            ctrl = HarnessIndustry(_industry_class(IndustryC8Las).from_params(cl.PARAMS),
+                                   name="IND_LAS")
         else:
             ctrl = c2.C2Controller.from_params(cl.PARAMS, _c2_config(cl, c2, name, variant))
         ctrl.reset()
@@ -701,6 +714,15 @@ def make_factory(name: str):
         return ctrl
 
     return factory
+
+
+def _industry_class(base):
+    """``base``, or its A-type IMU subclass when the paper v5 rerun asks for the inclinometer
+    (``v5_rerun.industry_class``, P-6: the C8 constants stay, the sensor changes)."""
+    if not _RUN.get("v5_setting"):
+        return base
+    phase_values = {phase: c2_phase.value for phase, c2_phase in IND_PHASE_AS_C2.items()}
+    return _v5_rerun().industry_class(base, IMU_SAMPLE_PERIOD_S, phase_values)
 
 
 IND_CONTROLLER_SETTINGS = {"soil_stop": None, "soil_stop_scope": None,
@@ -1003,7 +1025,7 @@ def run_job(job: dict) -> dict:
         if job.get("v5_setting"):
             record["v5"] = _v5_rerun().run_record(
                 _RUN.get("plant"), _RUN["ctrl"], controller_name=controller,
-                harness_commands_sha256=record.get("commands_sha256"))
+                harness_commands_sha256=record.get("commands_sha256"), record_key=case_id)
     except Exception as exc:  # noqa: BLE001  keep the batch going; the record carries it
         record.update(error=repr(exc), tb=traceback.format_exc()[-3000:])
     if _RUN.get("ctrl") is not None:
