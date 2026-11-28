@@ -179,7 +179,44 @@ def test_j7_warning_outside_the_list_still_fails() -> None:
     base, candidate = _pair([[55.0, GYRO], [56.0, "WARN_PROBE_RETRY"]])
     listed = ed8.aa_pair_verdict(base, candidate, (), j7_closed_list=True)
     assert listed["fail"] is True
-    assert listed["groups"] == ["closed_list_warning", "other"]
+    assert listed["groups"] == ["closed_list_warning", "j7_unlisted_warning"]
+    assert listed["exclusive_group"] == "j7_unlisted_warning"
+    only = ed8.aa_pair_verdict(*_pair([[55.0, GYRO]]), (), j7_closed_list=True)
+    assert only["exclusive_group"] == "closed_list_only"
+
+
+def test_ed9_reading_names_c9_and_a_spec_placeholder() -> None:
+    import subprocess
+
+    ed9 = ed8.RULE_SETS["ed9"]
+    assert ed9.run_commit == ed8.ED9_RUN_COMMIT and len(ed9.run_commit) == 40
+    kind = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-t", ed9.run_commit],
+                          capture_output=True, text=True, timeout=60, check=True).stdout
+    assert kind.strip() == "commit"
+    assert ed9.spec_sha256.startswith("<") and ed9.spec_sha256.endswith(">")
+    assert ed9.stage5_batches == ("ed9_heldout_v0", "ed9_heldout_aa2", "ed9_heldout_aa3")
+    assert ed9.v0_tag == "final_C4G2_LAS_K1_CM"
+    assert ed9.treatment_tags == ("final_C4G2_P3X_LAS_K1_LSB_CM_ED8",
+                                  "final_C4G2_LAS_K1_LSB_CM_ED8")
+    assert ed8.RULE_SETS["ed8"].run_commit == t8pp.gate.RUN_COMMIT
+
+
+def test_rerun_census_v0_lines_refuse_errors_and_repeats(tmp_path: Path) -> None:
+    """Edition 9 census V0 base = the ed9_census_v0 output (user decision 2026-11-28)."""
+    job = t8pp.r12(0.0125)
+    good = tmp_path / "good.jsonl"
+    good.write_text(json.dumps(ed9_line(job, "a" * 64)) + "\n", encoding="utf-8")
+    assert len(ed8.rerun_v0_rows_by_job(good)) == 1
+    twice = tmp_path / "twice.jsonl"
+    twice.write_text(2 * (json.dumps(ed9_line(job, "a" * 64)) + "\n"), encoding="utf-8")
+    error = tmp_path / "error.jsonl"
+    error.write_text(json.dumps({"job": job, "error": "x"}) + "\n", encoding="utf-8")
+    for path in (twice, error):
+        with pytest.raises(ed8.NotJudgeable):
+            ed8.rerun_v0_rows_by_job(path)
+    rule_set = ed8.RULE_SETS["ed9"]
+    assert ed8.v0_identity_problems(ed9_line(job, "a" * 64), rule_set) == []
+    assert ed8.v0_identity_problems(t8pp.producer_v0_event_line(job, "a" * 64), rule_set)
 
 
 def test_j7_closed_list_is_the_decided_list() -> None:
@@ -190,11 +227,48 @@ def test_j7_closed_list_is_the_decided_list() -> None:
 
 
 def test_item_groups_of_texts() -> None:
-    texts = ["J4 fail: final fault", "J7 fail: FAULT_HEAD_PRESSURE:FR", "J2 fail: F 10 N",
-             "J1 fail: gate fault0"]
-    assert ed8.item_groups(texts, []) == ["continuous", "fault", "other"]
+    """Stats ``stats_impl_check/report.md`` 2: FAULT = a J7 FAULT_* or J4 ending in FAULT; J4
+    otherwise = end state; continuous = J2, J3, J5, J6, J10 (+ J8 a count); J7 WARN outside the
+    list apart; other = J1, J9, J11."""
+    assert ed8.item_groups(["J4 fail: final fault"], []) == ["fault"]
+    assert ed8.item_groups(["J4 fail: final level"], []) == ["end_state"]
+    assert ed8.item_groups(["J7 fail: FAULT_HEAD_PRESSURE:FR"], []) == ["fault"]
+    assert ed8.item_groups(["J7 fail: WARN_PROBE_RETRY"], []) == ["j7_unlisted_warning"]
+    for name in ("J2", "J3", "J5", "J6", "J10"):
+        assert ed8.item_groups([f"{name} fail: x"], []) == ["continuous"], name
+    assert ed8.item_groups(["J8 fail: 3"], []) == ["continuous", "continuous_count"]
+    for name in ("J1", "J9", "J11"):
+        assert ed8.item_groups([f"{name} fail: x"], []) == ["other"], name
     assert ed8.item_groups([], ["J7 record: WARN_D1_IMU_GYRO_MISSING"]) == [
         "closed_list_warning"]
+
+
+@pytest.mark.parametrize(("groups", "expected"), [
+    (["fault", "continuous", "closed_list_warning"], "fault"),
+    (["j7_unlisted_warning", "end_state"], "j7_unlisted_warning"),
+    (["end_state", "continuous"], "end_state"),
+    (["continuous", "closed_list_warning"], "continuous"),
+    (["closed_list_warning"], "closed_list_only"),
+    (["other"], "other"), ([], None)])
+def test_exclusive_group_priority(groups, expected) -> None:
+    assert ed8.exclusive_group(groups) == expected
+
+
+def test_j7_closed_list_on_ls_and_sensitivity_tables() -> None:
+    """User decision 2026-11-28: J7 A in every comparison that counts J7 (here the table
+    helper every comparison calls), recorded per setting."""
+    table = {"LS1": {"items": [{"item": "J7", "kind": "fail", "detail": GYRO, "row": "R1",
+                                "phase": "o0"},
+                               {"item": "J7", "kind": "fail", "detail": "WARN_X", "row": "R1",
+                                "phase": "o0"}]},
+             "VBNslow": {"items": [{"item": "J7", "kind": "fail",
+                                    "detail": "WARN_D1_IMU_INPUT_MISSING", "row": "R2",
+                                    "phase": "o1"}]}}
+    changed = ed8.apply_j7_closed_list(table)
+    assert [(setting, item["detail"]) for setting, item in changed] == [
+        ("LS1", GYRO), ("VBNslow", "WARN_D1_IMU_INPUT_MISSING")]
+    assert [item["kind"] for item in table["LS1"]["items"]] == ["record", "fail"]
+    assert ed8.flip_record(changed, True) == {"applied": True, "items": 2, "units": 2}
 
 
 # ------------------------------------------------------------------------------ same-shape order
@@ -246,23 +320,163 @@ def test_stage5_main_on_the_sealed_jobs_keeps_one_record_per_key_line(
     assert total == sum(report["aa_summary"][layer]["pairs"] for layer in rules.LAYERS)
 
 
-def test_stage5_main_ed9_lists_the_not_run_same_shape_candidates(tmp_path: Path,
-                                                                 monkeypatch) -> None:
-    """The edition 8 batches ran ``aa_order[0..2]``; an ``ed9`` same-shape first candidate
-    beyond them is never read as "no opportunity"."""
+ED9_TEST_COMMIT = "9" * 40
+"""The run commit the edition 9 producer files of these tests name (the RuleSet's C9 is a
+placeholder until T9)."""
+
+
+@pytest.fixture
+def ed9_commit(monkeypatch):
+    from dataclasses import replace
+
+    monkeypatch.setitem(ed8.RULE_SETS, "ed9",
+                        replace(ed8.RULE_SETS["ed9"], run_commit=ED9_TEST_COMMIT))
+    return ED9_TEST_COMMIT
+
+
+def ed9_line(job: dict, sha: str) -> dict:
+    """A V0 line of an edition 9 C-m batch: the ``_CM`` tag and the ``d1_settings`` record."""
+    line = t8pp.producer_v0_event_line(job, sha)
+    line["controller_tag"] = "final_C4G2_LAS_K1_CM"
+    line["d1_settings"] = {"imu_residual_median_check": True}
+    return line
+
+
+def _write_batch(tmp_path: Path, batch: str, rows: list[dict], commit: str, *,
+                 sidecar_batch: str | None = None, d1_median: bool = True) -> tuple[Path, Path]:
+    """One producer-shaped output folder: the jsonl, its run identity sidecar and the .done."""
+    folder = tmp_path / "runs" / f"{batch}_a1"
+    folder.mkdir(parents=True)
+    path = folder / f"{batch}.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    entry = {"head": commit, "is_clean": True, "batch": sidecar_batch or batch,
+             "d1_median": d1_median}
+    (folder / f"{batch}.identity.json").write_text(
+        json.dumps({"start": [entry], "end": [entry]}), encoding="utf-8")
+    done = tmp_path / "runs" / f"{batch}.done"
+    done.write_text(json.dumps({"exit_code": 0, "commit": commit, "folder": str(folder),
+                                "codes": {"identity_end": {"head": commit, "is_clean": True}}}),
+                    encoding="utf-8")
+    return path, done
+
+
+def ed9_stage5_arguments(tmp_path: Path, commit: str, *, edit=None, same_shape: bool = True,
+                         line_of=ed9_line, sidecar_batch: str | None = None) -> list[str]:
+    """The edition 9 stage 5 inputs: the three C-m batches over the sealed key jobs, and the
+    same-shape batch; ``edit(batch, rows)`` may change lines before they are written."""
+    import hashlib
+
+    import run_v5
+
+    keys = HELDOUT_KEYS
+    grid_keys = t8pp.required(t8pp.GRID_KEYS)
+    grid_root = tmp_path / "grid"
+    for line in json.loads(grid_keys.read_text(encoding="utf-8"))["lines"]:
+        path = grid_root / line["v0_pair"]["file"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists():
+            path.write_text(json.dumps({"results": []}), encoding="utf-8")
+    arguments = ["stage5", "--keys", str(keys), "--grid-keys", str(grid_keys), "--grid-root",
+                 str(grid_root), "--rule-set", "ed9"]
+    batches = [*ed8.ED9_STAGE5_BATCHES]
+    if same_shape:
+        batches.append(run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH)
+    for batch in batches:
+        if batch == run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH:
+            jobs = run_v5.heldout_same_shape_jobs(keys)
+        else:
+            jobs = run_v5.heldout_v0_jobs(keys, ed8._edition8_role_of(batch))
+        rows = [line_of(job, hashlib.sha256(run_v5.job_key(job).encode()).hexdigest())
+                for job in jobs]
+        if edit is not None:
+            edit(batch, rows)
+        path, done = _write_batch(tmp_path, batch, rows, commit, sidecar_batch=sidecar_batch)
+        if batch == run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH:
+            arguments += ["--same-shape-rows", str(path), "--same-shape-step-done", str(done)]
+        else:
+            arguments += ["--v0-rows", str(path), "--step-done", str(done)]
+    return arguments
+
+
+def test_stage5_main_ed9_without_the_same_shape_batch_is_not_judgeable(
+        tmp_path: Path, monkeypatch, ed9_commit) -> None:
+    """An ``ed9`` same-shape first candidate the three batches never ran is never read as "no
+    opportunity"."""
     listing = ed8.aa_candidate_list(_sealed_keys(), ed8.RULE_SETS["ed9"])
-    code, report = t8pp.run_stage5(tmp_path, monkeypatch,
-                                   [*t8pp.stage5_arguments(tmp_path), "--rule-set", "ed9"])
-    not_run = sum(counts["not_run"] for counts in listing["by_source"].values())
-    assert listing["slot_count"] == KEY_LINES
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, ed9_stage5_arguments(
+        tmp_path, ed9_commit, same_shape=False))
     assert listing["by_source"]["a_phase"]["not_run"] == 0
     assert listing["by_source"]["c_fs"]["not_run"] == 0
-    if not_run:
-        assert report["status"] == "not_judgeable" and code == 2
-        assert len(report["candidate_not_run"]) <= not_run
-    else:
-        assert report["status"] in ("frozen", "stop")
+    assert report["status"] == "not_judgeable" and code == 2
+    assert len(report["candidate_not_run"]) == listing["by_source"]["b_shape"]["not_run"] > 0
     assert report["slot_count"] == KEY_LINES
+
+
+def test_stage5_ed9_refuses_edition_8_lines(tmp_path: Path, monkeypatch, ed9_commit) -> None:
+    """Stats 3 condition 1: a stored C8 (C-m off) line is never counted by the ed9 reading."""
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, ed9_stage5_arguments(
+        tmp_path, ed9_commit, line_of=t8pp.producer_v0_event_line))
+    assert code == 2 and report["status"] == "setting_defect"
+    assert len(report["identity_defects"]) == 1356 + 7
+    assert "layers" not in report
+
+
+def test_stage5_ed8_refuses_c_m_lines(tmp_path: Path, monkeypatch) -> None:
+    def to_cm(batch, rows):
+        for row in rows:
+            row.update(controller_tag="final_C4G2_LAS_K1_CM",
+                       d1_settings={"imu_residual_median_check": True})
+
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, t8pp.stage5_arguments(tmp_path, to_cm))
+    assert code == 2 and report["status"] == "setting_defect"
+    assert len(report["identity_defects"]) == 1356
+
+
+def test_stage5_ed9_refuses_a_batch_record_of_the_other_batch(tmp_path: Path, monkeypatch,
+                                                              ed9_commit) -> None:
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, ed9_stage5_arguments(
+        tmp_path, ed9_commit, sidecar_batch="ed8_heldout_v0"))
+    assert code == 2 and report["status"] == "setting_defect"
+    assert any("identity.json" in text for text in report["status_basis"]["setting_defects"])
+
+
+def test_stage5_ed9_layers_and_base_pass_come_from_the_given_lines(tmp_path: Path, monkeypatch,
+                                                                   ed9_commit) -> None:
+    """Stats 3 condition 2: the layer and the base pass of a slot are read from the C-m
+    condition line given (a re-approach start makes an E candidate slot E; a condition V0
+    that ends elsewhere than READY fails the base)."""
+    document = _sealed_keys()
+    import run_v5
+
+    e_slot = next(line for line in document["lines"]
+                  if line["source"] == "a_phase" and "RE1bF" in line["slot"])
+    n_slot = next(line for line in document["lines"]
+                  if line["source"] == "c_fs" and line is not e_slot)
+    e_key = run_v5.job_key(e_slot["v0_pair"]["job"])
+    n_key = run_v5.job_key(n_slot["v0_pair"]["job"])
+    leg = e_slot["v0_pair"]["job"]["twin"]["leg"]
+    diagonal = {"FL": "RR", "RR": "FL", "FR": "RL", "RL": "FR"}[leg]
+
+    def edit(batch, rows):
+        for row in rows:
+            key = run_v5.job_key(row["job"])
+            if key == e_key:
+                row["event_output"]["reapproach_starts"] = [[0.2, diagonal]]
+            if key == n_key:  # J4: the condition V0 ends elsewhere than READY
+                row["final_phase"] = "level"
+                row["event_output"]["final_phase"] = "level"
+
+    plain_code, plain = t8pp.run_stage5(tmp_path / "a", monkeypatch,
+                                        ed9_stage5_arguments(tmp_path / "a", ed9_commit))
+    code, edited = t8pp.run_stage5(tmp_path / "b", monkeypatch,
+                                   ed9_stage5_arguments(tmp_path / "b", ed9_commit, edit=edit))
+    e_id, n_id = ed8.line_slot_id(e_slot), ed8.line_slot_id(n_slot)
+    assert plain["slot_layers"][e_id] == "N" and edited["slot_layers"][e_id] == "E"
+    assert plain["n_before_merge"] == {"E": 0, "N": KEY_LINES}
+    assert edited["n_before_merge"] == {"E": 1, "N": KEY_LINES - 2}  # e moved, n failed
+    assert edited["slot_layers"][n_id] == "N"
+    assert edited["status_basis"]["setting_defects"] == []
+    assert code in (0, 1) and plain_code in (0, 1)
 
 
 def test_harness_same_shape_batch_is_the_judge_list() -> None:
@@ -276,35 +490,10 @@ def test_harness_same_shape_batch_is_the_judge_list() -> None:
     assert run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH in run_v5.ED8_BATCHES
 
 
-def _same_shape_arguments(tmp_path: Path, drop_one: bool = False) -> list[str]:
-    """The producer-shaped ``ed9_heldout_same_shape`` output and its step record."""
-    import hashlib
-
-    import run_v5
-
-    jobs = run_v5.heldout_same_shape_jobs(HELDOUT_KEYS)
-    rows = [t8pp.producer_v0_event_line(job, hashlib.sha256(run_v5.job_key(job).encode())
-                                        .hexdigest()) for job in jobs]
-    if drop_one:
-        rows = rows[1:]
-    folder = tmp_path / "runs" / "same_shape_a1"
-    folder.mkdir(parents=True)
-    path = folder / "ed9_heldout_same_shape.jsonl"
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    done = tmp_path / "runs" / "same_shape.done"
-    done.write_text(json.dumps({"exit_code": 0, "commit": t8pp.gate.RUN_COMMIT,
-                                "folder": str(folder),
-                                "codes": {"identity_end": {"head": t8pp.gate.RUN_COMMIT,
-                                                           "is_clean": True}}}),
-                    encoding="utf-8")
-    return ["--same-shape-rows", str(path), "--same-shape-step-done", str(done)]
-
-
-def test_stage5_main_ed9_with_the_same_shape_batch_is_judgeable(tmp_path: Path,
-                                                               monkeypatch) -> None:
-    arguments = [*t8pp.stage5_arguments(tmp_path), *_same_shape_arguments(tmp_path),
-                 "--rule-set", "ed9"]
-    code, report = t8pp.run_stage5(tmp_path, monkeypatch, arguments)
+def test_stage5_main_ed9_with_the_same_shape_batch_is_judgeable(tmp_path: Path, monkeypatch,
+                                                               ed9_commit) -> None:
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch,
+                                   ed9_stage5_arguments(tmp_path, ed9_commit))
     assert report["status"] in ("frozen", "stop") and code in (0, 1)
     assert "candidate_not_run" not in report
     assert report["pairing"] == rules.PAIRING_BASE_LAYER
@@ -312,15 +501,24 @@ def test_stage5_main_ed9_with_the_same_shape_batch_is_judgeable(tmp_path: Path,
     assert len(report["inputs"]["v0_rows"]) == 4
     assert report["status_basis"]["not_judgeable"] == []
     assert report["status_basis"]["setting_defects"] == []
+    assert report["identity_defects"] == []
+    assert report["run_commit"] == ed9_commit
+    assert report["spec_sha256"] == ed8.ED9_SPEC_SHA256
     assert sum(report["aa_summary"][layer]["pairs"] for layer in rules.LAYERS) == sum(
         report["aa_breakdown"][layer]["n"] for layer in rules.LAYERS)
+    assert report["j7_closed_list_flips"]["applied"] is True
 
 
-def test_stage5_main_same_shape_batch_missing_a_line_is_not_judgeable(tmp_path: Path,
-                                                                      monkeypatch) -> None:
-    arguments = [*t8pp.stage5_arguments(tmp_path),
-                 *_same_shape_arguments(tmp_path, drop_one=True), "--rule-set", "ed9"]
-    code, report = t8pp.run_stage5(tmp_path, monkeypatch, arguments)
+def test_stage5_main_same_shape_batch_missing_a_line_is_not_judgeable(
+        tmp_path: Path, monkeypatch, ed9_commit) -> None:
+    import run_v5
+
+    def drop_one(batch, rows):
+        if batch == run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH:
+            del rows[0]
+
+    code, report = t8pp.run_stage5(tmp_path, monkeypatch, ed9_stage5_arguments(
+        tmp_path, ed9_commit, edit=drop_one))
     assert code == 2 and report["status"] == "not_judgeable"
     assert any("ed9_heldout_same_shape" in reason
                for reason in report["status_basis"]["not_judgeable"])

@@ -189,8 +189,10 @@ def step_output_problems(done_path: Path, outputs: Iterable[Path],
     return problems
 
 
-def checked_step(done_path: Path | None, outputs: list[Path]) -> dict:
-    """:func:`step_output_problems` as an input record.
+def checked_step(done_path: Path | None, outputs: list[Path],
+                 run_commit: str = RUN_COMMIT) -> dict:
+    """:func:`step_output_problems` as an input record (``run_commit``: C8 by default; the
+    edition 9 reading of ``jp3_ed8_judge`` passes C9).
 
     Raises:
         NotJudgeable: No ``--step-done``.
@@ -198,11 +200,11 @@ def checked_step(done_path: Path | None, outputs: list[Path]) -> dict:
     """
     if done_path is None:
         raise NotJudgeable("no --step-done (the run step record)")
-    problems = step_output_problems(done_path, outputs)
+    problems = step_output_problems(done_path, outputs, run_commit)
     if problems:
         raise SettingDefect(f"run step record: {problems}")
     return {"step_done": str(done_path), "step_done_sha256": file_sha256(done_path),
-            "run_commit": RUN_COMMIT,
+            "run_commit": run_commit,
             "outputs": [{"path": str(path), "sha256": file_sha256(path)} for path in outputs]}
 
 

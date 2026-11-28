@@ -292,12 +292,12 @@ def _definitions_outside_the_change(text: str) -> list[str]:
 
 
 def test_other_gates_are_the_t8ppp_source() -> None:
+    """T8'''' against T8''' (fixed commits: the edition 9 branch changes ``checked_step``
+    again, which is not this check's subject)."""
     before = _definitions_outside_the_change(_git("show", f"{T8PPP_COMMIT}:{GATE_PATH}"))
-    at_head = _definitions_outside_the_change(_git("show", f"HEAD:{GATE_PATH}"))
-    working = _definitions_outside_the_change((ROOT / GATE_PATH).read_text(encoding="utf-8"))
-    assert before == at_head == working
-    names = {getattr(node, "name", None)
-             for node in ast.parse((ROOT / GATE_PATH).read_text(encoding="utf-8")).body}
+    t8pppp = _git("show", f"{T8PPPP_COMMIT}:{GATE_PATH}")
+    assert before == _definitions_outside_the_change(t8pppp)
+    names = {getattr(node, "name", None) for node in ast.parse(t8pppp).body}
     assert CHANGED_DEFINITIONS <= names
 
 

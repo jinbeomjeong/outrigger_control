@@ -92,9 +92,11 @@ PAIRING_OWN_LAYER = "own_layer_three_tries"
 PAIRING_BASE_LAYER = "base_layer_first"
 """Edition 9 design (stats 2.2): the first candidate, counted in the slot's base layer."""
 PAIRINGS = (PAIRING_OWN_LAYER, PAIRING_BASE_LAYER)
-BREAKDOWN_DIMENSIONS = ("source", "phase_condition", "phase_candidate", "shape", "item_group")
-""":func:`aa_breakdown`: the record keys a slot's ``record`` carries (``item_group`` from the
-decided candidate's ``aa_groups``)."""
+BREAKDOWN_DIMENSIONS = ("source", "phase_condition", "phase_candidate", "shape", "item_group",
+                        "item_group_exclusive")
+""":func:`aa_breakdown`: the record keys a slot's ``record`` carries, then the decided
+candidate's ``aa_groups`` (overlapping) and ``aa_group_exclusive`` (one per pair)."""
+RECORD_DIMENSIONS = BREAKDOWN_DIMENSIONS[:4]
 
 
 class RuleInputError(ValueError):
@@ -439,7 +441,8 @@ def aa_pair_base_layer(slot: Mapping) -> dict:
     if not isinstance(candidate["aa_fail"], bool):
         raise RuleInputError(f"slot {slot['slot']!r}: A/A pair 1 without aa_fail")
     return {"state": "pair", **common, "aa_fail": candidate["aa_fail"],
-            "aa_groups": list(candidate.get("aa_groups") or [])}
+            "aa_groups": list(candidate.get("aa_groups") or []),
+            "aa_group_exclusive": candidate.get("aa_group_exclusive")}
 
 
 def required_tries(slot: Mapping) -> int:
@@ -483,7 +486,8 @@ def aa_pair_of(slot: Mapping, *, any_layer: bool = False) -> dict:
         return {"state": "pair", "tries": tries, "crossed": crossed,
                 "aa_fail": candidate["aa_fail"], "ignored_after": len(later),
                 **({"same_hash": same_hash} if same_hash else {}),
-                **({"aa_groups": list(candidate["aa_groups"] or [])}
+                **({"aa_groups": list(candidate["aa_groups"] or []),
+                    "aa_group_exclusive": candidate.get("aa_group_exclusive")}
                    if "aa_groups" in candidate else {})}
     if same_hash:
         return {"state": "same_hash", "tries": same_hash[-1], "crossed": crossed,
@@ -521,9 +525,10 @@ def aa_breakdown(slots: Iterable[Mapping], pairs: Mapping[str, dict]) -> dict:
 
     A slot's ``record`` gives ``source``, ``phase_condition``, ``phase_candidate`` and
     ``shape``; ``item_group`` counts a pair once in every group of its ``aa_groups`` (the
-    groups of the decided candidate's failed and recorded items), so its ``x`` is the pairs
-    showing that group and its ``n`` the layer's pairs. A slot without a ``record`` is counted
-    under ``"unknown"``.
+    groups of the decided candidate's failed and recorded items) and ``item_group_exclusive``
+    once in its ``aa_group_exclusive`` (none: not counted), so their ``x`` are the pairs showing
+    the group and their ``n`` the layer's pairs. A slot without a ``record`` is counted under
+    ``"unknown"``.
     """
     out: dict[str, dict] = {layer: {"n": 0, "x": 0, **{name: {} for name in
                                                         BREAKDOWN_DIMENSIONS}}
@@ -536,15 +541,19 @@ def aa_breakdown(slots: Iterable[Mapping], pairs: Mapping[str, dict]) -> dict:
         layer["n"] += 1
         layer["x"] += pair["aa_fail"]
         record = slot.get("record") or {}
-        for name in BREAKDOWN_DIMENSIONS[:-1]:
+        for name in RECORD_DIMENSIONS:
             cell = layer[name].setdefault(str(record.get(name, "unknown")), {"n": 0, "x": 0})
             cell["n"] += 1
             cell["x"] += pair["aa_fail"]
         for group in pair.get("aa_groups") or []:
             layer["item_group"].setdefault(group, {"n": 0, "x": 0})["x"] += 1
+        exclusive = pair.get("aa_group_exclusive")
+        if exclusive is not None:
+            layer["item_group_exclusive"].setdefault(exclusive, {"n": 0, "x": 0})["x"] += 1
     for layer in out.values():
-        for cell in layer["item_group"].values():
-            cell["n"] = layer["n"]
+        for name in ("item_group", "item_group_exclusive"):
+            for cell in layer[name].values():
+                cell["n"] = layer["n"]
     return out
 
 

@@ -64,9 +64,15 @@ Edition 9 implementation (436.9 판 9, not sealed; ``ed9_design/control_d1_rule/
   ``rules.slot_id(source, slot)``; stage 5 and 8 assert one record per key-file line.
 * ``--rule-set`` (``census``, ``stage5``, ``heldout``, ``aa-candidates``; :data:`RULE_SETS`):
   ``ed8`` = the T8'''' readings (default); ``ed8_j7a`` = ``ed8`` with the J7 closed list;
-  ``ed9`` = the J7 closed list, the base-layer A/A pair (first candidate, no retry) and the
-  same-shape candidate order. The J7 closed list (:data:`J7_CLOSED_LIST`) turns a J7 failure
-  of a listed one-off warning into a record in C-J (i), the A/A pairs and G' alike.
+  ``ed9`` = the J7 closed list, the base-layer A/A pair (first candidate, no retry), the
+  same-shape candidate order and C-m lines: the run commit C9 (:data:`ED9_RUN_COMMIT`), the
+  ``_CM`` V0 and treatment tags, the ``d1_settings`` record and the batch sidecar
+  (:func:`batch_switch_problems`), the ``ed9_*`` stage 5 batches, and the census V0 base of
+  ``run_v5 ed9_census_v0`` (``census --v0 <its output> --v0-step-done <.done>``). The rule
+  document is a placeholder (:data:`ED9_SPEC_SHA256`). The J7 closed list
+  (:data:`J7_CLOSED_LIST`) turns a J7 failure of a listed one-off warning into a record in
+  every comparison that counts J7 (C-J (i), C-J (ii) L-a, C-S judged and record settings,
+  the A/A pairs, G'), each with its ``j7_closed_list_flips`` record.
 * Stage 5 record mode: ``aa_breakdown`` (x, n per layer and per source, phase, shape and item
   group, :data:`ITEM_GROUPS`) in every ``stage5`` report.
 * ``stage5 --same-shape-rows <jsonl> --same-shape-step-done <done>``: the ``run_v5``
@@ -200,29 +206,80 @@ class RuleSet:
         is_same_shape_order: The A/A candidate order keeps only the candidates of the
             condition's shape (stats 3.1; a no-op for ``a_phase`` and ``c_fs`` slots).
         is_j7_closed_list: :data:`J7_CLOSED_LIST` failures are records.
+        is_d1_median: The lines ran with C-m on (``_CM`` tags and the ``d1_settings`` record;
+            control ``control_cm_switch/report.md`` 1.5); a line of the other state is an
+            identity defect.
+        run_commit: The run commit every ``.done`` names.
+        spec_sha256: The sealed rule document of the reading.
+        stage5_batches: The ``run_v5`` batches of the three stage 5 outputs, in order.
     """
 
     name: str
     pairing: str
     is_same_shape_order: bool
     is_j7_closed_list: bool
+    is_d1_median: bool = False
+    run_commit: str = gate.RUN_COMMIT
+    spec_sha256: str = gate.SPEC_V8_SHA256
+    stage5_batches: tuple[str, ...] = ("ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3")
+
+    @property
+    def v0_tag(self) -> str:
+        """The V0 controller tag of the reading (``final_C4G2_LAS_K1`` / ``..._CM``)."""
+        return _cm_tag(V0_CONTROLLER_TAG) if self.is_d1_median else V0_CONTROLLER_TAG
+
+    @property
+    def treatment_tags(self) -> tuple[str, str]:
+        """(③-on, ③-off) edition 8 treatment tags of the reading (spec v8 3.6; ``_CM``
+        before ``_ED8`` with C-m)."""
+        if not self.is_d1_median:
+            return ED8_TAG, ED8_P3_OFF_TAG
+        return _cm_tag(ED8_TAG), _cm_tag(ED8_P3_OFF_TAG)
 
 
+def _cm_tag(tag: str) -> str:
+    from outrigger_sim.hydraulics.v5_options import with_d1_median_tag
+
+    return with_d1_median_tag(tag)
+
+
+ED9_RUN_COMMIT = "86121e8f6f45c24e32ceee680a307355bdfe3ba4"
+"""Edition 9 run commit C9 candidate (the C-m batch switch on ``ed9-impl``; every ``.done`` of
+the ed9 reading names it). A new run commit needs a new judge commit (this constant)."""
+ED9_SPEC_SHA256 = "<ED9_SPEC_SHA256>"
+"""The sealed edition 9 rule document: **a placeholder** (no edition 9 rule is sealed yet; the
+judge records it as given, and the ed9 reading is a design reading until it is replaced)."""
+ED9_STAGE5_BATCHES = ("ed9_heldout_v0", "ed9_heldout_aa2", "ed9_heldout_aa3")
+"""``run_v5.ED9_HELDOUT_V0_BATCH`` and ``ED9_HELDOUT_AA_BATCHES`` (the C-m batches)."""
 RULE_SETS = {
     "ed8": RuleSet("ed8", rules.PAIRING_OWN_LAYER, False, False),
     "ed8_j7a": RuleSet("ed8_j7a", rules.PAIRING_OWN_LAYER, False, True),
-    "ed9": RuleSet("ed9", rules.PAIRING_BASE_LAYER, True, True),
+    "ed9": RuleSet("ed9", rules.PAIRING_BASE_LAYER, True, True, is_d1_median=True,
+                   run_commit=ED9_RUN_COMMIT, spec_sha256=ED9_SPEC_SHA256,
+                   stage5_batches=ED9_STAGE5_BATCHES),
 }
 """``ed8``: T8'''' with the slot identity fixed (the default); ``ed8_j7a``: the edition 9 smoke
-step "J7 A on the edition 8 pairs"; ``ed9``: the edition 9 design (not sealed)."""
+step "J7 A on the edition 8 pairs" (C8 lines); ``ed9``: the edition 9 design (not sealed; C9
+lines with C-m on)."""
 DEFAULT_RULE_SET = "ed8"
-ITEM_GROUPS = {"closed_list_warning": "J7 of a J7_CLOSED_LIST warning (failed or recorded)",
-               "fault": "J4 (final not ready) or J7 of a FAULT_* event",
-               "continuous": "J2, J5, J6, J8",
-               "other": "any other failed item"}
-"""Stage 5 record mode item groups (stats "목록 경고 / FAULT / 연속 항목"); a pair counts once in
-each group its failed or recorded items fall in."""
-CONTINUOUS_ITEMS = frozenset({"J2", "J5", "J6", "J8"})
+ITEM_GROUPS = {
+    "fault": "J7 of a new FAULT_* event, or J4 with the candidate ending in a FAULT phase",
+    "j7_unlisted_warning": "J7 of a WARN_* event outside J7_CLOSED_LIST",
+    "end_state": "J4 otherwise (the candidate ends elsewhere than V0, no FAULT)",
+    "continuous": "J2, J3, J5, J6, J10 and J8 (a count, marked continuous_count)",
+    "closed_list_warning": "J7 of a J7_CLOSED_LIST warning (failure direction, failed or "
+                           "recorded)",
+    "other": "J1, J9, J11 and any other failed item"}
+"""Stage 5 record mode item groups (stats ``stats_impl_check/report.md`` 2): a pair counts
+once in each group its failed or recorded items fall in (overlapping), and once in the first
+group of :data:`ITEM_GROUP_PRIORITY` it shows (exclusive)."""
+ITEM_GROUP_PRIORITY = ("fault", "j7_unlisted_warning", "end_state", "continuous",
+                       "closed_list_only", "other")
+"""Stats 2: the exclusive attribution order; ``closed_list_only`` = a pair whose only group is
+``closed_list_warning`` (it failed under the edition 8 reading)."""
+CONTINUOUS_ITEMS = frozenset({"J2", "J3", "J5", "J6", "J10"})
+COUNT_ITEMS = frozenset({"J8"})
+"""J8 (sign changes) is a count; it is put in ``continuous`` (stats 2) and marked apart."""
 ED8_SETTINGS_EXPECTED = {
     "probe_k1_scale_settings": {"scale_mid_min_piston_travel_m": 5e-05},
     "r8": {"stiffness_warning_range": [0.8, 3.6],
@@ -268,15 +325,32 @@ def ed8_settings_problems(row: Mapping, expected: Mapping, *, whole_options: boo
     return [] if _matches(found, switches) else ["hydraulic_options.ed8_settings differ"]
 
 
-def v0_identity_problems(row: Mapping) -> list[str]:
-    """Control-expert decision 1.3 on one stage 5 V0 line."""
+D1_SETTINGS_KEY = "d1_settings"
+D1_SETTINGS_ON = {"imu_residual_median_check": True}
+"""``verdict_runs.D1_SETTINGS_KEY`` and its only value (the line record of C-m on)."""
+
+
+def d1_switch_problems(row: Mapping, rule_set: RuleSet) -> list[str]:
+    """Edition 9 (control 1.5, stats 3 condition 4): the line's C-m record is the reading's
+    (``d1_settings`` exactly on with C-m, absent without)."""
+    found = row.get(D1_SETTINGS_KEY)
+    if rule_set.is_d1_median:
+        return [] if found == D1_SETTINGS_ON else [f"{D1_SETTINGS_KEY} {found!r} is not C-m on"]
+    return [] if found is None else [f"{D1_SETTINGS_KEY} {found!r} on a line without C-m"]
+
+
+def v0_identity_problems(row: Mapping, rule_set: RuleSet | None = None) -> list[str]:
+    """Control-expert decision 1.3 on one stage 5 V0 line (the tag and the C-m record of
+    ``rule_set``, the edition 8 reading by default)."""
+    rule_set = rule_set or RULE_SETS[DEFAULT_RULE_SET]
     problems = []
     setting = (row.get("job") or {}).get("setting")
     if setting != V0_SETTING:
         problems.append(f"job.setting {setting!r} is not V0 (stage 5 runs V0 only)")
-    if row.get("controller_tag") != V0_CONTROLLER_TAG:
+    if row.get("controller_tag") != rule_set.v0_tag:
         problems.append(f"controller_tag {row.get('controller_tag')!r} is not "
-                        f"{V0_CONTROLLER_TAG}")
+                        f"{rule_set.v0_tag}")
+    problems += d1_switch_problems(row, rule_set)
     for name in ("hydraulic_options", "hydraulics_record"):
         if row.get(name) is not None:
             problems.append(f"{name} is not null (no ③ record, no v5 options on V0)")
@@ -289,20 +363,25 @@ def v0_identity_problems(row: Mapping) -> list[str]:
 
 
 @contextlib.contextmanager
-def ed8_identity() -> Iterator[None]:
-    """The edition 7 identity reading with the edition 8 tags (restored after; the ③ rev 7
-    record identity, ``rule_revision`` 7 and edition 10902ffd, is unchanged in edition 8), plus
-    the ``ed8_settings`` checks of :func:`ed8_settings_problems` and the r79 view that also
-    takes ``hydraulic_options.ed8_settings`` from the T4h meta."""
+def ed8_identity(rule_set: RuleSet | None = None) -> Iterator[None]:
+    """The edition 7 identity reading with the edition 8 tags of ``rule_set`` (``_CM`` before
+    ``_ED8`` with C-m; restored after; the ③ rev 7 record identity, ``rule_revision`` 7 and
+    edition 10902ffd, is unchanged in edition 8), plus the ``ed8_settings`` checks of
+    :func:`ed8_settings_problems`, the C-m record (:func:`d1_switch_problems`, run_v5 lines)
+    and the r79 view that also takes ``hydraulic_options.ed8_settings`` from the T4h meta."""
     import jp3_ed7_judge as ed7
 
+    rule_set = rule_set or RULE_SETS[DEFAULT_RULE_SET]
     saved = (ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG, ed7.ed7_identity_problems,
              ed7.r79_identity_view)
     base_problems, base_view = ed7.ed7_identity_problems, ed7.r79_identity_view
 
     def problems(row, expected, *, whole_options=True):
-        return (base_problems(row, expected, whole_options=whole_options)
-                + ed8_settings_problems(row, expected, whole_options=whole_options))
+        found = (base_problems(row, expected, whole_options=whole_options)
+                 + ed8_settings_problems(row, expected, whole_options=whole_options))
+        if whole_options:  # a run_v5 line (an r79 view carries no line record)
+            found += d1_switch_problems(row, rule_set)
+        return found
 
     def view(row, meta):
         out = base_view(row, meta)
@@ -313,7 +392,7 @@ def ed8_identity() -> Iterator[None]:
             out["hydraulic_options"] = options
         return out
 
-    ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG = ED8_TAG, ED8_P3_OFF_TAG
+    ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG = rule_set.treatment_tags
     ed7.ed7_identity_problems, ed7.r79_identity_view = problems, view
     try:
         yield
@@ -358,20 +437,21 @@ def ed8_jp3_settings() -> Iterator[None]:
 IDENTITY_EXCEPTIONS = (KeyError, TypeError, ValueError)
 
 
-def identity_defects(rows: Iterable[Mapping]) -> list[dict]:
+def identity_defects(rows: Iterable[Mapping], rule_set: RuleSet | None = None) -> list[dict]:
     """Spec 9 / 10 identity of every line: a V0 line by :func:`v0_identity_problems`, any
-    other against its ``run_v5`` setting (edition 8 tags and ``ed8_settings``). An identity
-    function that raises for one line makes that line's problem (control-expert A-5), never a
-    tool error."""
+    other against its ``run_v5`` setting (edition 8 tags and ``ed8_settings``), both with the
+    tags and the C-m record of ``rule_set`` (edition 8 by default). An identity function that
+    raises for one line makes that line's problem (control-expert A-5), never a tool error."""
     import jp3_ed7_judge as ed7
 
+    rule_set = rule_set or RULE_SETS[DEFAULT_RULE_SET]
     out = []
-    with ed8_identity():
+    with ed8_identity(rule_set):
         for row in rows:
             setting = (row.get("job") or {}).get("setting")
             try:
                 if setting == V0_SETTING:
-                    problems = v0_identity_problems(row)
+                    problems = v0_identity_problems(row, rule_set)
                 else:
                     problems = ed7.ed7_identity_problems(row, ed7.setting_identity(setting))
             except (ed7.SettingDefect, ed7.NotJudgeable, *IDENTITY_EXCEPTIONS) as exc:
@@ -421,13 +501,14 @@ def _j7_event_of_text(text: str) -> str:
     return rules7.j7_event_name(str(text).split(": ", 1)[-1])
 
 
-def apply_j7_closed_list(table: dict) -> list[dict]:
-    """J7 A on a ``_full_items`` table, in place: a J7 failure whose event name is in
-    :data:`J7_CLOSED_LIST` becomes a record (``j7_closed_list``). Returns the changed items."""
+def apply_j7_closed_list(table: dict) -> list[tuple[str, dict]]:
+    """J7 A on a ``_full_items`` (or ``unit_table``) table, in place: a J7 failure whose event
+    name is in :data:`J7_CLOSED_LIST` becomes a record (``j7_closed_list``). Returns the
+    changed items with their setting."""
     import jp3_ed7_rules as rules7
 
     changed = []
-    for part in table.values():
+    for setting, part in table.items():
         for item in part["items"]:
             if item["item"] != "J7" or item["kind"] != "fail":
                 continue
@@ -435,25 +516,72 @@ def apply_j7_closed_list(table: dict) -> list[dict]:
                 continue
             item["kind"] = "record"
             item["j7_closed_list"] = True
-            changed.append(item)
+            changed.append((setting, item))
     return changed
 
 
+FAULT_PHASE_PREFIX = "fault"
+"""A J4 text ``J4 fail: final <phase>`` whose phase starts with this ends in a FAULT phase."""
+
+
+def _group_of_item(text: str) -> set[str]:
+    """The :data:`ITEM_GROUPS` of one failed item text (``ed7._item_text`` form)."""
+    name = str(text).split(" ", 1)[0]
+    detail = str(text).split(": ", 1)[-1]
+    if name == "J7":
+        event = _j7_event_of_text(text)
+        if event in J7_CLOSED_LIST:
+            return {"closed_list_warning"}
+        if event.startswith("FAULT"):
+            return {"fault"}
+        if event.startswith("WARN"):
+            return {"j7_unlisted_warning"}
+        return {"other"}
+    if name == "J4":
+        is_fault = detail.lower().startswith(f"final {FAULT_PHASE_PREFIX}")
+        return {"fault"} if is_fault else {"end_state"}
+    if name in CONTINUOUS_ITEMS:
+        return {"continuous"}
+    if name in COUNT_ITEMS:
+        return {"continuous", "continuous_count"}
+    return {"other"}
+
+
+def flip_record(changed_items: Iterable[tuple[str, Mapping]], is_applied: bool) -> dict:
+    """Record of one comparison (user decision 2026-11-28 "비교마다 목록 경고 플립 기록 칸"):
+    the J7 closed-list items made records (the warning is on the treatment side only) and the
+    (setting, row, phase) units they fall in (:func:`apply_j7_closed_list` pairs)."""
+    items = list(changed_items)
+    units = {(setting, item.get("row"), str(item.get("phase"))) for setting, item in items}
+    return {"applied": bool(is_applied), "items": len(items), "units": len(units)}
+
+
+def flip_record_of_units(units: Mapping, is_applied: bool) -> dict:
+    """:func:`flip_record` of the ``units`` of :func:`unit_item_verdicts`."""
+    counts = [len(unit.get("closed_list_records") or []) for unit in units.values()]
+    return {"applied": bool(is_applied), "items": sum(counts),
+            "units": sum(count > 0 for count in counts)}
+
+
 def item_groups(failed_items: Iterable[str], closed_list_records: Iterable[str]) -> list[str]:
-    """The :data:`ITEM_GROUPS` of one pair's failed item texts and J7 closed-list records."""
+    """The overlapping :data:`ITEM_GROUPS` of one pair: its failed item texts and its J7
+    closed-list records (a record is the failure direction: the warning is on the candidate
+    only, ``j7_items_ed7``)."""
     groups = {"closed_list_warning"} if list(closed_list_records) else set()
     for text in failed_items:
-        name = str(text).split(" ", 1)[0]
-        event = _j7_event_of_text(text) if name == "J7" else ""
-        if name == "J7" and event in J7_CLOSED_LIST:
-            groups.add("closed_list_warning")
-        elif name == "J4" or (name == "J7" and event.startswith("FAULT")):
-            groups.add("fault")
-        elif name in CONTINUOUS_ITEMS:
-            groups.add("continuous")
-        else:
-            groups.add("other")
+        groups |= _group_of_item(text)
     return sorted(groups)
+
+
+def exclusive_group(groups: Iterable[str]) -> str | None:
+    """The first group of :data:`ITEM_GROUP_PRIORITY` a pair shows (None: no group)."""
+    present = set(groups)
+    if present == {"closed_list_warning"}:
+        return "closed_list_only"
+    for name in ITEM_GROUP_PRIORITY:
+        if name in present:
+            return name
+    return None
 
 
 def unit_item_verdicts(treatment: list[dict], references: list[dict], *,
@@ -504,7 +632,7 @@ def unit_item_verdicts(treatment: list[dict], references: list[dict], *,
         (m["row"], str(m["phase"])): {"failed_items": [], "not_judgeable_items": [],
                                       "own_setting_records": [], "closed_list_records": []}
         for m in treatment}
-    for item in closed_list:
+    for _, item in closed_list:
         unit = units.get((item["row"], str(item["phase"])))
         if unit is not None:
             unit["closed_list_records"].append(ed7._item_text(item))
@@ -581,6 +709,23 @@ def v0_rows_by_job(v0_path: Path) -> dict[str, dict]:
     return {keys.plain_job_key(row["job"]): row for row in rows}
 
 
+def rerun_v0_rows_by_job(v0_path: Path) -> dict[str, dict]:
+    """Edition 9 (user decision 2026-11-28): the ``run_v5 ed9_census_v0`` lines (C-m on) by
+    plain job key, in place of the stored main lines; an error line or a repeated job is a
+    not-judgeable reason."""
+    import ed8_key_lists as keys
+
+    out: dict[str, dict] = {}
+    for row in gate.read_rows(v0_path):
+        if "error" in row:
+            raise NotJudgeable(f"{Path(v0_path).name}: an error line")
+        key = keys.plain_job_key(row["job"])
+        if key in out:
+            raise NotJudgeable(f"{Path(v0_path).name}: job {key} twice")
+        out[key] = row
+    return out
+
+
 class GridStore:
     """The stored V0 grid files of the key pairs (read once each, under ``--grid-root``)."""
 
@@ -641,7 +786,8 @@ def _extend(basis: dict, other: Mapping, prefix: str) -> None:
 def cj_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict],
              folders: tuple[Path, ...], *, j7_closed_list: bool = False) -> dict:
     """C-J (5.2): the VBN units (i), the LSN line counts (ii) and J-P3 (iii); J7 A on (i)
-    with ``j7_closed_list`` (the LSN counts (ii) keep their reading)."""
+    and on the J7 of (ii) L-a with ``j7_closed_list`` (user decision 2026-11-28: every
+    comparison that counts J7), with the record ``j7_closed_list_flips`` per comparison."""
     import ed8_key_lists as keys
     import jp3_ed6_judge as ed6
     import jp3_ed7_judge as ed7
@@ -663,6 +809,8 @@ def cj_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict
     ed6.apply_reading_1(ls_vs_vb, rows_by, TREATMENT_LABEL)
     ed7.replace_j7(j_vs_v0, rows_by, V0_LABEL)
     ed6.apply_reading_1(j_vs_v0, rows_by, V0_LABEL)
+    ls_changed = apply_j7_closed_list(ls_vs_vb) if j7_closed_list else []
+    flips = {"ii_LSN_vs_VBN": flip_record(ls_changed, j7_closed_list)}
     groups = ed7._j9main_items(j_vs_v0, ls_vs_vb, rows_by)
     l_counts = {"L-a": len(groups["L-a"]), "L-b": len(groups["L-b"]),
                 "L-c": len(groups["L-c"]), "L-e": len(groups["L-e"])}
@@ -674,6 +822,7 @@ def cj_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict
         basis["not_judgeable"].append(f"C-J (ii) not-judgeable items: {len(ls_unjudged)}")
     vb = [m for m in metrics if m["setting"] == TREATMENT_LABEL]
     verdicts = unit_item_verdicts(vb, v0_metrics, j7_closed_list=j7_closed_list)
+    flips["i_VBN_vs_V0"] = flip_record_of_units(verdicts["units"], j7_closed_list)
     units = []
     v0_metric_of = {(m["row"], str(m["phase"])): m for m in v0_metrics}
     for (line, row), v0_row in zip(pairs, v0_rows, strict=True):
@@ -683,7 +832,7 @@ def cj_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict
     jp3 = jp3_of(rows, folders)
     _extend(basis, jp3["basis"], "C-J (iii)")
     return {"units": units, "L": groups, "L_counts": l_counts, "J-P3": jp3, "basis": basis,
-            "rows": rows}
+            "rows": rows, "j7_closed_list_flips": flips}
 
 
 def _cj_unit(line, row, v0_row, folders, verdicts, v0_metric_of, basis) -> dict:
@@ -709,10 +858,11 @@ def _cj_unit(line, row, v0_row, folders, verdicts, v0_metric_of, basis) -> dict:
 
 
 def cs_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict],
-             folders: tuple[Path, ...]) -> dict:
+             folders: tuple[Path, ...], *, j7_closed_list: bool = False) -> dict:
     """C-S (5.2): the 184 judged units against V0 (the edition 7 sensitivity readings: J7
     stiffness exception on the ten settings, R15 reading (b)); the record settings
-    reported. J-P3 of the judged lines."""
+    reported. J-P3 of the judged lines. ``j7_closed_list``: J7 A on the judged and the record
+    settings (after the stiffness exception), recorded in ``j7_closed_list_flips``."""
     import ed8_key_lists as keys
     import jp3_ed7_judge as ed7
     import run_v5
@@ -732,6 +882,12 @@ def cs_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict
     judged = ed7.unit_table(own, v0_metrics, settings)
     if any(part["no_reference"] for part in judged["table"].values()):
         basis["not_judgeable"].append("C-S: a line without its V0 pair")
+    changed = apply_j7_closed_list(judged["table"]) if j7_closed_list else []
+    judged_settings = set(run_v5.ED8_SENSITIVITY_SETTINGS)
+    judged_changed = [pair for pair in changed if pair[0] in judged_settings]
+    record_changed = [pair for pair in changed if pair[0] not in judged_settings]
+    flips = {"judged_vs_V0": flip_record(judged_changed, j7_closed_list),
+             "record_vs_V0": flip_record(record_changed, j7_closed_list)}
     verdicts = ed7.unit_verdicts(own, judged)
     v0_metric_of = {(m["row"], str(m["phase"])): m for m in v0_metrics}
     units, records = [], []
@@ -766,7 +922,8 @@ def cs_stage(pairs: list[tuple[dict, dict | None]], v0_by_job: Mapping[str, dict
     jp3 = jp3_of(judged_rows, folders)
     _extend(basis, jp3["basis"], "C-S")
     return {"units": units, "record_settings": records, "J-P3": jp3, "basis": basis,
-            "j7_stiffness_exempt": judged["j7_exempt"], "rows": rows}
+            "j7_stiffness_exempt": judged["j7_exempt"], "rows": rows,
+            "j7_closed_list_flips": flips}
 
 
 def grid_line_values(line: Mapping, row: Mapping | None, root: Path) -> dict:
@@ -1104,25 +1261,29 @@ def judge_census(args: argparse.Namespace) -> dict:
 
     document, keys_input = sealed_lines(args.keys, "census_keys")
     grid_input = pinned(args.grid_keys, "grid_keys")
-    v0_input = pinned(args.v0, "v0")
-    step = gate.checked_step(args.step_done, [args.rows])
+    rule_set = RULE_SETS[args.rule_set]
+    step = gate.checked_step(args.step_done, [args.rows], rule_set.run_commit)
+    if rule_set.is_d1_median:  # the census V0 base re-run with C-m on (ed9_census_v0)
+        v0_input = gate.checked_step(args.v0_step_done, [args.v0], rule_set.run_commit)
+        v0_by_job = rerun_v0_rows_by_job(args.v0)
+    else:
+        v0_input = pinned(args.v0, "v0")
+        v0_by_job = v0_rows_by_job(args.v0)
     selection_input = pinned(args.selection_keys, "selection_keys")
     selection = json.loads(Path(args.selection_keys).read_text(encoding="utf-8"))
-    rule_set = RULE_SETS[args.rule_set]
     rows = gate.read_rows(args.rows)
     matched, problems = match_rows([line["job"] for line in document["lines"]], rows)
     if problems:
         raise NotJudgeable(f"census lines: {problems[:3]} ({len(problems)} problems)")
     folders = ed7.t4h_folders_of(args.rows, [row for row in rows if "error" not in row])
-    v0_by_job = v0_rows_by_job(args.v0)
     grid = GridStore(args.grid_root)
     grid_keys = json.loads(Path(args.grid_keys).read_text(encoding="utf-8"))
     by_stage: dict[str, list] = {stage: [] for stage in rules.STAGES}
     for line, row in zip(document["lines"], matched, strict=True):
         by_stage[line["stage"]].append((line, row))
-    stages = {"C-J": cj_stage(by_stage["C-J"], v0_by_job, folders,
-                              j7_closed_list=rule_set.is_j7_closed_list),
-              "C-S": cs_stage(by_stage["C-S"], v0_by_job, folders),
+    is_closed = rule_set.is_j7_closed_list
+    stages = {"C-J": cj_stage(by_stage["C-J"], v0_by_job, folders, j7_closed_list=is_closed),
+              "C-S": cs_stage(by_stage["C-S"], v0_by_job, folders, j7_closed_list=is_closed),
               "C-D": cd_stage(by_stage["C-D"], folders, grid_keys, grid),
               "C-G": cg_stage(by_stage["C-G"], folders, grid)}
     all_units = [unit for stage in stages.values() for unit in stage["units"]]
@@ -1131,7 +1292,8 @@ def judge_census(args: argparse.Namespace) -> dict:
     if selection_defect is not None:
         outcome["basis"]["setting_defects"].append(selection_defect)
     good_rows = [row for row in rows if "error" not in row]
-    identity = identity_defects(good_rows)
+    checked_rows = good_rows + (list(v0_by_job.values()) if rule_set.is_d1_median else [])
+    identity = identity_defects(checked_rows, rule_set)
     if identity:
         outcome["basis"]["setting_defects"].insert(0, f"identity: {len(identity)} lines")
     report = {"rule": "jp3_remedy_spec_v8_rules.md 5, 6, 9, 10 (census), path 1, T8",
@@ -1242,8 +1404,9 @@ def aa_pair_verdict(base_row: Mapping, candidate_row: Mapping,
         raise NotJudgeable(f"A/A pair not judgeable: {unit['not_judgeable_items'][:2]}")
     records = [record["detail"] for record in unit["own_setting_records"]
                if record["item"] == "J11"]
+    groups = item_groups(unit["failed_items"], unit["closed_list_records"])
     return {"fail": bool(unit["failed_items"]), "j11_state": records[0] if records else None,
-            "groups": item_groups(unit["failed_items"], unit["closed_list_records"])}
+            "groups": groups, "exclusive_group": exclusive_group(groups)}
 
 
 def aa_item_fail(base_row: Mapping, candidate_row: Mapping, folders: tuple[Path, ...]) -> bool:
@@ -1334,7 +1497,8 @@ def slot_inputs(line: Mapping, rows_by: Mapping[str, dict], folders: tuple[Path,
                                           j7_closed_list=rule_set.is_j7_closed_list)
         candidates.append({"layer": candidate_layer, "hash_equal": same,
                            "aa_fail": verdict["fail"], "aa_j11_state": verdict["j11_state"],
-                           "aa_groups": list(verdict.get("groups") or [])})
+                           "aa_groups": list(verdict.get("groups") or []),
+                           "aa_group_exclusive": verdict.get("exclusive_group")})
     record_job = decided_job
     if record_job is None and order:
         record_job = order[0][1]
@@ -1367,25 +1531,37 @@ def judge_stage5(args: argparse.Namespace) -> dict:
     rule_set = RULE_SETS[args.rule_set]
     if len(args.step_done) != len(args.v0_rows):
         raise NotJudgeable("one --step-done per --v0-rows")
-    steps = [gate.checked_step(done, [rows]) for done, rows in
+    steps = [gate.checked_step(done, [rows], rule_set.run_commit) for done, rows in
              zip(args.step_done, args.v0_rows, strict=True)]
     row_paths = list(args.v0_rows)
     if (args.same_shape_rows is None) != (args.same_shape_step_done is None):
         raise NotJudgeable("--same-shape-rows and --same-shape-step-done go together")
     if args.same_shape_rows is not None:
-        steps.append(gate.checked_step(args.same_shape_step_done, [args.same_shape_rows]))
+        steps.append(gate.checked_step(args.same_shape_step_done, [args.same_shape_rows],
+                                       rule_set.run_commit))
         row_paths.append(args.same_shape_rows)
     rows = [row for path in row_paths for row in gate.read_rows(path)]
     basis = _basis()
-    identity = identity_defects([row for row in rows if "error" not in row])
+    # stats 3 condition 1: only the given lines are counted; every one must be of this
+    # reading's C-m state, so a stored C8 line is never mixed into the edition 9 count
+    identity = identity_defects([row for row in rows if "error" not in row], rule_set)
     if identity:  # (b): never freeze k on lines of another identity
         basis["setting_defects"].append(f"identity: {len(identity)} lines")
-    basis["not_judgeable"] += stage5_completeness(args.v0_rows, args.keys)  # (c)
+    for path, batch in zip(args.v0_rows, rule_set.stage5_batches, strict=False):
+        basis["setting_defects"] += batch_switch_problems(path, batch, rule_set)
+    if args.same_shape_rows is not None:
+        import run_v5
+
+        basis["setting_defects"] += batch_switch_problems(
+            args.same_shape_rows, run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH, rule_set)
+    basis["not_judgeable"] += stage5_completeness(args.v0_rows, args.keys,  # (c)
+                                                  rule_set.stage5_batches)
     if args.same_shape_rows is not None:
         basis["not_judgeable"] += same_shape_completeness(args.same_shape_rows, document,
                                                           args.keys)
     report = {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.5 (stage 5, V0 only), T8",
-              "rule_set": rule_set.name,
+              "rule_set": rule_set.name, "run_commit": rule_set.run_commit,
+              "spec_sha256": rule_set.spec_sha256,
               "inputs": {"keys": keys_input, "grid_keys": grid_input, "v0_rows": steps},
               "identity_defects": identity}
     if basis["setting_defects"] or basis["not_judgeable"]:
@@ -1401,7 +1577,18 @@ def judge_stage5(args: argparse.Namespace) -> dict:
     check_stage5_record_count(selection, len(document["lines"]))
     return {**report, **selection, "status_basis": basis,
             "aa_item_scope": AA_ITEM_SCOPE, "aa_j11_states": aa_j11_states(slots),
-            "aa_shape_record": aa_shape_record(document["lines"], slots, selection)}
+            "aa_shape_record": aa_shape_record(document["lines"], slots, selection),
+            "j7_closed_list_flips": aa_flip_record(selection, rule_set)}
+
+
+def aa_flip_record(selection: Mapping, rule_set: RuleSet) -> dict:
+    """The A/A record of the user decision 2026-11-28 (per comparison): the decided pairs that
+    show a J7 closed-list warning (recorded under J7 A, failed under the edition 8 reading)."""
+    pairs = [pair for pair in (selection.get("aa_pairs") or {}).values()
+             if pair.get("state") == "pair"]
+    shown = sum("closed_list_warning" in (pair.get("aa_groups") or []) for pair in pairs)
+    return {"applied": rule_set.is_j7_closed_list, "pairs": len(pairs),
+            "pairs_with_closed_list_warning": shown}
 
 
 class RecordCountError(RuntimeError):
@@ -1426,19 +1613,51 @@ STAGE5_BATCHES = ("ed8_heldout_v0", "ed8_heldout_aa2", "ed8_heldout_aa3")
 stage 5 outputs, in this order, 678 + 339 + 339 lines."""
 
 
-def stage5_completeness(paths: list[Path], keys_path: Path) -> list[str]:
-    """A-1: exactly the three stage 5 files, each exactly the jobs of its batch
-    (``run_v5.heldout_v0_jobs``) one line each - a missing, repeated or extra line, or another
-    file count, is a not-judgeable reason."""
+def _edition8_role_of(batch: str) -> str:
+    """The edition 8 batch of the same jobs (an edition 9 C-m batch runs the same jobs)."""
     import run_v5
 
-    if len(paths) != len(STAGE5_BATCHES):
-        return [f"{len(paths)} --v0-rows files, {len(STAGE5_BATCHES)} expected "
-                f"({', '.join(STAGE5_BATCHES)})"]
+    if batch == run_v5.ED9_HELDOUT_V0_BATCH:
+        return run_v5.ED8_HELDOUT_V0_BATCH
+    return run_v5.ED9_HELDOUT_AA_BATCHES.get(batch, batch)
+
+
+def batch_switch_problems(path: Path, batch: str, rule_set: RuleSet) -> list[str]:
+    """Edition 9 (control 1.3 (2)): the run identity sidecar ``<stem>.identity.json`` of a C-m
+    output names its batch and C-m on at the start and the end (the edition 8 reading checks
+    nothing here: its stored sidecars predate the record)."""
+    if not rule_set.is_d1_median:
+        return []
+    sidecar = Path(path).with_name(Path(path).stem + ".identity.json")
+    if not sidecar.is_file():
+        return [f"{sidecar.name} missing (the batch and C-m record of the run)"]
+    record = json.loads(sidecar.read_text(encoding="utf-8"))
     problems = []
-    for path, batch in zip(paths, STAGE5_BATCHES, strict=True):
+    for moment in ("start", "end"):
+        entries = record.get(moment) or []
+        if not entries:
+            problems.append(f"{sidecar.name}: no {moment} entry")
+        for entry in entries:
+            if entry.get("batch") != batch or entry.get("d1_median") is not True:
+                problems.append(f"{sidecar.name} {moment}: batch {entry.get('batch')!r}, "
+                                f"d1_median {entry.get('d1_median')!r}")
+    return problems
+
+
+def stage5_completeness(paths: list[Path], keys_path: Path,
+                        batches: tuple[str, ...] = STAGE5_BATCHES) -> list[str]:
+    """A-1: exactly the three stage 5 files, each exactly the jobs of its batch
+    (``run_v5.heldout_v0_jobs`` of its edition 8 role) one line each - a missing, repeated or
+    extra line, or another file count, is a not-judgeable reason."""
+    import run_v5
+
+    if len(paths) != len(batches):
+        return [f"{len(paths)} --v0-rows files, {len(batches)} expected "
+                f"({', '.join(batches)})"]
+    problems = []
+    for path, batch in zip(paths, batches, strict=True):
         try:
-            jobs = run_v5.heldout_v0_jobs(Path(keys_path), batch)
+            jobs = run_v5.heldout_v0_jobs(Path(keys_path), _edition8_role_of(batch))
         except SystemExit as exc:  # the run_v5 key-file refusal
             raise SettingDefect(f"held-out key file for {batch}: {exc}") from exc
         _, found = match_rows(jobs, gate.read_rows(path))
@@ -1479,9 +1698,11 @@ def judge_heldout(args: argparse.Namespace) -> dict:
     rule_set = RULE_SETS[args.rule_set]
     selection_input = gate.pinned_input(args.selection, args.selection_sha256, "ho_k_selection")
     selection = json.loads(Path(args.selection).read_text(encoding="utf-8"))
-    steps = {"rows": gate.checked_step(args.step_done, [args.rows]),
-             "v0_rows": gate.checked_step(args.v0_step_done, [args.v0_rows]),
-             "census_rows": gate.checked_step(args.census_step_done, [args.census_rows])}
+    run_commit = rule_set.run_commit
+    steps = {"rows": gate.checked_step(args.step_done, [args.rows], run_commit),
+             "v0_rows": gate.checked_step(args.v0_step_done, [args.v0_rows], run_commit),
+             "census_rows": gate.checked_step(args.census_step_done, [args.census_rows],
+                                              run_commit)}
     rows = gate.read_rows(args.rows)
     matched, problems = match_rows([line["job"] for line in document["lines"]], rows)
     if problems:
@@ -1492,6 +1713,7 @@ def judge_heldout(args: argparse.Namespace) -> dict:
     folders = tuple(ed7.t4h_folders_of(args.rows, [r for r in rows if "error" not in r]))
     folders += tuple(ed7.t4h_folders_of(args.v0_rows, list(v0.values())))
     basis, units, faults = _basis(), [], []
+    closed_list_units: dict[str, dict] = {}
     skipped = 0
     for line, row in zip(document["lines"], matched, strict=True):
         identity = line_slot_id(line)
@@ -1506,6 +1728,7 @@ def judge_heldout(args: argparse.Namespace) -> dict:
         verdicts = unit_item_verdicts([treatment], [reference],
                                       j7_closed_list=rule_set.is_j7_closed_list)
         unit = verdicts["units"][(reference["row"], str(reference["phase"]))]
+        closed_list_units[identity] = unit
         if unit["not_judgeable_items"]:
             basis["not_judgeable"].append(f"slot {identity}: not-judgeable items")
         units.append({"id": identity, "slot": identity,
@@ -1528,14 +1751,17 @@ def judge_heldout(args: argparse.Namespace) -> dict:
         basis["failures"].append(f"G' layers {judged['layers']}")
     elif judged["status"] == "not_judgeable":
         basis["not_judgeable"].append("G': no opportunity after the second alias")
-    identity = identity_defects(good)
+    # stats 3 condition 4: the treatment and the V0 lines both of this reading's C-m state
+    identity = identity_defects(good + list(v0.values()), rule_set)
     if identity:
         basis["setting_defects"].insert(0, f"identity: {len(identity)} lines")
     return {"rule": "jp3_remedy_spec_v8_rules.md 7.3 .. 7.6 (held-out G'), path 1, T8",
             "rule_set": rule_set.name,
             "inputs": {"keys": keys_input, "selection": selection_input, **steps},
             **judged, "J-P3": jp3, "identity_defects": identity, "faults": faults,
-            "records": {"jx": heldout_jx(judged, units)},
+            "records": {"jx": heldout_jx(judged, units),
+                        "j7_closed_list_flips": flip_record_of_units(
+                            closed_list_units, rule_set.is_j7_closed_list)},
             "status_basis": basis, "status": rules.status_of(basis)}
 
 
@@ -1665,6 +1891,8 @@ def _parser() -> argparse.ArgumentParser:
     for name in ("--keys", "--rows", "--step-done", "--v0", "--grid-keys", "--grid-root",
                  "--selection-keys"):
         census.add_argument(name, type=Path, required=True)
+    census.add_argument("--v0-step-done", type=Path, default=None,
+                        help="edition 9: the .done of the ed9_census_v0 output given as --v0")
     stage5 = commands.add_parser("stage5")
     for name in ("--keys", "--grid-keys", "--grid-root"):
         stage5.add_argument(name, type=Path, required=True)
@@ -1714,8 +1942,10 @@ def main(argv: list[str] | None = None) -> int:
             report = _stopped(exc, "setting_defect")  # spec 10: an input defect (audit M-2)
         except (gate.NotJudgeable, ed7.NotJudgeable) as exc:
             report = _stopped(exc, "not_judgeable")
+        rule_set = RULE_SETS[getattr(args, "rule_set", DEFAULT_RULE_SET)]
         report.update(command=args.command, spec_v8_sha256=gate.SPEC_V8_SHA256,
-                      run_commit=gate.RUN_COMMIT, judge_code=gate.code_identity())
+                      spec_sha256=rule_set.spec_sha256, run_commit=rule_set.run_commit,
+                      judge_code=gate.code_identity())
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf-8") as handle:
             json.dump(report, handle, indent=1, default=str)
