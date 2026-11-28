@@ -7,6 +7,7 @@ the process working directory in another tmp folder than the inputs (rules: CWD 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -135,14 +136,23 @@ def run_p2(argv, out, capsys):
     return code, json.loads(Path(out).read_text("utf-8")), summary
 
 
+def sha_of(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def expected_args(tmp_path, cells=CELLS):
+    """--imua-expected and its sealed sha256 ([정의 A-6])."""
+    expected = write_json(tmp_path / "expected.json", cells)
+    return ["--imua-expected", str(expected), "--imua-expected-sha256", sha_of(expected)]
+
+
 def imua_harness(tmp_path, capsys, monkeypatch, mutate=None, manifest_edit=None, extra=()):
     data = tmp_path / "data"
     a_type_inputs(data, mutate)
-    expected = write_json(tmp_path / "expected.json", CELLS)
     elsewhere = tmp_path / "cwd"
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)                    # the working directory is not the input folder
-    common = ["--data-root", str(data), "--tag-mode", "imua", "--imua-ra", RA, "--imua-expected", str(expected)]
+    common = ["--data-root", str(data), "--tag-mode", "imua", "--imua-ra", RA] + expected_args(tmp_path)
     code, man, _ = run_p2(common + ["imua-manifest"], tmp_path / "manifest.json", capsys)
     assert code == 0 and man["n_files"] == 5
     if manifest_edit:
@@ -221,16 +231,40 @@ def test_imua_harness_zero_rows_and_no_ra(tmp_path, capsys, monkeypatch, reduced
     _, rep, _ = imua_harness(tmp_path, capsys, monkeypatch, empty)
     assert any("0 judged rows" in u["why"] for u in rep["bundles"]["H-3"]["undecidable"])
     data = tmp_path / "data"
-    code, rep, _ = run_p2(["--data-root", str(data), "--tag-mode", "imua", "harness", "--manifest",
-                           str(tmp_path / "manifest.json"), "--expect-head", FAKE_HEAD], tmp_path / "n.json", capsys)
+    harness_argv = ["harness", "--manifest", str(tmp_path / "manifest.json"), "--expect-head", FAKE_HEAD]
+    code, rep, _ = run_p2(["--data-root", str(data), "--tag-mode", "imua"] + expected_args(tmp_path / "e1")
+                          + harness_argv, tmp_path / "n.json", capsys)             # no --imua-ra
     assert code == 2 and rep["bundles"] == {} and rep["stop_codes"] == ["S-11"]
+    # [정의 A-6]: no expected file / a wrong sha = input error before any bundle
+    code, rep, _ = run_p2(["--data-root", str(data), "--tag-mode", "imua", "--imua-ra", RA] + harness_argv,
+                          tmp_path / "n2.json", capsys)
+    assert code == 2 and rep["stop_codes"] == ["S-11"] and "bundles" not in rep
+    bad = expected_args(tmp_path / "e2")
+    bad[-1] = "0" * 64
+    code, rep, _ = run_p2(["--data-root", str(data), "--tag-mode", "imua", "--imua-ra", RA] + bad + harness_argv,
+                          tmp_path / "n3.json", capsys)
+    assert code == 2 and "sha256" in rep["stops"][0]["why"]
 
 
-def test_imua_other_subcommands_stop_a4(tmp_path, capsys):
-    for argv in (["anchors", "--expect-head", FAKE_HEAD], ["oc5k", "--row", "C-8a", "--probe", "x.json"],
-                 ["openloop", "--run", "C-6=x"]):
+def test_imua_other_subcommands(tmp_path, capsys):
+    # [정의 A-12] (가): anchors = "해당 없음(A형)", not 판정 불가; [A-4]: oc5k / openloop / jp out of scope
+    code, rep, _ = run_p2(["--tag-mode", "imua", "anchors", "--expect-head", FAKE_HEAD], tmp_path / "a.json", capsys)
+    assert code == 0 and rep["imua_not_applicable"]["word"] == "해당 없음(A형)" and rep["stop_codes"] == []
+    for argv in (["oc5k", "--row", "C-8a", "--probe", "x.json"], ["openloop", "--run", "C-6=x"],
+                 ["jp", "--shadow", "s", "--batch", "b", "--expect-head", FAKE_HEAD]):
         code, rep, _ = run_p2(["--tag-mode", "imua"] + argv, tmp_path / f"{argv[0]}.json", capsys)
         assert code == 2 and rep["stop_codes"] == ["A-4"], argv
+
+
+def test_json_value_equal_definition():
+    """[정의 A-2] "JSON 값 같음": booleans and numbers are told apart, 1 = 1.0, order-free objects, ordered arrays."""
+    eq = P2.json_value_equal
+    assert eq({"a": 1, "b": [1, 2]}, {"b": [1.0, 2], "a": 1.0})
+    assert not eq({"a": True}, {"a": 1}) and not eq(True, 1) and not eq(False, 0) and not eq(0, None)
+    assert not eq([1, 2], [2, 1]) and not eq({"a": 1}, {"a": 1, "b": None}) and not eq("1", 1)
+    assert eq(None, None) and eq("x", "x") and not eq([], {})
+    code, why = P2.imu_sensor_check({"m": True}, {"harness_c2": {"m": 1}}, "harness_c2")
+    assert code == "S-2" and "'m'" in why
 
 
 # ------------------------------------------------------------------ U-3 / U-6 records, imua
@@ -269,8 +303,9 @@ def test_u3_main_imua_records_expected_file(tmp_path, capsys, monkeypatch):
     allowed = tmp_path / "in" / "allowed.txt"
     allowed.write_bytes(b"03_src/a.py\n03_src/b.py\n")
     code = U3.main(["--repo", str(REPO), "--out", str(tmp_path / "o.json"), "--tag-mode", "imua",
-                    "--imua-expected", str(exp), "--allowed-src-changes", str(allowed), "--u6", f"ALL={main}",
-                    "--u6", f"IND_LAS={il}", "--expect-head", FAKE_HEAD])
+                    "--imua-expected", str(exp), "--imua-expected-sha256", sha_of(exp),
+                    "--allowed-src-changes", str(allowed), "--allowed-src-changes-sha256", sha_of(allowed),
+                    "--u6", f"ALL={main}", "--u6", f"IND_LAS={il}", "--expect-head", FAKE_HEAD])
     summary = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     rep = json.loads((tmp_path / "o.json").read_text("utf-8"))
     assert code == 0 and rep["stop_codes"] == []
@@ -349,8 +384,18 @@ def scm_c5_result(tag, block):
     return res
 
 
-def chrono_batch(root, rows):
-    """rows: [(case, criteria id, result)] -> a synthetic batch with its own rows manifest."""
+TAIL_436 = ["level", "--threads", "4", "--expect-controller", P2.TAG_VB, "--extend-start-tracked"]
+
+
+def a_type_tail(tag):
+    tail = list(TAIL_436)
+    tail[tail.index("--expect-controller") + 1] = tag
+    return tail + list(P2.IMUA_A_TYPE_ARGS)
+
+
+def chrono_batch(root, rows, c5_cases=None):
+    """rows: [(case, criteria id, result)] -> a synthetic A-type batch, the rows manifest (the 436.8 C-5 entries of the
+    same case names + the batch itself), imua_c5_manifest.json and the batch's imua_rows.json ([정의 A-11])."""
     bd = root / "batch_V5-IMUA-C5_20990101_000000"
     cases = []
     for case, cid, res in rows:
@@ -360,23 +405,31 @@ def chrono_batch(root, rows):
                       "v5_setting": "VB", "start_env": {"OMP_WAIT_POLICY": "PASSIVE"}, "hull_hook_env": None,
                       "hull_hook_requested": "fast", "hull_hook_effective": {"mode": "fast", "fallback_reason": None},
                       "code_at_launch": {"git": {"head": "a" * 40, "dirty": []}},
-                      "argv": ["python.exe", "run_S9.py", "level", "--threads", "4", "--expect-controller", tag,
-                               "--extend-start-tracked", "--imu-model", "inclinometer", "--imu-gains", "v5_A"]})
+                      "argv": ["python.exe", "run_S9.py"] + a_type_tail(tag)})
     write_json(bd / "batch.json", {"batch": "V5-IMUA-C5", "mixed_hull_mode": False, "cases": cases})
-    write_json(root / "rows_manifest.json", {"batches": {"V5-IMUA-C5": {"rows": [
-        {"case": c["case"], "v5_setting": "VB"} for c in cases]}}})
+    c5_cases = [c["case"] for c in cases if c["criteria_id"] == "C-5"] if c5_cases is None else c5_cases
+    write_json(root / "rows_manifest.json", {"batches": {
+        "V5-IMUA-C5": {"rows": [{"case": c["case"], "v5_setting": "VB"} for c in cases]},
+        "V5-RESUME-K1-C5": {"rows": [{"case": c, "v5_setting": "VB", "argv_tail": TAIL_436} for c in c5_cases]}}})
+    block = {"n": len(c5_cases), "rows": [{"case": c} for c in c5_cases]}
+    write_json(root / "imua_c5_manifest.json", {"batches": {"V5-IMUA-C5": block}})
+    write_json(bd / "imua_rows.json", block)
     return bd
 
 
-def run_chrono(tmp_path, capsys, monkeypatch, rows, mode=("--tag-mode", "imua")):
+def run_chrono(tmp_path, capsys, monkeypatch, rows, mode=("--tag-mode", "imua"), edit=None):
     monkeypatch.setattr(P2, "IMUA_JUDGED_ROWS", dict(P2.IMUA_JUDGED_ROWS, **{"C-5": 1}))
     bd = chrono_batch(tmp_path / "data", rows)
-    exp = write_json(tmp_path / "expected.json", CELLS)
+    if edit:
+        edit(tmp_path / "data", bd)
+    c5 = tmp_path / "data" / "imua_c5_manifest.json"
     cwd = tmp_path / "cwd"
     cwd.mkdir(exist_ok=True)
     monkeypatch.chdir(cwd)
-    return run_p2(list(mode) + ["--imua-expected", str(exp), "chrono", "--batch", str(bd), "--rows-manifest",
-                                str(tmp_path / "data" / "rows_manifest.json"), "--git-at-start", "a" * 40],
+    return run_p2(list(mode) + expected_args(tmp_path) + ["--imua-c5-manifest", str(c5), "--imua-c5-manifest-sha256",
+                                                          sha_of(c5), "chrono", "--batch", str(bd), "--rows-manifest",
+                                                          str(tmp_path / "data" / "rows_manifest.json"),
+                                                          "--git-at-start", "a" * 40],
                   tmp_path / "c.json", capsys)
 
 
@@ -393,6 +446,56 @@ def test_imua_chrono_rows(tmp_path, capsys, monkeypatch):
     assert any("raw_imu" in s["why"] for s in rep["stops"] if s["code"] == "S-2")
     _, rep, _ = run_chrono(tmp_path / "d", capsys, monkeypatch, [("G5", "C-5", good), ("X2", "C-2", good)])
     assert rep["imua"]["scope"]["stop_codes"] == ["A-4"] and [r["case"] for r in rep["rows"]] == ["G5"]
+
+
+def test_imua_chrono_a11_rows_and_inputs(tmp_path, capsys, monkeypatch):
+    good = scm_c5_result(P2.TAG_VB + IMUA, CELLS["chrono_c2"])
+
+    def other_rows(_data, bd):          # imua_rows.json differs from the sealed rows list
+        write_json(bd / "imua_rows.json", {"n": 2, "rows": [{"case": "G5"}, {"case": "G6"}]})
+    _, rep, _ = run_chrono(tmp_path / "a", capsys, monkeypatch, [("G5", "C-5", good)], edit=other_rows)
+    assert any("[정의 A-11]" in s["why"] and s["code"] == "S-15" for s in rep["stops"])
+
+    def setting_differs(_data, bd):     # batch v5_setting differs from the 436.8 entry
+        b = json.loads((bd / "batch.json").read_text("utf-8"))
+        b["cases"][0]["v5_setting"] = "V0"
+        write_json(bd / "batch.json", b)
+    _, rep, _ = run_chrono(tmp_path / "b", capsys, monkeypatch, [("G5", "C-5", good)], edit=setting_differs)
+    assert any("v5_setting" in s["why"] and s["code"] == "S-2" for s in rep["stops"])
+    cells = dict(CELLS, chrono_c2=None)       # [정의 A-2]: chrono_c2 null = C-5 input error
+    bd = chrono_batch(tmp_path / "c" / "data", [("G5", "C-5", good)])
+    c5 = tmp_path / "c" / "data" / "imua_c5_manifest.json"
+    code, rep, _ = run_p2(["--tag-mode", "imua"] + expected_args(tmp_path / "c", cells)
+                          + ["--imua-c5-manifest", str(c5), "--imua-c5-manifest-sha256", sha_of(c5), "chrono", "--batch",
+                             str(bd), "--rows-manifest", str(tmp_path / "c" / "data" / "rows_manifest.json"),
+                             "--git-at-start", "a" * 40], tmp_path / "c.json", capsys)
+    assert code == 2 and rep["rows"] == [] and rep["stop_codes"] == ["S-11"]
+
+
+def test_imua_l2b_folder_and_attributes(tmp_path):
+    """[정의 A-11]: L2b folder = s8c_check.batch_dir/<--only> equal to the last case-log runner line; the tag and
+    the argv tail come from the 436.8 entry."""
+    bd = tmp_path / "S9" / "batch_V5-IMUA-C5_20990101_000000"
+    run = tmp_path / "S8" / "v5s3_VB_E_G4_Fs4_20990101_000001"
+    write_json(run / "E_G4_Fs4" / "result.json", {})
+    bd.mkdir(parents=True)
+    row = {"case": "E_G4_Fs4", "argv": ["python.exe", "run_S8C.py", "run", "--only", "E_G4_Fs4"],
+           "s8c_check": {"batch_dir": str(run)}}
+    (bd / "E_G4_Fs4.log").write_text(f"x\nbatch wall 1.0 s -> {tmp_path / 'S8' / 'old'}\nbatch wall 2.0 s -> {run}\n",
+                                     "utf-8")
+    res, rec = P2.imua_l2b_result(bd, row, tmp_path)
+    assert res == run / "E_G4_Fs4" / "result.json" and rec["folder"]
+    (bd / "E_G4_Fs4.log").write_text(f"batch wall 2.0 s -> {tmp_path / 'S8' / 'other'}\n", "utf-8")
+    res, rec = P2.imua_l2b_result(bd, row, tmp_path)
+    assert res is None and "differs" in rec["why"]
+    (bd / "E_G4_Fs4.log").unlink()
+    assert P2.imua_l2b_result(bd, row, tmp_path)[0] is None
+    entry = {"case": "x", "v5_setting": "LS1", "argv_tail": TAIL_436}
+    want, problems = P2.imua_row_attributes({"v5_setting": "LS1",
+                                             "argv": ["p", "run_S9.py"] + a_type_tail(P2.TAG_VB + IMUA)}, entry)
+    assert want == P2.TAG_VB + IMUA and problems == []
+    _, problems = P2.imua_row_attributes({"v5_setting": "LS1", "argv": ["p", "run_S9.py"] + TAIL_436}, entry)
+    assert problems and "argv tail" in problems[0]
 
 
 # ------------------------------------------------------------------ 4368 mode = T26'

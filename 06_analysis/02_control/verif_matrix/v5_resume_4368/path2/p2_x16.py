@@ -604,6 +604,8 @@ def build_parser():
     allowed_help = ("r11 [정의 A-5]: allowed 03_src / 02_params change list; this tool checks HEAD only, so the file "
                     "is recorded (stdout), never checked or refused")
     ap.add_argument("--allowed-src-changes", default=None, help=allowed_help)
+    sha_help = "r14 [정의 A-6]: sealed sha256 of the list file (given = checked; another sha = input error, exit 2)"
+    ap.add_argument("--allowed-src-changes-sha256", default=None, help=sha_help)
     sub = ap.add_subparsers(dest="cmd", required=True)
     head_help = "full 40-hex M4 commit; the judging checkout HEAD must equal it, else S-12 (R4 RD-1 5)"
     g = sub.add_parser("g3")
@@ -622,6 +624,7 @@ def build_parser():
     d.add_argument("--expect-head", required=True, help=head_help)
     for sp in (g, c, d):     # after the sub-command too; SUPPRESS keeps a top-level value
         sp.add_argument("--allowed-src-changes", default=argparse.SUPPRESS, help=allowed_help)
+        sp.add_argument("--allowed-src-changes-sha256", default=argparse.SUPPRESS, help=sha_help)
     d.add_argument("d1_args", nargs=argparse.REMAINDER, help="-- <p2_d1.py arguments> (--h1 ..., --out ...)")
     return ap
 
@@ -639,6 +642,11 @@ def run_d1(args, repo):
     if allowed is not None:
         first["allowed_src_changes"] = allowed       # r11 [정의 A-5]: recorded only, not passed to p2_d1
     print(json.dumps(first, ensure_ascii=True))
+    sha_problem = core.allowed_sha_problem(args)
+    if sha_problem:
+        print(json.dumps({"tool": TOOL_NAME, "cmd": "d1", "status": "input_error", "exit": 2, "stop_codes": ["S-11"],
+                          "why": sha_problem}, ensure_ascii=True))
+        return 2
     if not hc["ok"]:
         print(json.dumps({"tool": TOOL_NAME, "cmd": "d1", "status": "stop", "exit": 2, "stop_codes": ["S-12"],
                           "why": hc["why"]}, ensure_ascii=True))
@@ -662,6 +670,9 @@ def main(argv=None):
         hc = core.head_check(repo, args.expect_head) if args.cmd in ("g3", "c16") else None
         if not seals["ok"]:
             report, status = {"seals": seals, "stop_codes": ["S-1"]}, "stop"
+        elif sha_problem := core.allowed_sha_problem(args):
+            report, status = {"stop_codes": ["S-11"], "stops": [{"code": "S-11", "where": "sealed inputs",
+                                                                 "why": sha_problem}]}, "stop"
         elif hc is not None and not hc["ok"]:
             report, status = {"head_check": hc, "stop_codes": ["S-12"]}, "stop"
         else:

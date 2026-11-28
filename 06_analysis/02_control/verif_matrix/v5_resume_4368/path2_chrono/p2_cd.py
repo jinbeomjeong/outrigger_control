@@ -15,6 +15,7 @@ The original judge writes times relative to `settings.start_t_s`; they are shift
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import math
@@ -159,7 +160,131 @@ def read_allowed_src_changes(path) -> list | None:
     return lines
 
 
-def judge_provenance(repo: Path, allowed_src_changes=None) -> dict:
+# ----------------------------------------------------------------------------- r14 [정의 A-10] (CD-2 (1) at TA)
+A10_S6C = "04_scripts/02_chrono/run_S6C.py"
+A10_S8C = "04_scripts/02_chrono/run_S8C.py"
+A10_COMMITS_KEY = "run_S8C_commits"        # t45_provenance.json
+
+
+def _git(repo: Path, *args) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
+                          check=True).stdout
+
+
+def _is_judge_test(test) -> bool:
+    """``args.action == "judge"`` (Compare of the attribute ``action`` of the name ``args`` with the str "judge")."""
+    return (isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
+            and isinstance(test.left, ast.Attribute) and test.left.attr == "action"
+            and isinstance(test.left.value, ast.Name) and test.left.value.id == "args"
+            and len(test.comparators) == 1 and isinstance(test.comparators[0], ast.Constant)
+            and test.comparators[0].value == "judge")
+
+
+def _top_level_names(tree) -> dict:
+    """Top-level definitions of a module by bound name: functions, classes, assignments and imports."""
+    out = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out[node.name] = node
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for t in targets:
+                for n in ast.walk(t):
+                    if isinstance(n, ast.Name):
+                        out[n.id] = node
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                out[(alias.asname or alias.name).split(".")[0]] = node
+    return out
+
+
+def judge_branch_sources(source: str) -> dict:
+    """[정의 A-10] (d) of one ``run_S8C.py`` text (LF-normalised): the source segment of the ``if args.action ==
+    "judge":`` statement inside the top-level ``main`` (its test and its whole body; a following ``elif`` / ``else``
+    is another branch and is not part of it) and of every top-level definition the block uses by name.
+    Returns {"block": text or None, "defs": {name: text}, "why": None or the reason the block was not found}."""
+    text = source.replace("\r\n", "\n")
+    tree = ast.parse(text)
+    mains = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main"]
+    if len(mains) != 1:
+        return {"block": None, "defs": {}, "why": f"{len(mains)} top-level main functions"}
+    hits = [n for n in ast.walk(mains[0]) if isinstance(n, ast.If) and _is_judge_test(n.test)]
+    if len(hits) != 1:
+        return {"block": None, "defs": {}, "why": f"{len(hits)} 'if args.action == \"judge\":' statements in main"}
+    block = hits[0]
+    # the statement with its test and body (the judge branch); an elif / else chain after it is another branch
+    parts = [block.test] + list(block.body)
+    names = {n.id for p in parts for n in ast.walk(p) if isinstance(n, ast.Name)}
+    top = _top_level_names(tree)
+    used = sorted(names & set(top))
+    return {"block": _segment(text, block.lineno, block.col_offset, block.body[-1].end_lineno,
+                              block.body[-1].end_col_offset),
+            "defs": {name: ast.get_source_segment(text, top[name]) for name in used}, "why": None}
+
+
+def _segment(text: str, l0: int, c0: int, l1: int, c1: int) -> str:
+    """Source text from (line l0, column c0) to (line l1, column c1), 1-based lines, columns as in ``ast``
+    (UTF-8 byte offsets)."""
+    lines = text.split("\n")
+    if l0 == l1:
+        return lines[l0 - 1].encode("utf-8")[c0:c1].decode("utf-8")
+    first = lines[l0 - 1].encode("utf-8")[c0:].decode("utf-8")
+    last = lines[l1 - 1].encode("utf-8")[:c1].decode("utf-8")
+    return "\n".join([first, *lines[l0:l1 - 1], last])
+
+
+def _sha_text(s) -> str | None:
+    return None if s is None else hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def runner_judge_code_check(repo: Path, allowed_src_changes, provenance: dict, ref: str = JUDGE_REF_COMMIT) -> dict:
+    """r14 [정의 A-10]: the TA replacement of CD-2 (1) before the path 2 run of the original runner judge. All of
+    (a) [정의 A-5] on 03_src / 02_params against ``ref`` (R2), (b) ``run_S6C.py`` diff 0, (c) the ``ref..HEAD`` commits
+    of ``run_S8C.py`` = ``run_S8C_commits`` of t45_provenance.json, (d) the judge branch of ``main`` and the top-level
+    definitions it uses by name have the same source bytes (LF) at ``ref`` and HEAD. Any miss = S-11."""
+    out = {"clause": "r14 [정의 A-10] (rev24 CD-2 (1), TA replacement)", "reference": ref}
+    try:
+        head = _git(repo, "rev-parse", "HEAD").strip()
+        src_changed = sorted(x for x in _git(repo, "diff", "--name-only", ref, head, "--", "03_src", "02_params").split())
+        s6c = _git(repo, "diff", "--name-only", ref, head, "--", A10_S6C).split()
+        s8c_commits = _git(repo, "log", "--format=%H", f"{ref}..{head}", "--", A10_S8C).split()
+        old_src, new_src = _git(repo, "show", f"{ref}:{A10_S8C}"), _git(repo, "show", f"{head}:{A10_S8C}")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        out.update(ok=False, stop=f"S-11 ([정의 A-10]: git check failed: {exc})")
+        return out
+    allowed = read_allowed_src_changes(allowed_src_changes) if allowed_src_changes is not None else None
+    a_ok = allowed is not None and src_changed == allowed
+    want = provenance.get(A10_COMMITS_KEY) if isinstance(provenance, dict) else None
+    c_ok = (isinstance(want, list) and len(want) == len(set(want)) == len(s8c_commits)
+            and set(s8c_commits) == {str(x).lower() for x in want})
+    old_b, new_b = judge_branch_sources(old_src), judge_branch_sources(new_src)
+    d_ok = (old_b["block"] is not None and old_b["block"] == new_b["block"] and old_b["defs"] == new_b["defs"])
+    out.update(checkout_commit=head,
+               a={"src_params_changed": src_changed, "list_form_ok": allowed is not None, "equal_to_list": a_ok},
+               b={"run_S6C_diff": s6c, "ok": not s6c},
+               c={"run_S8C_commits": s8c_commits, "provenance": want, "ok": c_ok},
+               d={"block_sha256": {"reference": _sha_text(old_b["block"]), "head": _sha_text(new_b["block"])},
+                  "defs_sha256": {"reference": {k: _sha_text(v) for k, v in old_b["defs"].items()},
+                                  "head": {k: _sha_text(v) for k, v in new_b["defs"].items()}},
+                  "why": old_b["why"] or new_b["why"], "ok": d_ok},
+               judge_files_sha256={f: (hashlib.sha256((repo / f).read_bytes()).hexdigest()
+                                       if (repo / f).exists() else None) for f in (A10_S8C, A10_S6C)})
+    out["ok"] = a_ok and not s6c and c_ok and d_ok
+    if not out["ok"]:
+        failed = [k for k, v in (("a", a_ok), ("b", not s6c), ("c", c_ok), ("d", d_ok)) if not v]
+        out["stop"] = f"S-11 ([정의 A-10] {', '.join(failed)} not met)"
+    return out
+
+
+def judge_provenance(repo: Path, allowed_src_changes=None, provenance=None) -> dict:
+    """With ``provenance`` (t45_provenance.json as a dict, r14): [정의 A-10] (``runner_judge_code_check``) instead
+    of CD-2 (1). Without it, CD-2 (1) as below."""
+    if provenance is not None:
+        return runner_judge_code_check(repo, allowed_src_changes, provenance)
+    return _judge_provenance_cd2(repo, allowed_src_changes)
+
+
+def _judge_provenance_cd2(repo: Path, allowed_src_changes=None) -> dict:
     """CD-2 (1): the original judge code (`03_src`, `run_S8C.py`, `run_S6C.py`) of this checkout's working tree
     must equal R2 `b9f5707` (git diff empty, else S-11); records the checkout commit and the judge file sha256.
     ``allowed_src_changes`` (r11 [정의 A-5], path of the list file): the 03_src / 02_params part of the change set

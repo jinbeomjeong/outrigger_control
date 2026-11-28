@@ -818,6 +818,9 @@ def main(argv=None):
             report, code = {"seals": seals, "u3_rules": rs, "stop_codes": ["S-1"]}, 2
         elif not hc["ok"]:
             report, code = {"head_check": hc, "stop_codes": ["S-12"]}, 2
+        elif sealed := core.sealed_input_problems(args, ("imua_expected",) if imua else ())[0]:
+            # r14 [정의 A-6]: a sealed input missing or with another sha256 = input error (exit 2)
+            report, code = {"head_check": hc, "stop_codes": ["S-11"], "sealed_input_problems": sealed}, 2
         else:
             is_p3, mod = core.load_is_extend_start(repo)
             report = {"u3_rules": rs, "v5_options": mod, "head_check": hc,

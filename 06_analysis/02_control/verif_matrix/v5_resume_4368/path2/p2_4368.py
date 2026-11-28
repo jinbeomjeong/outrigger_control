@@ -89,6 +89,12 @@ file cells (``harness_c2`` / ``harness_ind`` / ``chrono_c2``, JSON values, else 
 (``chrono``), counts the [A-3] rows (0 = 판정 불가, other = S-15) and stops other bundles / sub-commands with
 ``A-4``. ``--allowed-src-changes`` is accepted and recorded only ([A-5]). With ``--tag-mode 4368`` (default) the
 output is that of T26' 74c27846 (``test_p2a_imua.py`` compares the two).
+P2A r14 (rules draft r14): block comparison = the [A-2] "JSON 값 같음" (``json_value_equal``: true != 1, 1 = 1.0);
+sealed A-type inputs by path + sha ([A-6]: ``--imua-expected[-sha256]``, ``--imua-c5-manifest[-sha256]``,
+``--allowed-src-changes-sha256``; missing / other sha = S-11, exit 2); imua ``chrono`` takes the rows list of
+imua_c5_manifest.json, the tag and attributes of the 436.8 rows-manifest entry of the same case name, the L2b folder
+``s8c_check.batch_dir/<--only>`` = the case-log runner line ([A-11]), and stops before any row when ``chrono_c2`` is
+null; ``anchors`` under imua writes "해당 없음(A형)" ([A-12] (가)).
 Author: dynamics-expert (path 2, user decision 2026-11-13). Written from the rule sentences, the appendix-A original rules they cite and the input key
 facts handed over with the task. The path-1 tools (``resume4368_judge.py``, ``u3_judge_k1.py``,
 ``resume_k1_record.py``, the judging part of ``resume_k1_steps.py``) and every path-1 output were not
@@ -735,10 +741,42 @@ def load_imua_expected(path):
     return cells, rec
 
 
+def json_kind(v):
+    """[정의 A-2] JSON type of a value read by ``json``: object, array, string, number, boolean or null (a Python
+    bool is a boolean, never a number)."""
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "boolean"
+    if isinstance(v, (int, float)):
+        return "number"
+    if isinstance(v, str):
+        return "string"
+    if isinstance(v, (list, tuple)):
+        return "array"
+    if isinstance(v, dict):
+        return "object"
+    return "other"
+
+
+def json_value_equal(a, b):
+    """[정의 A-2] "JSON 값 같음": same JSON type and: objects have the same key set and equal values per key (order
+    free); arrays have the same length and equal values per place; strings are the same string; numbers are equal
+    as numbers (1 and 1.0 equal); booleans only equal booleans (true and 1 differ); null only equals null."""
+    ka, kb = json_kind(a), json_kind(b)
+    if ka != kb or ka == "other":
+        return False
+    if ka == "object":
+        return set(a) == set(b) and all(json_value_equal(a[k], b[k]) for k in a)
+    if ka == "array":
+        return len(a) == len(b) and all(json_value_equal(x, y) for x, y in zip(a, b, strict=True))
+    return a == b
+
+
 def imu_sensor_check(block, cells, cell_name):
-    """[정의 A-2] on one line / row: (code, why) with code None when the block equals its cell as JSON values (key
-    order free, numbers as JSON reads them), "S-2" when the block is absent or differs, "S-11" when the cell of the
-    expected file is missing."""
+    """[정의 A-2] on one line / row: (code, why) with code None when the block equals its cell by
+    ``json_value_equal``, "S-2" when the block is absent or differs, "S-11" when the cell of the expected file is
+    missing (for ``chrono_c2`` the chrono sub-command stops before any row, input error)."""
     want = cells.get(cell_name)
     if want is None:
         return "S-11", f"[정의 A-2]: expected cell {cell_name!r} missing in the expected imu_sensor file"
@@ -746,10 +784,58 @@ def imu_sensor_check(block, cells, cell_name):
         return "S-2", "[정의 A-2]: imu_sensor block missing"
     if not isinstance(block, dict):
         return "S-2", f"[정의 A-2]: imu_sensor is {type(block).__name__}, not an object"
-    if json.loads(json.dumps(block)) != json.loads(json.dumps(want)):
-        keys = sorted(k for k in set(block) | set(want) if block.get(k, MISSING) != want.get(k, MISSING))
+    if not json_value_equal(block, want):
+        keys = sorted(k for k in set(block) | set(want)
+                      if not json_value_equal(block.get(k, MISSING), want.get(k, MISSING)))
         return "S-2", f"[정의 A-2]: imu_sensor differs from {cell_name!r} in keys {keys}"
     return None, None
+
+
+# ----------------------------------------------------------------- [정의 A-6] sealed A-type inputs (path + sha)
+SEALED_INPUTS = (("imua_expected", "imua_expected_sha256"), ("imua_c5_manifest", "imua_c5_manifest_sha256"),
+                 ("allowed_src_changes", "allowed_src_changes_sha256"))
+
+
+def allowed_sha_problem(args):
+    """[정의 A-6] for the HEAD-only tools: ``--allowed-src-changes-sha256`` given and the list file has another raw
+    sha256 (or is missing) -> the problem text (input error, exit 2), else None."""
+    want = getattr(args, "allowed_src_changes_sha256", None)
+    if want is None:
+        return None
+    path = getattr(args, "allowed_src_changes", None)
+    p = Path(path) if path else None
+    got = sha256_file(p) if p is not None and p.is_file() else None
+    return None if got == want.lower() else f"allowed_src_changes sha256 {got} != sealed {want}"
+
+
+IMUA_REQUIRED_INPUTS = {"harness": ("imua_expected",), "chrono": ("imua_expected", "imua_c5_manifest")}
+
+
+def sealed_input_problems(args, required=()):
+    """[정의 A-6]: every sealed input given with its sha must have that raw sha256 (else an input error, exit 2). An
+    A-type input given in imua mode without its sha is an input error too, and so is a ``required`` input that is
+    not given; the allowed list may come without a sha (the J-2 / J-2c runners check it themselves). Returns
+    (problems, record)."""
+    problems, record = [], {}
+    imua = tag_mode_of(args) == TAG_MODE_IMUA
+    for path_name, sha_name in SEALED_INPUTS:
+        path, want = getattr(args, path_name, None), getattr(args, sha_name, None)
+        if path is None and want is None:
+            if path_name in required:
+                problems.append(f"--{path_name.replace('_', '-')} and its sha256 are required ([정의 A-6])")
+            continue
+        p = Path(path) if path else None
+        got = sha256_file(p) if p is not None and p.is_file() else None
+        record[path_name] = {"path": str(p) if p else None, "sha256": got, "want": want}
+        if p is None:
+            problems.append(f"--{sha_name.replace('_', '-')} without its file argument")
+        elif got is None:
+            problems.append(f"{path_name}: file missing {p}")
+        elif want is not None and got != want.lower():
+            problems.append(f"{path_name}: sha256 {got} != sealed {want}")
+        elif want is None and imua and path_name != "allowed_src_changes":
+            problems.append(f"{path_name}: sealed sha256 not given ([정의 A-6])")
+    return problems, record
 
 
 def allowed_src_record(path):
@@ -2557,7 +2643,15 @@ def chrono_row(batch_dir, batch, row, data_root, is_p3, gs_mode, fnd, commits, m
         fnd.note(where, f"R12-2: dirty tree at launch recorded {dig(row, 'code_at_launch.git.dirty', None)!r}")
     if row.get("rc") not in (0, None):
         fnd.undec(where, f"rc = {row.get('rc')} (run error, P-15)")
-    if engine in ("L2b", "L1-R"):
+    if imua_ctx is not None and engine == "L2b":
+        # r14 [정의 A-11]: s8c_check.batch_dir / <--only>, equal to the case-log runner line; no tag / window search
+        rpath, rec = imua_l2b_result(batch_dir, row, data_root)
+        out["imua_a11_folder"] = rec
+        if rpath is None:
+            out["result_json"] = None
+            fnd.undec(where, f"[정의 A-11] L2b row folder: input missing (판정 불가): {rec.get('why')}")
+            return out
+    elif engine in ("L2b", "L1-R"):
         # rev7 R7-5: the row folder comes from the case log (relocated under the result root if needed),
         # else the unique runner folder in the row time window +-2 s; otherwise the row is not judged (stop)
         rpath, r75 = resolve_runner_row(batch_dir, row, data_root, argv)
@@ -2579,8 +2673,16 @@ def chrono_row(batch_dir, batch, row, data_root, is_p3, gs_mode, fnd, commits, m
     out["result_sha256"] = sha256_file(rpath)
     r114_result_head(res, out["r114"], where, fnd, record_only=row_is_openloop(row))
     want_tag, kind, off = expected_chrono_tag(row, res, argv)
-    if imua_ctx is not None and isinstance(want_tag, str):
-        want_tag += IMUA_TAG_SUFFIX           # [정의 A-1]: C-5 V0 / VB rows, exact string
+    if imua_ctx is not None:
+        # r14 [정의 A-1] / [A-11]: the 436.8 entry of the same case name gives the tag (+ _IMUA) and the attributes
+        entry = imua_ctx["entries"].get(str(case))
+        if entry is None:
+            want_tag = None
+            fnd.stop("S-2", where, "[정의 A-11]: no 436.8 rows-manifest entry of this case name")
+        else:
+            want_tag, problems = imua_row_attributes(row, entry)
+            for p in problems:
+                fnd.stop("S-2", where, f"[정의 A-11]: {p}")
     out["kind"] = kind
     if kind == "openloop":
         out["r94_ls"]["class"] = "not_applicable"      # no controller: no LS reading (sources still checked)
@@ -2933,11 +3035,22 @@ def cmd_chrono(args, repo):
         imua_ctx["cells"], imua_ctx["expected"] = load_imua_expected(imua_expected_path(args, data_root_of(args, repo)))
         if args.gs:
             imua_ctx["scope"].stop(IMUA_SCOPE_CODE, "--gs", "[정의 A-4]: G-S is not an imua bundle")
+        c5, c5_problems = imua_c5_context(args.imua_c5_manifest, manifest)
+        imua_ctx.update(c5)
+        if imua_ctx["cells"].get(IMUA_CELL_CHRONO) is None or c5_problems:
+            # r14 [정의 A-2]: chrono_c2 null = C-5 input error; [A-11]: rows list / 436.8 entries unusable
+            why = c5_problems or ["[정의 A-2]: expected cell chrono_c2 is null / missing (C-5 input error)"]
+            fnd.stop("S-11", "imua C-5 inputs", "; ".join(why))
+            return {"rows": [], "input_error": "imua C-5 inputs", "imua": imua_report_block(imua_ctx),
+                    "batches_not_judged": [str(b) for b in args.batch], **fnd.as_dict()}, fnd.status()
+        manifest = imua_ctx["view"]          # the R9-4 / R10-1 LS reading reads the 436.8 entries by case name
     for bd in args.batch:
         batch, cases = batch_rows(bd)
         gs_mode = args.gs or "-GS_" in Path(bd).name
         if batch.get("mixed_hull_mode") is True or "MIXED_HULL_MODE" in json.dumps(batch.get("warnings", "")):
             fnd.stop("S-4", Path(bd).name, "MIXED_HULL_MODE")
+        if imua_ctx is not None:
+            imua_rows_file_check(bd, imua_ctx, fnd)
         for row in cases:
             if imua_ctx is not None and not imua_chrono_row_in_scope(row, bd, gs_mode, imua_ctx["scope"]):
                 continue
@@ -2959,6 +3072,12 @@ def cmd_chrono(args, repo):
             fnd.undec("C-5", "[정의 A-3]: 0 judged rows (판정 불가, not a pass)")
         if n5 != IMUA_JUDGED_ROWS["C-5"]:
             fnd.stop("S-15", "C-5", f"[정의 A-3]: {n5} rows, imua says {IMUA_JUDGED_ROWS['C-5']}")
+        want_cases = sorted(str(r.get("case")) for r in imua_ctx["rows"]["rows"])
+        got_cases = sorted(str(r.get("case")) for r in rows if r.get("criteria_id") == "C-5")
+        if got_cases != want_cases:
+            fnd.stop("S-15", "C-5", "[정의 A-11]: batch C-5 cases != imua_c5_manifest.json rows "
+                                    f"(missing {sorted(set(want_cases) - set(got_cases))[:10]}, "
+                                    f"extra {sorted(set(got_cases) - set(want_cases))[:10]})")
     elif args.check_counts:
         for cid, (lo, hi) in CHRONO_COUNTS.items():
             n = per_cid.get(cid, 0)
@@ -3052,6 +3171,108 @@ def cmd_chrono(args, repo):
     report["imua"] = imua_report_block(imua_ctx)
     report["stop_codes"] = sorted(set(report["stop_codes"]) | set(report["imua"]["scope"]["stop_codes"]))
     return report, combine([fnd.status(), report["imua"]["scope"]["status"]])
+
+
+# ----------------------------------------------------------------- r14 [정의 A-11]: C-5 A-type rows
+IMUA_C5_BATCH = "V5-IMUA-C5"                 # the A-type C-5 batch (rows list in imua_c5_manifest.json)
+IMUA_C5_SOURCE_BATCH = "V5-RESUME-K1-C5"     # the 436.8 rows-manifest batch whose entries give the row attributes
+IMUA_ROWS_FILE = "imua_rows.json"            # written by the A-type runner into the batch folder
+IMUA_A_TYPE_ARGS = ("--imu-model", "inclinometer", "--imu-gains", "v5_A")   # 2.1: appended to the 436.8 argv
+RUNNER_SCRIPTS = ("run_S8C.py", "run_S9.py", "run_S6C.py")
+
+
+def argv_tail(argv):
+    """Tokens after the runner script (the 436.8 rows-manifest ``argv_tail`` form; the whole argv without one)."""
+    toks = [str(a) for a in argv]
+    for k, t in enumerate(toks):
+        if Path(t).name in RUNNER_SCRIPTS:
+            return toks[k + 1:]
+    return toks
+
+
+def imua_c5_context(c5_path, manifest436):
+    """[정의 A-11]: (context, problems). context: ``rows`` (the V5-IMUA-C5 block of imua_c5_manifest.json),
+    ``entries`` (case -> the 436.8 rows-manifest entry of the same case name), ``view`` (a rows manifest with the
+    A-type batch name holding those entries, read by the R9-4 / R10-1 LS reading)."""
+    doc = json.loads(Path(c5_path).read_text("utf-8"))
+    block = (doc.get("batches") or {}).get(IMUA_C5_BATCH) if isinstance(doc, dict) else None
+    problems = []
+    if not isinstance(block, dict) or not isinstance(block.get("rows"), list):
+        return {"rows": None, "entries": {}, "view": {"batches": {}}}, [f"{IMUA_C5_BATCH} rows missing in {c5_path}"]
+    src = ((manifest436 or {}).get("batches") or {}).get(IMUA_C5_SOURCE_BATCH, {}).get("rows") or []
+    by_case = {}
+    for e in src:
+        by_case.setdefault(str(e.get("case")), []).append(e)
+    entries = {}
+    for r in block["rows"]:
+        c = str(r.get("case"))
+        hits = by_case.get(c, [])
+        if len(hits) != 1:
+            problems.append(f"{c}: {len(hits)} 436.8 {IMUA_C5_SOURCE_BATCH} rows-manifest entries (exactly one)")
+        else:
+            entries[c] = hits[0]
+    view = {"batches": {IMUA_C5_BATCH: {"rows": [entries[c] for c in entries]}}}
+    return {"rows": block, "entries": entries, "view": view}, problems
+
+
+def imua_row_attributes(row, entry):
+    """[정의 A-1] / [A-11] on one A-type C-5 batch case against its 436.8 entry: (expected tag, problems). The tag is
+    the entry's ``--expect-controller`` + ``_IMUA``; the batch ``v5_setting`` must equal the entry's and the argv tail
+    must be the entry's tail with that tag and the 2.1 A-type options appended."""
+    tail436 = [str(x) for x in (entry.get("argv_tail") or [])]
+    if "--expect-controller" not in tail436 or tail436.index("--expect-controller") + 1 >= len(tail436):
+        return None, ["436.8 entry argv_tail has no --expect-controller value"]
+    i = tail436.index("--expect-controller") + 1
+    want = tail436[i] + IMUA_TAG_SUFFIX
+    expected_tail = tail436[:i] + [want] + tail436[i + 1:] + list(IMUA_A_TYPE_ARGS)
+    problems = []
+    if row.get("v5_setting") != entry.get("v5_setting"):
+        problems.append(f"batch v5_setting {row.get('v5_setting')!r} != 436.8 entry {entry.get('v5_setting')!r}")
+    if argv_tail(row.get("argv", [])) != expected_tail:
+        problems.append("argv tail != 436.8 tail with the A-type tag and options (2.1)")
+    return want, problems
+
+
+def imua_l2b_result(batch_dir, row, data_root):
+    """[정의 A-11] L2b row folder: ``cases[].s8c_check.batch_dir`` / ``<--only>``, equal to the last
+    ``batch wall ... -> <dir>`` line of ``<case>.log``. Returns (result.json path or None, record)."""
+    case = row.get("case")
+    bd = dig(row, "s8c_check.batch_dir", None)
+    only = argv_value([str(a) for a in row.get("argv", [])], "--only") or case
+    rec = {"rule": "r14 [정의 A-11]", "s8c_check.batch_dir": bd, "only": only, "case_log": None}
+    lp = Path(batch_dir) / f"{case}.log"
+    logged = None
+    if lp.is_file():
+        for line in lp.read_text("utf-8", errors="replace").splitlines():
+            m = _WALL_RE.search(line)
+            if m:
+                logged = m.group(1)
+    rec["case_log"] = logged
+    if not isinstance(bd, str) or not bd or logged is None:
+        rec["why"] = "s8c_check.batch_dir or the case-log runner line missing"
+        return None, rec
+    p_bd, p_log = Path(bd), Path(logged)
+    p_bd = p_bd if p_bd.is_absolute() else Path(data_root) / p_bd
+    p_log = p_log if p_log.is_absolute() else Path(data_root) / p_log
+    if str(p_bd.resolve()).lower() != str(p_log.resolve()).lower():
+        rec["why"] = "s8c_check.batch_dir differs from the case-log runner line"
+        return None, rec
+    res = p_bd / only / "result.json"
+    if not res.is_file():
+        rec["why"] = f"{only}/result.json missing"
+        return None, rec
+    rec["folder"] = str(res.parent)
+    return res, rec
+
+
+def imua_rows_file_check(batch_dir, ctx, fnd):
+    """[정의 A-11]: the batch folder's ``imua_rows.json`` equals the V5-IMUA-C5 block of imua_c5_manifest.json
+    (``json_value_equal``); missing or different = set-up defect (S-15)."""
+    p = Path(batch_dir) / IMUA_ROWS_FILE
+    if not p.is_file():
+        fnd.stop("S-15", Path(batch_dir).name, f"[정의 A-11]: {IMUA_ROWS_FILE} missing")
+    elif not json_value_equal(json.loads(p.read_text("utf-8")), ctx["rows"]):
+        fnd.stop("S-15", Path(batch_dir).name, f"[정의 A-11]: {IMUA_ROWS_FILE} != imua_c5_manifest.json rows")
 
 
 def imua_chrono_row_in_scope(row, batch_dir, gs_mode, scope):
@@ -3469,13 +3690,20 @@ def add_imua_arguments(parser, top):
     parser.add_argument("--allowed-src-changes", default=default,
                         help="r11 [정의 A-5]: allowed 03_src / 02_params change list; path 2 checks HEAD only, so the "
                              "file is recorded (stdout summary), never checked or refused")
+    parser.add_argument("--allowed-src-changes-sha256", default=default,
+                        help="r14 [정의 A-6]: sealed sha256 of the list file (given = checked, else input error)")
     if not top:
         return
     parser.add_argument("--imua-ra", default=None,
                         help="imua harness / imua-manifest: full 40-hex A-type run commit RA (2.1 folders "
                              "run_<RA7>/, v5_rerun/imua_<RA7>/)")
     parser.add_argument("--imua-expected", default=None,
-                        help="imua: expected imu_sensor file (default <data root>/" + IMUA_EXPECTED_REL + ")")
+                        help="imua: expected imu_sensor file (main checkout, r14 [정의 A-6]; harness / chrono need it "
+                             "with --imua-expected-sha256)")
+    parser.add_argument("--imua-expected-sha256", default=None, help="r14 [정의 A-6]: sealed sha256 of it")
+    parser.add_argument("--imua-c5-manifest", default=None,
+                        help="imua chrono: v5paper_imua/imua_c5_manifest.json (r14 [정의 A-11], main checkout)")
+    parser.add_argument("--imua-c5-manifest-sha256", default=None, help="r14 [정의 A-6]: sealed sha256 of it")
 
 
 def cmd_imua_manifest(args, repo):
@@ -3518,6 +3746,21 @@ def main(argv=None):
             status = "stop"
         elif args.cmd == "seal":
             report, status = {"seals": {**seals, REV26_SEAL_CELL: rev26_seal_cell(seals)}}, "pass"
+        elif sealed_problems := sealed_input_problems(
+                args, IMUA_REQUIRED_INPUTS.get(args.cmd, ()) if tag_mode_of(args) == TAG_MODE_IMUA else ())[0]:
+            # r14 [정의 A-6]: a sealed input missing or with another sha256 = input error (S-11, exit 2)
+            report = {"stop_codes": ["S-11"], "sealed_inputs": sealed_input_problems(args)[1],
+                      "stops": [{"code": "S-11", "where": "sealed inputs", "why": "; ".join(sealed_problems)}]}
+            status = "stop"
+        elif tag_mode_of(args) == TAG_MODE_IMUA and args.cmd == "anchors":
+            # r14 [정의 A-12] (가): the 436.8 P-1 / P-2 bit anchors do not apply to A-type lines (their command hashes
+            # differ by definition); written "해당 없음(A형)", not counted as 판정 불가
+            report = {"stop_codes": [], "imua_not_applicable": {
+                "rule": "v5paper_imua_rules_draft_r14.md [정의 A-12] (가)", "word": "해당 없음(A형)",
+                "items": ["P-1 / P-2 bit anchors (rev1 RV1-5, rev13 R13-3)", "anchor-only checks (S-7)"]}}
+            if hc is not None:
+                report["head_check"] = hc
+            status = "pass"
         elif tag_mode_of(args) == TAG_MODE_IMUA and args.cmd not in IMUA_SCOPE_CMDS:
             # r11 [정의 A-4]: anchors (436.8 P-1 / P-2 bit predictions), jp (J_P), oc5k / openloop (C-6..C-8) are
             # outside the imua bundles; nothing is judged

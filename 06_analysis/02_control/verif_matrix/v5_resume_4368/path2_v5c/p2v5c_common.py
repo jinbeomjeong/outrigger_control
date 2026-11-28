@@ -113,8 +113,9 @@ P2_FALLBACK = Path(r"C:\workspace\outrigger_control\.claude\worktrees\agent-a2e8
 # before: p2_4368 51a0e7cc... (932f1fb)
 # P2A (v5 paper A-type rules draft r11, path 2): p2_4368 imua mode / [정의 A-5] record, p2_v5j --allowed-src-changes;
 # before: p2_4368 4c89a375..., p2_v5j b815771d... (T26')
-P2_V5J_SHA = "36a227a4754b25edd786f88bfb69c9b8824f8b8cc19afba007c7e2eddf82d9e5"
-P2_CORE_SHA = "1fbc5ecd6d85aab378f36c0cf660b9e6d80b28124a76a5980fcf1d706cc5548a"
+# P2A r14 (v5 paper A-type rules draft r14 [정의 A-2] / [A-6] / [A-11] / [A-12]); before: p2_4368 1fbc5ecd..., p2_v5j 36a227a4... (P2A r11 e1b53e7d)
+P2_V5J_SHA = "eb838be3a52a36c3174f787eb2fe67ab8e4983de91af8b51bec7431acec280d8"
+P2_CORE_SHA = "423f35cd241b6c1c63a5a6c8763ea536c356e24bcaf97e361c374bebdcfe58f7"
 
 EXIT = {"pass": 0, "fail": 1, "undecidable": 1, "stop": 2}
 
@@ -661,6 +662,10 @@ def run_main(tool_name, version, tool_file, argv, build_parser, cmds):
         if not seals["ok"] or not rev3["ok"] or not union["ok"]:
             report, status = {"seals": seals, "rev3": rev3, "rd2_union": union, "imports": imp,
                               "head_check": head, "stop_codes": ["S-1"]}, "stop"
+        elif sha_problem := core.allowed_sha_problem(args):
+            # r14 [정의 A-6]: the allowed list with another sha256 = input error (exit 2)
+            report, status = {"imports": imp, "head_check": head, "stop_codes": ["S-11"],
+                              "stops": [{"code": "S-11", "where": "sealed inputs", "why": sha_problem}]}, "stop"
         elif not imp["ok"] and not getattr(args, "allow_import_sha", False):
             report, status = {"imports": imp, "head_check": head, "stop_codes": ["P2-SHA"]}, "stop"
         elif not head["ok"]:
@@ -718,6 +723,8 @@ def add_common_args(ap):
                          "not imua bundles)")
     ap.add_argument("--allowed-src-changes", default=None,
                     help="r11 [정의 A-5]: allowed 03_src / 02_params change list; recorded only (stdout summary)")
+    ap.add_argument("--allowed-src-changes-sha256", default=None,
+                    help="r14 [정의 A-6]: sealed sha256 of the list file (given = checked, else input error)")
 
 
 def finite(x):

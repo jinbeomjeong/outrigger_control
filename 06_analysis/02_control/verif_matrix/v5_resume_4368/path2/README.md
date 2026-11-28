@@ -1020,3 +1020,20 @@ $o = '<M4 checkout>\06_analysis\02_control\verif_matrix\v5_resume_4368\judge_<M4
 | `p2_x16.py` | `e3686993382e20035f685dda45aaedac72d6cdb01a69197e54fba073d9f84371` |
 | `p2_v5j.py` | `36a227a4754b25edd786f88bfb69c9b8824f8b8cc19afba007c7e2eddf82d9e5` |
 | `p2_d1.py`·`p2_t3k.py` | T26′ 그대로 |
+
+### P2A 수정 14 반영 (`v5paper_imua_rules_draft_r14.md`, 2026-11-29)
+
+규칙 수정 13·14와 사용자 결정 Q-U10·Q-U11·Q-U12·Q-U13·Q-U14로 P2A를 고쳤다(공식 TA 전이라 보완 횟수는 늘지 않는다, r14 3.1 "TA 조립" 3).
+
+| 정의 | 도구 | 반영 |
+|---|---|---|
+| [A-1] | `p2_4368 chrono`(imua) | C-5 기대 태그 = 같은 사례 이름의 436.8 행 목록(`chrono_rows_manifest.json :: batches.V5-RESUME-K1-C5`) 항목 `argv_tail`의 `--expect-controller` 값 + `_IMUA`([A-11] 행 속성). 맨 태그 S-2는 그대로 |
+| [A-2] | `p2_4368.json_value_equal`(하네스·u3·chrono), `p2_t45.json_value_equal`(p2_chrono·p2_t45) | "JSON 값 같음": 형이 같고(객체·배열·문자열·수·참거짓·null), 참거짓과 수를 구별(`true` ≠ `1`), `1` = `1.0`, 객체 순서 무관, 배열 자리 순. `chrono_c2` null이면 C-5 입력 오류(행 판정 전 S-11 / 종료 2) |
+| [A-4] | – | 부르지 않는 하위 명령 목록은 구현 기록(보고) |
+| [A-5] | 모든 HEAD 도구 | 기록 = stdout 요약(`allowed_src_changes`)과 `argv`. 출력 JSON 새 키는 `p2_chrono`의 `cd2_judge_provenance`(아래)뿐 |
+| [A-6] | `p2_4368`, `p2_u3`, `p2_x16`, `p2_v5j`, `p2v5c_*`, `p2_chrono`, `p2_t45` | 봉인 입력은 경로 인자 + `--<이름>-sha256`. 다르거나 없으면 입력 오류(S-11, 종료 2). A형 입력(기대 파일·`imua_c5_manifest.json`·`t45_provenance.json`)은 sha 필수, `allowed_src_changes.txt`의 sha는 주면 확인(J-2·J-2c 실행본은 PowerShell 관문에서 sha를 본다 — 도구 인자 목록을 2회차와 같게 두려고) |
+| [A-11] | `p2_4368 chrono`(imua) | 행 목록 `--imua-c5-manifest`(+sha)의 V5-IMUA-C5 블록, 배치 폴더 `imua_rows.json`이 그 블록과 JSON 값 같음(아니면 S-15), 판정 C-5 사례 집합 = 목록(아니면 S-15). 행 속성 = 436.8 항목(`v5_setting`·argv 꼬리: 꼬리 = 436.8 꼬리에서 태그만 `_IMUA`, 끝에 `--imu-model inclinometer --imu-gains v5_A`, 다르면 S-2). R9-4 LS 판별은 V5-IMUA-C5 이름 아래에 그 항목들을 둔 보기 목록으로 읽는다. L2b 행 폴더 = `cases[].s8c_check.batch_dir/<--only>` = `<case>.log` 마지막 `batch wall … -> <dir>`(다르거나 없으면 판정 불가) |
+| [A-12] | `p2_4368 anchors`(imua) | (가) "해당 없음(A형)"(종료 0, `imua_not_applicable`), 판정 불가로 세지 않음 |
+| [A-13] | A형 하네스 실행본 | G-3 = 이 경로의 436.8 R4 H-11 출력 `judge_932f1fb/harness_path2/g3.json`(실행본이 복사·sha 기록 뒤 `G-3` 참 확인) |
+
+- 시험: `test_p2a_imua.py` 19개로 늘렸다(JSON 값 같음, 봉인 sha, [A-11] 행 목록·속성·L2b 폴더, anchors 해당 없음, chrono_c2 null).

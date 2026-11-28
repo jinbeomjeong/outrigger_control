@@ -235,8 +235,9 @@ def test_tag_mode_harness_imua_suffix(tmp_path, capsys):
     # so no cell is made (the imua harness end to end is in test_p2a_imua.py)
     _, rep_imua = harness(tmp_path, capsys, files, ["--tag-mode", "imua", "--imua-ra", "a" * 40],
                           name="o_imua.json")
-    assert rep_imua["bundles"].keys() <= {"H-1", "H-3", "H-4"} and B_H1 not in rep_imua["bundles"]
-    assert "A-4" in rep_imua["stop_codes"]
+    # (r14 [정의 A-6]: without the sealed expected file the imua run stops as an input error before any cell)
+    assert rep_imua.get("bundles", {}).keys() <= {"H-1", "H-3", "H-4"} and B_H1 not in rep_imua.get("bundles", {})
+    assert set(rep_imua["stop_codes"]) & {"A-4", "S-11"}
     # the mode is not written as a key
     assert "tag_mode" not in set(all_keys(rep_imua))
     # only the exact "_IMUA" ending is accepted, nothing is stripped; r11 [정의 A-1]: the bare tag is S-2 under imua

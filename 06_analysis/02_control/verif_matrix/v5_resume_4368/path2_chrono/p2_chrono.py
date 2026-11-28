@@ -18,6 +18,13 @@ the bundle is 판정 불가). T4 / T5 come from the original tool run by ``p2_t4
 ``--allowed-src-changes`` ([정의 A-5]): CD-2 (1) checks 03_src against R2, so there the 03_src / 02_params change set
 must equal the list exactly (``p2_cd.judge_provenance``); run_S8C.py / run_S6C.py differences still stop. Without
 ``--tag-mode`` and ``--allowed-src-changes`` the output is that of T26'.
+P2A r14: ``--t45-provenance <file> --t45-provenance-sha256 <sha>`` replaces CD-2 (1) by [정의 A-10] (a)-(d)
+(``p2_cd.runner_judge_code_check``; also the sub-command ``code-check`` for the runner step before the original
+runner judge); imua: sealed inputs with sha ([A-6]), rows list ``--imua-c5-manifest`` and the 436.8 entries of the
+same case name ([A-11]: tag, ``v5_setting``, argv tail, LS reading through a V5-IMUA-C5 view), L2b folders by
+``s8c_check.batch_dir`` = case-log line (missing = row 판정 불가, item ``IMUA_A11_folder``; sub-command
+``imua-folders`` lists them for the runner), ``imua_rows.json`` = the sealed rows block, ``chrono_c2`` null = input
+error; block comparison = the [A-2] JSON value equality (``p2_t45.json_value_equal``).
 """
 from __future__ import annotations
 
@@ -37,6 +44,7 @@ import p2_cd as CD  # noqa: E402
 import p2_core as C  # noqa: E402
 import p2_kinds as K  # noqa: E402
 import p2_rules as R  # noqa: E402
+import p2_t45  # noqa: E402
 
 BUNDLE_MODULES = {"C-1": "p2_b_c1", "C-2": "p2_b_c2", "C-3": "p2_b_c3", "C-4": "p2_b_c4",
                   "C-5": "p2_b_c5", "C-6C7": "p2_b_c67", "C-8": "p2_b_c8"}
@@ -360,63 +368,170 @@ def is_gs(case: dict) -> bool:
     return role in ("gs", "probe") or "GS" in str(case.get("rep_bundle") or "")
 
 
-# ----------------------------------------------------------------- v5 paper A-type (rules draft r11, P2A)
+# ----------------------------------------------------------------- v5 paper A-type (rules draft r14, P2A)
 TAG_MODES = ("4368", "imua")
 IMUA_SUFFIX = "_IMUA"
 IMUA_CELL = "chrono_c2"
 IMUA_ITEM = "IMUA_A1_A2"          # imua-only gate item of a C-5 row (not a grade item, its stop stops the bundle)
-TAG_V0_4368, TAG_VB_4368 = "final_C4G2_LAS_K1", "final_C4G2_P3_LAS_K1"    # 436.8 original 4.1 C-5 tags
-EXTEND_SETTINGS = ("VB", "LS1", "LS2", "LS3", "LS4")
+IMUA_FOLDER_ITEM = "IMUA_A11_folder"   # [정의 A-11] L2b row folder missing: the row is 판정 불가 (input missing)
+IMUA_C5_BATCH = "V5-IMUA-C5"
+IMUA_C5_SOURCE_BATCH = "V5-RESUME-K1-C5"
+IMUA_ROWS_FILE = "imua_rows.json"
+IMUA_A_TYPE_ARGS = ("--imu-model", "inclinometer", "--imu-gains", "v5_A")
+RUNNER_SCRIPTS = ("run_S8C.py", "run_S9.py", "run_S6C.py")
+SEALED = ("imua-expected", "imua-c5-manifest", "allowed-src-changes", "t45-provenance")
 
 
-def imua_expected_tag(case: dict, res: dict) -> str:
-    """[정의 A-1] C-5: the row's 436.8 tag by its setting (batch ``v5_setting``, else ``args.extend_start_tracked``)
-    followed by ``_IMUA``."""
-    setting = case.get("v5_setting")
-    if setting is None:
-        setting = "VB" if (res.get("args") or {}).get("extend_start_tracked") else "V0"
-    return (TAG_VB_4368 if setting in EXTEND_SETTINGS else TAG_V0_4368) + IMUA_SUFFIX
+def sealed_inputs(args, required: tuple) -> dict:
+    """r14 [정의 A-6]: {name: path} of the sealed inputs given (main checkout path + sealed sha256). A required input
+    that is missing, a file that is missing, a missing sha (the allowed list may come without one) or another
+    sha = input error (exit 2)."""
+    out = {}
+    for name in SEALED:
+        attr = name.replace("-", "_")
+        path, want = getattr(args, attr, None), getattr(args, attr + "_sha256", None)
+        if path is None:
+            if name in required:
+                raise C.InputError(f"--{name} and --{name}-sha256 are required ([정의 A-6])")
+            if want is not None:
+                raise C.InputError(f"--{name}-sha256 without --{name}")
+            continue
+        p = Path(path)
+        if not p.is_file():
+            raise C.InputError(f"{name}: file missing {p}")
+        if want is None and name != "allowed-src-changes":
+            raise C.InputError(f"{name}: sealed sha256 not given ([정의 A-6])")
+        if want is not None and file_sha(p) != want.lower():
+            raise C.InputError(f"{name}: sha256 {file_sha(p)} != sealed {want}")
+        out[name] = p
+    return out
 
 
-def load_imua_cell(path: str | None) -> tuple[dict | None, dict]:
-    """(chrono_c2 cell or None, record) of the expected imu_sensor file."""
-    if not path:
-        raise C.InputError("--imua-expected is required with --tag-mode imua")
-    p = Path(path)
-    rec = {"path": str(p), "sha256": file_sha(p) if p.is_file() else None}
-    if not p.is_file():
-        return None, rec
-    doc = json.loads(p.read_text(encoding="utf-8"))
+def load_imua_cell(path: Path) -> tuple[dict, dict]:
+    """(chrono_c2 cell, record) of the expected imu_sensor file; a null / missing cell is a C-5 input error
+    (r14 [정의 A-2])."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
     cell = doc.get(IMUA_CELL) if isinstance(doc, dict) else None
-    rec["cell_found"] = isinstance(cell, dict)
-    return (cell if isinstance(cell, dict) else None), rec
+    if not isinstance(cell, dict):
+        raise C.InputError("[정의 A-2]: expected cell chrono_c2 is null / missing (C-5 input error)")
+    return cell, {"path": str(path), "sha256": file_sha(path), "cell_found": True}
 
 
-def imua_item(row, case: dict, res: dict, cell: dict | None) -> dict:
-    """[정의 A-1] / [A-2] / [A-7] gate of one C-5 row: argv ``--expect-controller``, recorded ``controller_tag`` and
-    the expect-check name all equal the expected A-type tag, and ``controller_meta.imu_sensor`` equals the
-    ``chrono_c2`` cell as JSON values. Any difference -> S-2 (stop)."""
+def argv_tail(argv) -> list:
+    """Tokens after the runner script (the 436.8 rows-manifest ``argv_tail`` form)."""
+    toks = [str(a) for a in argv]
+    for k, t in enumerate(toks):
+        if Path(t).name in RUNNER_SCRIPTS:
+            return toks[k + 1:]
+    return toks
+
+
+def imua_c5_context(c5_path: Path, manifest436: dict | None) -> dict:
+    """[정의 A-11]: ``rows`` (the V5-IMUA-C5 block of imua_c5_manifest.json), ``entries`` (case -> the one 436.8
+    rows-manifest entry of the same case name) and ``view`` (a rows manifest whose batch V5-IMUA-C5 holds those
+    entries, read by the rev9 R9-4 / rev10 R10-1 LS reading). A row without exactly one entry = input error."""
+    doc = json.loads(c5_path.read_text(encoding="utf-8"))
+    block = (doc.get("batches") or {}).get(IMUA_C5_BATCH) if isinstance(doc, dict) else None
+    if not isinstance(block, dict) or not isinstance(block.get("rows"), list):
+        raise C.InputError(f"[정의 A-11]: {IMUA_C5_BATCH} rows missing in {c5_path}")
+    src = ((manifest436 or {}).get("batches") or {}).get(IMUA_C5_SOURCE_BATCH, {}).get("rows") or []
+    by_case = {}
+    for e in src:
+        by_case.setdefault(str(e.get("case")), []).append(e)
+    entries, bad = {}, []
+    for r in block["rows"]:
+        c = str(r.get("case"))
+        if len(by_case.get(c, [])) != 1:
+            bad.append(f"{c} ({len(by_case.get(c, []))})")
+        else:
+            entries[c] = by_case[c][0]
+    if bad:
+        raise C.InputError(f"[정의 A-11]: not exactly one 436.8 {IMUA_C5_SOURCE_BATCH} entry for {bad[:10]}")
+    return {"rows": block, "entries": entries,
+            "view": {"batches": {IMUA_C5_BATCH: {"rows": [entries[c] for c in entries]}}}}
+
+
+def imua_expected_tag(entry: dict) -> str | None:
+    """[정의 A-1] C-5: the 436.8 entry's ``--expect-controller`` value + ``_IMUA`` (None if the entry has none)."""
+    tail = [str(x) for x in (entry.get("argv_tail") or [])]
+    if "--expect-controller" not in tail or tail.index("--expect-controller") + 1 >= len(tail):
+        return None
+    return tail[tail.index("--expect-controller") + 1] + IMUA_SUFFIX
+
+
+def imua_l2b_folder(case: dict, batch_dir: Path, results_root: Path):
+    """[정의 A-11] L2b row folder: ``cases[].s8c_check.batch_dir`` / ``<--only>``, equal to the last
+    ``batch wall ... -> <dir>`` line of ``<case>.log``; (folder or None, reason)."""
+    name = case["case"]
+    bd = (case.get("s8c_check") or {}).get("batch_dir")
+    only = _arg(case["argv"], "--only") or name
+    logged = case_log_folder(batch_dir, name)
+    if not isinstance(bd, str) or not bd or logged is None:
+        return None, "s8c_check.batch_dir or the case-log runner line missing"
+    root = results_root.parent
+    p_bd = Path(bd) if Path(bd).is_absolute() else root / bd
+    p_log = logged if logged.is_absolute() else root / logged
+    if str(p_bd.resolve()).lower() != str(p_log.resolve()).lower():
+        return None, "s8c_check.batch_dir differs from the case-log runner line"
+    if not (p_bd / only / "result.json").is_file():
+        return None, f"{only}/result.json missing"
+    return p_bd / only, None
+
+
+def imua_item(row, case: dict, res: dict, cell: dict, entry: dict | None) -> dict:
+    """[정의 A-1] / [A-2] / [A-7] / [A-11] gate of one C-5 row: the expected tag (436.8 entry + ``_IMUA``) on argv
+    ``--expect-controller``, the recorded ``controller_tag`` and the expect-check name; the batch ``v5_setting`` and
+    argv tail equal the 436.8 entry's (tag + A-type options); ``controller_meta.imu_sensor`` equals ``chrono_c2`` by
+    the [정의 A-2] JSON value equality. Any difference -> S-2 (stop)."""
     tg = C.row_tag(row)
-    want = imua_expected_tag(case, res)
-    block = (res.get("controller_meta") or {}).get("imu_sensor")
     problems = []
-    for name, got in (("argv --expect-controller", tg["tag"]), ("result controller_tag", res.get("controller_tag")),
-                      ("expect_controller.name", tg["expect_name"])):
-        if got != want:
-            problems.append(f"{name} {got!r} != {want!r}")
+    want = imua_expected_tag(entry) if entry is not None else None
+    if want is None:
+        problems.append("no 436.8 entry tag for this case")
+    else:
+        for name, got in (("argv --expect-controller", tg["tag"]), ("result controller_tag", res.get("controller_tag")),
+                          ("expect_controller.name", tg["expect_name"])):
+            if got != want:
+                problems.append(f"{name} {got!r} != {want!r}")
+        if case.get("v5_setting") != entry.get("v5_setting"):
+            problems.append(f"batch v5_setting {case.get('v5_setting')!r} != 436.8 entry {entry.get('v5_setting')!r}")
+        tail436 = [str(x) for x in entry.get("argv_tail") or []]
+        i = tail436.index("--expect-controller") + 1
+        if argv_tail(case.get("argv", [])) != tail436[:i] + [want] + tail436[i + 1:] + list(IMUA_A_TYPE_ARGS):
+            problems.append("argv tail != 436.8 tail with the A-type tag and options (2.1)")
+    block = (res.get("controller_meta") or {}).get("imu_sensor")
     if block is None:
         problems.append("controller_meta.imu_sensor missing")
-    elif cell is None:
-        problems.append("expected chrono_c2 cell missing")
-    elif json.loads(json.dumps(block)) != json.loads(json.dumps(cell)):
-        keys = sorted(k for k in set(block) | set(cell) if block.get(k, "<missing>") != cell.get(k, "<missing>"))
+    elif not p2_t45.json_value_equal(block, cell):
+        keys = sorted(k for k in set(block) | set(cell)
+                      if not p2_t45.json_value_equal(block.get(k, "<missing>"), cell.get(k, "<missing>")))
         problems.append(f"imu_sensor differs from chrono_c2 in keys {keys}")
-    out = {"clause": "v5paper_imua_rules_draft_r11.md [정의 A-1] / [A-2] / [A-7] (P2A)", "expected_tag": want,
+    out = {"clause": "v5paper_imua_rules_draft_r14.md [정의 A-1] / [A-2] / [A-7] / [A-11] (P2A)", "expected_tag": want,
            "verdict": "pass" if not problems else "indeterminate", "problems": problems}
     if problems:
         out["reason"] = "; ".join(problems)
-        out["stop"] = "S-2 (r11 [정의 A-1] / [A-2]: " + "; ".join(problems) + ")"
+        out["stop"] = "S-2 (r14 [정의 A-1] / [A-2] / [A-11]: " + "; ".join(problems) + ")"
     return out
+
+
+def imua_missing_folder_row(case: dict, bp: Path, eng: str, why: str) -> dict:
+    """A C-5 row whose [정의 A-11] L2b folder is missing: 판정 불가 (input missing), not a stop."""
+    item = {"clause": "r14 [정의 A-11] (L2b row folder)", "verdict": "indeterminate", "reason": why}
+    return {"case": case["case"], "batch": str(bp), "folder": None, "folder_method": "imua_a11", "engine": eng,
+            "input_files_sha256": {}, "kind": "stage3", "criteria_id": case_criteria(case), "d1_id": case.get("d1_id"),
+            "pool": case.get("pool"), "rc": case.get("rc"), "placement_record": None, "status": "판정 불가",
+            "judged_keys": [IMUA_FOLDER_ITEM], "items": {IMUA_FOLDER_ITEM: item}, "notes": [why]}
+
+
+def imua_batch_checks(b: dict, bp: Path, ctx: dict) -> list:
+    """[정의 A-11]: the batch folder's ``imua_rows.json`` = the V5-IMUA-C5 block (JSON value equality); returns the
+    set-up defect stops (S-15)."""
+    p = bp.parent / IMUA_ROWS_FILE
+    if not p.is_file():
+        return [f"S-15 ([정의 A-11]): {IMUA_ROWS_FILE} missing in {bp.parent.name}"]
+    if not p2_t45.json_value_equal(json.loads(p.read_text(encoding="utf-8")), ctx["rows"]):
+        return [f"S-15 ([정의 A-11]): {IMUA_ROWS_FILE} of {bp.parent.name} != imua_c5_manifest.json rows"]
+    return []
 
 
 def judge(args) -> int:
@@ -428,7 +543,8 @@ def judge(args) -> int:
     imua = getattr(args, "tag_mode", "4368") == "imua"
     if imua and args.bundle != "C-5":
         raise C.InputError(f"r11 [정의 A-4]: bundle {args.bundle} is outside the imua scope (C-5 only)")
-    imua_cell, imua_rec = load_imua_cell(args.imua_expected) if imua else (None, None)
+    sealed = sealed_inputs(args, ("imua-expected", "imua-c5-manifest") if imua else ())
+    imua_cell, imua_rec = load_imua_cell(sealed["imua-expected"]) if imua else (None, None)
     tsha, per = tool_sha(mod_name)
     summary = {"tool": "p2_chrono.py", "bundle": args.bundle, "tool_sha256": tsha}
     if not seal["ok"]:
@@ -440,32 +556,50 @@ def judge(args) -> int:
     mod.AUX = dict(x.split("=", 1) for x in (args.aux or []))
     CD.CONTEXT.clear()
     CD.CONTEXT.update(repo=repo, s8c_dir=getattr(args, "s8c_dir", None), r3d_c8=getattr(args, "r3d_c8", None))
-    allowed_src = getattr(args, "allowed_src_changes", None)     # r11 [정의 A-5]: CD-2 (1) reads 03_src
-    provenance = (CD.judge_provenance(repo, allowed_src) if allowed_src else CD.judge_provenance(repo)) \
-        if (args.bundle in CD2_BUNDLES and CD.CONTEXT["s8c_dir"]) else None
+    allowed_src = getattr(args, "allowed_src_changes", None)     # [정의 A-5]: CD-2 (1) / [A-10] read 03_src
+    t45_prov = (json.loads(sealed["t45-provenance"].read_text(encoding="utf-8")) if "t45-provenance" in sealed
+                else None)
+    provenance = None
+    if args.bundle in CD2_BUNDLES and CD.CONTEXT["s8c_dir"]:
+        if t45_prov is not None:
+            provenance = CD.judge_provenance(repo, allowed_src, t45_prov)      # r14 [정의 A-10]
+        elif allowed_src:
+            provenance = CD.judge_provenance(repo, allowed_src)
+        else:
+            provenance = CD.judge_provenance(repo)
     params = C.load_params(repo)
     results_root = Path(args.results_root) if args.results_root else repo / "07_results"
     overrides = dict(x.split("=", 1) for x in (args.row_dir or []))
     manifest, man_path, man_sha = load_manifest(args, repo, required=(args.bundle == "C-5"))
+    c5 = imua_c5_context(sealed["imua-c5-manifest"], manifest) if imua else None
     git_ref = git_ref_arg(args.git_at_start, required=True)
-    rows = []
+    rows, imua_stops = [], []
     for bp in args.batch:
         bp = Path(bp)
         b = json.loads(bp.read_text(encoding="utf-8"))
         if hasattr(mod, "CTX"):
-            mod.CTX = batch_ctx(b, bp, manifest)
+            mod.CTX = batch_ctx(b, bp, c5["view"] if imua else manifest)
+        if imua:
+            imua_stops += imua_batch_checks(b, bp, c5)
         for case in b.get("cases", []):
             if case_criteria(case) not in mod.CRITERIA or is_gs(case):
                 continue
-            d, how = resolve_dir(case, bp.parent, results_root, overrides)
             eng = engine_of(case["argv"])
+            if imua and eng == "l2b" and case["case"] not in overrides:
+                d, why = imua_l2b_folder(case, bp.parent, results_root)
+                if d is None:
+                    rows.append(imua_missing_folder_row(case, bp, eng, f"[정의 A-11] input missing: {why}"))
+                    continue
+                how = "imua_a11"
+            else:
+                d, how = resolve_dir(case, bp.parent, results_root, overrides)
             loader = getattr(mod, "load", None)
             row = loader(d, eng, case["argv"]) if loader else C.load_row(d, eng, case["argv"])
             kind = mod.kind_of(case)
             items, keys, notes, record = mod.judge_row(row, case, kind, params)
             augment_items(args.bundle, row, items, keys, case, _result_of(d), git_ref, commit=True)
             if imua:
-                items[IMUA_ITEM] = imua_item(row, case, _result_of(d), imua_cell)
+                items[IMUA_ITEM] = imua_item(row, case, _result_of(d), imua_cell, c5["entries"].get(str(case["case"])))
             if args.bundle in CD11_BUNDLES and eng != "l1r":
                 CD.apply_rev25_row(args.bundle, row, items, keys, record)   # rev25 CD-11 gates, CD-1 J-P3
             st = C.row_status(items, keys)
@@ -481,17 +615,26 @@ def judge(args) -> int:
             if record:
                 # rev19 R19-2 / d1 11 "기록(D8·P 계산, 실패는 보고)": failed items of a record row are reported
                 rows[-1]["failures_reported"] = [k for k in keys if (items.get(k) or {}).get("verdict") == "fail"]
+    if imua:
+        want_cases = sorted(str(r.get("case")) for r in c5["rows"]["rows"])
+        if sorted(str(r["case"]) for r in rows) != want_cases:
+            imua_stops.append("S-15 ([정의 A-11]): judged C-5 cases != imua_c5_manifest.json rows")
     bundle = mod.bundle_status(rows)
     if args.bundle not in ("C-5", "C-6C7"):
         bundle["rev9_R9_6_j11_record"] = r9_6_summary(rows)
     finish_rev24(args.bundle, rows, bundle, provenance)
+    if imua_stops:
+        bundle["stops"] = list(bundle.get("stops") or []) + imua_stops
+        bundle["status"] = "판정 불가"
     out = {"tool": "p2_chrono.py (436.8 path 2, Chrono)", "bundle": args.bundle,
            "tool_sha256": tsha, "tool_files_sha256": per, "seal": seal, "params": params,
            "manifest": {"path": man_path, "sha256": man_sha}, "rows": rows, "bundle_result": bundle}
     if provenance is not None:
         out["cd2_judge_provenance"] = provenance
     if imua:
-        out["imua"] = {"rules": "v5paper_imua_rules_draft_r11.md 3.3.1 / 3.3.3 (P2A)", "expected_imu_sensor": imua_rec,
+        out["imua"] = {"rules": "v5paper_imua_rules_draft_r14.md 3.3.1 / 3.3.3 (P2A)", "expected_imu_sensor": imua_rec,
+                       "c5_manifest": {"path": str(sealed["imua-c5-manifest"]),
+                                       "sha256": file_sha(sealed["imua-c5-manifest"])},
                        "gate_item": IMUA_ITEM, "judged_rows_expected": 35}
     out_p = Path(args.out)
     out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -507,6 +650,45 @@ def judge(args) -> int:
                                           "sha256": file_sha(p) if p.is_file() else None}   # [정의 A-5]: record
     print(json.dumps(summary, ensure_ascii=False))
     return 0 if bundle["status"] in ("통과", "기록 완료") else 1
+
+
+def code_check(args) -> int:
+    """r14 [정의 A-10] before the path 2 run of the original runner judge (runner step 0b): exit 0 all of (a)~(d) met,
+    1 not met (S-11), 2 input error. Output JSON = the ``runner_judge_code_check`` block."""
+    repo = Path(args.repo).resolve() if args.repo else find_repo(HERE)
+    sealed = sealed_inputs(args, ("allowed-src-changes", "t45-provenance"))
+    prov = json.loads(sealed["t45-provenance"].read_text(encoding="utf-8"))
+    rec = CD.runner_judge_code_check(repo, sealed["allowed-src-changes"], prov)
+    data = json.dumps(C.jsonable(rec), ensure_ascii=False, indent=1).encode("utf-8")
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_bytes(data)
+    print(json.dumps({"tool": "p2_chrono.py", "cmd": "code-check", "ok": rec.get("ok"), "stop": rec.get("stop"),
+                      "out": str(args.out), "out_sha256": hashlib.sha256(data).hexdigest()}, ensure_ascii=False))
+    return 0 if rec.get("ok") else 1
+
+
+def imua_folders(args) -> int:
+    """r14 [정의 A-11]: the L2b row folders of the A-type C-5 batches (for the runner's t45 and runner-judge steps).
+    Output JSON {"folders": [...], "missing": {case: reason}}; exit 0 all 24 found, 1 some missing, 2 input error."""
+    results_root = Path(args.results_root) if args.results_root else find_repo(HERE) / "07_results"
+    folders, missing = [], {}
+    for bp in args.batch:
+        bp = Path(bp)
+        b = json.loads(bp.read_text(encoding="utf-8"))
+        for case in b.get("cases", []):
+            if case_criteria(case) != "C-5" or engine_of(case["argv"]) != "l2b":
+                continue
+            d, why = imua_l2b_folder(case, bp.parent, results_root)
+            if d is None:
+                missing[case["case"]] = why
+            else:
+                folders.append(str(d))
+    doc = {"rule": "r14 [정의 A-11]", "folders": folders, "missing": missing, "n": len(folders)}
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps({"tool": "p2_chrono.py", "cmd": "imua-folders", "n": len(folders), "missing": len(missing),
+                      "out": str(args.out)}, ensure_ascii=False))
+    return 0 if not missing and len(folders) == CD.C5_ROWS_L2B else 1
 
 
 def finish_rev24(bundle_name: str, rows: list, bundle: dict, provenance: dict | None):
@@ -781,6 +963,17 @@ def gs_load(args) -> int:
     return 0 if (n_err == 0 and rows) else 1
 
 
+def add_sealed_arguments(parser, with_paths=True) -> None:
+    """r14 [정의 A-6] sealed-input arguments: the A-type file paths (main checkout) and their sealed sha256."""
+    if with_paths:
+        parser.add_argument("--imua-c5-manifest", help="imua: v5paper_imua/imua_c5_manifest.json ([정의 A-11])")
+        parser.add_argument("--t45-provenance", help="r14 [정의 A-10]: t45_provenance.json (CD-2 (1) TA replacement)")
+    for name in SEALED:
+        parser.add_argument(f"--{name}-sha256", default=None, help=f"r14 [정의 A-6]: sealed sha256 of --{name}")
+    if not with_paths:
+        parser.set_defaults(imua_expected=None, imua_c5_manifest=None)
+
+
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -808,6 +1001,17 @@ def main(argv=None) -> int:
     j.add_argument("--allowed-src-changes",
                    help="r11 [정의 A-5]: CD-2 (1) (the 03_src check of C-1 / C-2 / C-5 with --s8c-dir) allows a "
                         "03_src / 02_params change set against R2 equal to this list exactly; also in the summary")
+    add_sealed_arguments(j)
+    cc = sub.add_parser("code-check", help="r14 [정의 A-10]: original runner judge code check (runner step 0b)")
+    cc.add_argument("--repo")
+    cc.add_argument("--allowed-src-changes", required=True)
+    add_sealed_arguments(cc, with_paths=False)
+    cc.add_argument("--t45-provenance", required=True)
+    cc.add_argument("--out", required=True)
+    folders_parser = sub.add_parser("imua-folders", help="r14 [정의 A-11]: L2b row folders of the A-type C-5 batches")
+    folders_parser.add_argument("--batch", action="append", required=True)
+    folders_parser.add_argument("--results-root")
+    folders_parser.add_argument("--out", required=True)
     g = sub.add_parser("gs-load", help="read-only loader run on G-S rows (no judgement)")
     g.add_argument("--batch", action="append", required=True)
     g.add_argument("--results-root")
@@ -827,6 +1031,10 @@ def main(argv=None) -> int:
             return 0 if seal["ok"] else 2
         if a.cmd == "gs-load":
             return gs_load(a)
+        if a.cmd == "code-check":
+            return code_check(a)
+        if a.cmd == "imua-folders":
+            return imua_folders(a)
         return judge(a)
     except C.InputError as e:
         print(json.dumps({"tool": "p2_chrono.py", "status": "input_error", "error": str(e),
