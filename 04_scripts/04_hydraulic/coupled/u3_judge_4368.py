@@ -323,12 +323,15 @@ def imua_cells_of(args: argparse.Namespace) -> dict | None:
             mode, or unreadable (rules draft r11 [정의 A-2]).
     """
     path = getattr(args, "imu_sensor_expected", None)
+    sha = getattr(args, "imu_sensor_expected_sha256", None)
     if getattr(args, "tag_mode", common.TAG_MODE_4368) == common.TAG_MODE_4368:
-        if path is not None:
-            raise common.InputError("--imu-sensor-expected is only for --tag-mode imua")
+        if path is not None or sha is not None:
+            raise common.InputError("--imu-sensor-expected(-sha256) is only for --tag-mode imua")
         return None
-    if path is None:
-        raise common.InputError("--tag-mode imua needs --imu-sensor-expected ([정의 A-2])")
+    if path is None or sha is None:
+        raise common.InputError("--tag-mode imua needs --imu-sensor-expected and "
+                                "--imu-sensor-expected-sha256 ([정의 A-2] / [A-6])")
+    imua.check_sealed_sha256(Path(path), sha, "--imu-sensor-expected")
     return imua.read_expected_imu_sensor(Path(path))
 
 
@@ -719,6 +722,11 @@ def parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="imua only: v5paper_imua/imua_expected_imu_sensor.json (rules draft r11 [정의 A-2])",
+    )
+    out.add_argument(
+        "--imu-sensor-expected-sha256",
+        default=None,
+        help="imua only: the sealed sha256 of that file (rules draft r14 [정의 A-6])",
     )
     return out
 

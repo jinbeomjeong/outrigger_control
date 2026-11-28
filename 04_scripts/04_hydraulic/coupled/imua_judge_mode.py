@@ -8,7 +8,14 @@ that the A-type readings cannot drift apart (``u3_judge_k1.py`` stays the rules 
   harness line (:func:`imu_sensor_cell`) and the whole-block comparison
   (:func:`imu_sensor_problem`, JSON values: :func:`json_values_equal`);
 * [정의 A-3] / [A-4] the judged rows and the bundle scope (:data:`IMUA_JUDGED_ROWS`);
-* [정의 A-5] the ``--allowed-src-changes`` list (:func:`read_allowed_src_changes`).
+* [정의 A-5] the ``--allowed-src-changes`` list (:func:`read_allowed_src_changes`);
+* [정의 A-6] the sealed inputs' sha256 (:func:`check_sealed_sha256`);
+* [정의 A-10] (c) / (d) the sealed ``run_S8C_commits`` (:func:`read_run_s8c_commits`) and the
+  ``run_S8C.py`` judge branch sources (:func:`judge_branch_segments`).
+
+Revision 14 ("JSON 값 같음" of [정의 A-2]) is :func:`json_values_equal`: same JSON type, objects
+by key set and per key, arrays by length and position, strings as they are, numbers by value
+(``1`` = ``1.0``), booleans only with booleans (``true`` != ``1``), null only with null.
 
 The module only reads; it is not imported by the A-type run code (2.1 commands). Errors are
 ``judge4368_common.InputError`` (exit 2 in every caller).
@@ -141,6 +148,94 @@ def read_allowed_src_changes(path: Path) -> list[str]:
         raise InputError(f"--allowed-src-changes {path}: {'; '.join(problems)} "
                          f"({IMUA_RULES} [정의 A-5])")
     return lines
+
+
+def check_sealed_sha256(path: Path, expected: str | None, what: str) -> str:
+    """[정의 A-6]: the raw-byte sha256 of a sealed A-type input read from the main checkout; it
+    must equal the sha the run script gives (``expected`` None = not given, only returned).
+
+    Raises:
+        InputError: The file is missing, or its sha256 differs from ``expected``.
+    """
+    if not Path(path).is_file():
+        raise InputError(f"{what} {path} missing")
+    actual = common.file_sha256(Path(path))
+    if expected is not None and actual != expected.lower():
+        raise InputError(f"{what} {path}: sha256 {actual} is not the sealed {expected} "
+                         f"({IMUA_RULES} [정의 A-6])")
+    return actual
+
+
+def read_run_s8c_commits(path: Path) -> list[str]:
+    """[정의 A-10] (c): the sealed ``run_S8C_commits`` list of ``t45_provenance.json``.
+
+    Raises:
+        InputError: The file is not JSON, or ``run_S8C_commits`` is not a non-empty list of full
+            (40 hex digit) commit hashes.
+    """
+    document = common.read_json(path)
+    commits = document.get("run_S8C_commits") if isinstance(document, dict) else None
+    is_hash_list = (isinstance(commits, list) and bool(commits)
+                    and all(isinstance(c, str) and len(c) == 40
+                            and all(ch in "0123456789abcdef" for ch in c) for c in commits))
+    if not is_hash_list:
+        raise InputError(f"{path}: run_S8C_commits {commits!r} is not a list of full commit "
+                         "hashes ([정의 A-10] (c))")
+    return list(commits)
+
+
+JUDGE_ACTION = "judge"
+
+
+def _is_judge_test(node) -> bool:
+    """``args.action == "judge"`` (the test of the [정의 A-10] (d) branch)."""
+    import ast  # noqa: PLC0415
+
+    return (isinstance(node, ast.Compare) and len(node.ops) == 1
+            and isinstance(node.ops[0], ast.Eq)
+            and isinstance(node.left, ast.Attribute) and node.left.attr == "action"
+            and isinstance(node.left.value, ast.Name) and node.left.value.id == "args"
+            and len(node.comparators) == 1 and isinstance(node.comparators[0], ast.Constant)
+            and node.comparators[0].value == JUDGE_ACTION)
+
+
+def judge_branch_segments(source: bytes) -> dict:
+    """[정의 A-10] (d) of one ``run_S8C.py`` blob: the source of the ``if args.action ==
+    "judge":`` statement inside the top-level ``main`` function (the whole ``If`` node) and of
+    every top-level definition of the file that the statement names (functions, classes,
+    assigned names), LF line ends.
+
+    Returns:
+        ``{"block": str | None, "names": {name: str}, "problem": str | None}``; ``problem`` when
+        there is no ``main`` or not exactly one such statement.
+    """
+    import ast  # noqa: PLC0415
+
+    text = source.decode("utf-8").replace("\r\n", "\n")
+    tree = ast.parse(text)
+    top: dict[str, ast.AST] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            top[node.name] = node
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    top[target.id] = node
+    main = top.get("main")
+    if not isinstance(main, ast.FunctionDef):
+        return {"block": None, "names": {}, "problem": "no top-level main function"}
+    branches = [node for node in ast.walk(main)
+                if isinstance(node, ast.If) and _is_judge_test(node.test)]
+    if len(branches) != 1:
+        return {"block": None, "names": {},
+                "problem": f"{len(branches)} 'if args.action == \"judge\":' statements in main"}
+    block = branches[0]
+    used = sorted({node.id for node in ast.walk(block)
+                   if isinstance(node, ast.Name) and node.id in top and node.id != "main"})
+    return {"block": ast.get_source_segment(text, block),
+            "names": {name: ast.get_source_segment(text, top[name]) for name in used},
+            "problem": None}
 
 
 def allowed_src_record(path: Path, allowed: list[str], changed: list[str]) -> dict:

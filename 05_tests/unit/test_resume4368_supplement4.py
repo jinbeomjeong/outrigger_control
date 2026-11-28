@@ -435,7 +435,8 @@ def test_mode_imua_allows_only_suffixed_tags(tmp_path: Path) -> None:
                                                    "harness_ind": {"model": "x"},
                                                    "chrono_c2": None})
     layout = ["--imua-h1", f"{judge.RK}/h1_d1.jsonl", "--imua-rerun-dir", judge.LK,
-              "--imu-sensor-expected", str(expected)]
+              "--imu-sensor-expected", str(expected),
+              "--imu-sensor-expected-sha256", common.file_sha256(expected)]  # r14 [정의 A-6]
     code, report = _main(["r4-inputs", "--root", str(plain_root), "--tag-mode", "imua",
                           *layout], tmp_path / "b.json")
     stops = _all_stops(report)

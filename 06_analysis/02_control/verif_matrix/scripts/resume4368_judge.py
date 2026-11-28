@@ -181,6 +181,14 @@ TA path 1 (P1A; v5 paper A-type rules draft ``v5paper_imua_rules_draft_r11.md`` 
          (S-2) and checks the judged rows H-1 868 / H-3 2,228 / H-4 726 + IND_LAS 242 (S-15);
          ``item-list`` writes the three harness lists. The A-type options are refused in 4368
          mode, so the 436.8 outputs are those of T26'.
+  r14    ``source-check`` (new): HEAD = ``--expect`` (S-12), [정의 A-5] on ``b9f5707..HEAD``,
+         [정의 A-10] (b) ``run_S6C.py`` unchanged, (c) the ``run_S8C.py`` commits = the sealed
+         ``run_S8C_commits`` of ``--t45-provenance``, (d) the ``run_S8C.py`` judge branch and the
+         definitions it names unchanged (S-11); record blocks ``allowed_src_changes`` and
+         ``runner_code_A10``. [정의 A-6]: ``--imu-sensor-expected-sha256`` (required with the
+         file in imua mode), ``--allowed-src-changes-sha256`` (checked when given), both sha of
+         ``source-check`` required; a different sha is exit 2. [정의 A-12] (가): ``anchor-map``
+         and ``k1-class --anchor-map`` stop with exit 2 in imua mode.
 
 Exit codes: 0 no finding, 1 a finding (stop condition, mismatch, missing key), 2 input error, 3
 internal error.
@@ -3941,6 +3949,8 @@ def r4_inputs_imua(args: argparse.Namespace) -> dict:
     (H-8 / H-9 are outside the A-type scope)."""
     imua = _imua_mode()
     root = Path(args.root)
+    imua.check_sealed_sha256(Path(args.imu_sensor_expected), args.imu_sensor_expected_sha256,
+                             "--imu-sensor-expected")
     cells = imua.read_expected_imu_sensor(Path(args.imu_sensor_expected))
     specs = imua_input_files(args.imua_h1, args.imua_rerun_dir)
     files = [check_input_file(spec, root, cells) for spec in specs]
@@ -5311,7 +5321,11 @@ def head_check(args: argparse.Namespace) -> dict:
     Without ``--r4`` the list is only recorded (no 03_src comparison is made)."""
     imua = _imua_mode()
     allowed_path = getattr(args, "allowed_src_changes", None)
-    allowed = None if allowed_path is None else imua.read_allowed_src_changes(allowed_path)
+    allowed = None
+    if allowed_path is not None:  # [정의 A-6]: a given sealed sha is checked (J-2 gives none)
+        imua.check_sealed_sha256(allowed_path, getattr(args, "allowed_src_changes_sha256", None),
+                                 "--allowed-src-changes")
+        allowed = imua.read_allowed_src_changes(allowed_path)
     root = Path(args.root)
     code, out = _git(root, "rev-parse", "HEAD")
     head = out.decode("utf-8").strip() if code == 0 else None
@@ -5347,6 +5361,109 @@ def head_check(args: argparse.Namespace) -> dict:
     elif allowed is not None:  # record only: no 03_src comparison without --r4
         result["allowed_src_changes"] = {"file": str(allowed_path), "paths": allowed,
                                          "compared": False}
+    if allowed is not None:  # [정의 A-6]: the sealed list's sha (given = checked)
+        result["allowed_src_changes"]["sha256_given"] = getattr(
+            args, "allowed_src_changes_sha256", None)
+    result["exit_code"] = 1 if result["markers"] else 0
+    return result
+
+
+# ---------------------------------------- TA path 1: Chrono source check ([정의 A-5] / [A-10])
+RUN_S8C_PATH = "04_scripts/02_chrono/run_S8C.py"
+RUN_S6C_PATH = "04_scripts/02_chrono/run_S6C.py"
+A10_SECTION = "rules draft r14 [정의 A-5] / [정의 A-10] (TA path 1, 3.3.2)"
+
+
+def _text_sha256(text: str | None) -> str | None:
+    return None if text is None else hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _git_lines(root: Path, *arguments: str) -> tuple[int, list[str]]:
+    code, out = _git(root, *arguments)
+    return code, [line for line in out.decode("utf-8").splitlines() if line.strip()]
+
+
+def judge_branch_check(root: Path, r2: str, head: str) -> dict:
+    """[정의 A-10] (d): the ``run_S8C.py`` judge branch and the top-level definitions it names,
+    R2 blob against HEAD blob (LF bytes); ``same`` only when both parse and every part is equal."""
+    imua = _imua_mode()
+    parts = {}
+    for name, commit in (("R2", r2), ("HEAD", head)):
+        code, blob = _git(root, "show", f"{commit}:{RUN_S8C_PATH}")
+        parts[name] = (imua.judge_branch_segments(blob) if code == 0 else
+                       {"block": None, "names": {}, "problem": f"git show exit {code}"})
+    old, new = parts["R2"], parts["HEAD"]
+    names = sorted(set(old["names"]) | set(new["names"]))
+    same_names = {name: old["names"].get(name) is not None
+                  and old["names"].get(name) == new["names"].get(name) for name in names}
+    return {"block_sha256": {"R2": _text_sha256(old["block"]), "HEAD": _text_sha256(new["block"])},
+            "problems": [p for p in (old["problem"], new["problem"]) if p],
+            "names_sha256": {name: {"R2": _text_sha256(old["names"].get(name)),
+                                    "HEAD": _text_sha256(new["names"].get(name))}
+                             for name in names},
+            "same": (old["block"] is not None and old["block"] == new["block"]
+                     and all(same_names.values())),
+            "names_same": same_names}
+
+
+def runner_code_check(root: Path, r2: str, head: str, sealed: list[str]) -> dict:
+    """[정의 A-10] (b) .. (d) and the blob sha256 of both runners at HEAD (judgement record)."""
+    code_b, diff_b = _git_lines(root, "diff", "--name-only", r2, head, "--", RUN_S6C_PATH)
+    code_c, log_c = _git_lines(root, "log", "--format=%H", f"{r2}..{head}", "--", RUN_S8C_PATH)
+    blobs = {}
+    for path in (RUN_S8C_PATH, RUN_S6C_PATH):
+        code, blob = _git(root, "show", f"{head}:{path}")
+        blobs[path] = hashlib.sha256(blob).hexdigest() if code == 0 else None
+    return {"run_commit_head": head, "r2": r2, "blob_sha256_at_head": blobs,
+            "b_run_S6C": {"diff": diff_b, "git_exit": code_b, "ok": code_b == 0 and not diff_b},
+            "c_run_S8C_commits": {"log": log_c, "sealed": sealed, "git_exit": code_c,
+                                  "ok": code_c == 0 and sorted(log_c) == sorted(sealed)
+                                  and len(log_c) == len(set(log_c))},
+            "d_judge_branch": judge_branch_check(root, r2, head)}
+
+
+def source_check(args: argparse.Namespace) -> dict:
+    """TA path 1 (rules draft r14 3.3.2): the checks a Chrono run script (J-2c, A-type C-5)
+    makes before the original runner judge and the t45 replay, which it has no head-check for.
+
+    HEAD = ``--expect`` (else S-12); [정의 A-5]: ``git diff --name-only b9f5707..<expect> --
+    03_src 02_params`` equals ``--allowed-src-changes`` exactly; [정의 A-10] (b) ``run_S6C.py``
+    unchanged since R2, (c) the ``run_S8C.py`` commits since R2 = ``run_S8C_commits`` of
+    ``--t45-provenance``, (d) the ``run_S8C.py`` judge branch and the definitions it names
+    unchanged. Any failure is S-11. Record blocks: ``allowed_src_changes``, ``runner_code_A10``.
+    Both sealed inputs are checked against the given sha256 ([정의 A-6])."""
+    imua = _imua_mode()
+    root = Path(args.root)
+    imua.check_sealed_sha256(args.allowed_src_changes, args.allowed_src_changes_sha256,
+                             "--allowed-src-changes")
+    imua.check_sealed_sha256(args.t45_provenance, args.t45_provenance_sha256,
+                             "--t45-provenance")
+    allowed = imua.read_allowed_src_changes(args.allowed_src_changes)
+    sealed = imua.read_run_s8c_commits(args.t45_provenance)
+    code, out = _git(root, "rev-parse", "HEAD")
+    head = out.decode("utf-8").strip() if code == 0 else None
+    result: dict[str, Any] = {"rules": RULES_NAME, "section": A10_SECTION, "head": head,
+                              "expected_head": args.expect, "markers": []}
+    if head != args.expect:
+        result["markers"].append("S-12 (HEAD is not the expected commit)")
+        result["exit_code"] = 1
+        return result
+    diff_code, changed = _git_lines(root, "diff", "--name-only", f"{R2_COMMIT}..{head}", "--",
+                                    "03_src", "02_params")
+    record = imua.allowed_src_record(args.allowed_src_changes, allowed, changed)
+    record.update(sha256_given=args.allowed_src_changes_sha256, git_exit=diff_code)
+    result["allowed_src_changes"] = record
+    if diff_code != 0 or not record["equal_to_changed"]:
+        result["markers"].append("S-11 ([정의 A-5] 03_src / 02_params change set)")
+    a10 = runner_code_check(root, R2_COMMIT, head, sealed)
+    a10["t45_provenance"] = {"file": str(args.t45_provenance),
+                             "sha256_given": args.t45_provenance_sha256}
+    result["runner_code_A10"] = a10
+    for part in ("b_run_S6C", "c_run_S8C_commits"):
+        if not a10[part]["ok"]:
+            result["markers"].append(f"S-11 ([정의 A-10] {part[0]})")
+    if not a10["d_judge_branch"]["same"]:
+        result["markers"].append("S-11 ([정의 A-10] d)")
     result["exit_code"] = 1 if result["markers"] else 0
     return result
 
@@ -5365,7 +5482,12 @@ than make such a cell."""
 IMUA_LAYOUT_COMMANDS = ("r4-inputs", "r4-lists")
 """Subcommands that read the bundle files by name: ``imua`` needs the A-type locations."""
 IMUA_OPTIONS = {"imua_h1": "--imua-h1", "imua_rerun_dir": "--imua-rerun-dir",
-                "imu_sensor_expected": "--imu-sensor-expected"}
+                "imu_sensor_expected": "--imu-sensor-expected",
+                "imu_sensor_expected_sha256": "--imu-sensor-expected-sha256"}
+IMUA_ANCHOR_COMMANDS = ("anchor-map",)
+"""Rules draft r14 [정의 A-12] (가): the 436.8 P-1 / P-2 bit anchors do not apply to A-type
+lines (their command hashes differ by definition): ``anchor-map`` and ``k1-class --anchor-map``
+stop with exit 2 in ``imua`` mode; ``k1-class`` without anchors is the (다) part."""
 
 
 def is_imua_mode(args: argparse.Namespace) -> bool:
@@ -5396,12 +5518,17 @@ def imua_scope_check(args: argparse.Namespace) -> None:
     if args.command in IMUA_REFUSED_COMMANDS:
         raise InputError(f"--tag-mode imua: {args.command} makes cells of bundles outside "
                          f"{IMUA_HARNESS_BUNDLES} + C-5 (rules draft r11 [정의 A-4])")
+    if args.command in IMUA_ANCHOR_COMMANDS or getattr(args, "anchor_map", None) is not None:
+        raise InputError(f"--tag-mode imua: the 436.8 P-1 / P-2 anchors ({args.command}) do not "
+                         "apply to A-type lines (rules draft r14 [정의 A-12] (가))")
     if args.command in IMUA_LAYOUT_COMMANDS and (args.imua_h1 is None
                                                  or args.imua_rerun_dir is None):
         raise InputError(f"--tag-mode imua {args.command} needs --imua-h1 and --imua-rerun-dir "
                          "(rules draft r11 2.1 A-type locations)")
-    if args.command == "r4-inputs" and args.imu_sensor_expected is None:
-        raise InputError("--tag-mode imua r4-inputs needs --imu-sensor-expected ([정의 A-2])")
+    if args.command == "r4-inputs" and (args.imu_sensor_expected is None
+                                        or args.imu_sensor_expected_sha256 is None):
+        raise InputError("--tag-mode imua r4-inputs needs --imu-sensor-expected and "
+                         "--imu-sensor-expected-sha256 ([정의 A-2] / [A-6])")
     if args.command == "r4-lists" and set(args.bundles) - set(IMUA_HARNESS_BUNDLES):
         raise InputError(f"--tag-mode imua r4-lists: --bundles {args.bundles} outside "
                          f"{IMUA_HARNESS_BUNDLES} ([정의 A-4])")
@@ -5558,6 +5685,8 @@ def _add_r4_parsers(sub) -> None:
     _add_imua_layout_arguments(p)
     p.add_argument("--imu-sensor-expected", default=None,
                    help="imua only: v5paper_imua/imua_expected_imu_sensor.json ([정의 A-2])")
+    p.add_argument("--imu-sensor-expected-sha256", default=None,
+                   help="imua only: its sealed sha256 ([정의 A-6], required with the file)")
     p.add_argument("--out", type=Path, required=True)
     p = sub.add_parser("grid-h10", help="supplement 5: grid pass -> fail, v5 criteria H-10 term")
     p.add_argument("--root", type=Path, default=ROOT,
@@ -5603,6 +5732,18 @@ def _add_r4_parsers(sub) -> None:
     p.add_argument("--allowed-src-changes", type=Path, default=None,
                    help="TA: allowed_src_changes.txt, the exact 03_src / 02_params change set "
                         "(rules draft r11 [정의 A-5]); default: no change allowed")
+    p.add_argument("--allowed-src-changes-sha256", default=None,
+                   help="TA: the sealed sha256 of that file ([정의 A-6]; checked when given)")
+    p.add_argument("--out", type=Path, required=True)
+    p = sub.add_parser("source-check",
+                       help="TA: [정의 A-5] / [A-10] checks before the runner judge and t45")
+    p.add_argument("--root", type=Path, default=ROOT, help="the TA checkout (its HEAD)")
+    p.add_argument("--expect", required=True, help="TA full hash")
+    p.add_argument("--allowed-src-changes", type=Path, required=True)
+    p.add_argument("--allowed-src-changes-sha256", required=True)
+    p.add_argument("--t45-provenance", type=Path, required=True,
+                   help="v5paper_imua/t45_provenance.json of the main checkout (run_S8C_commits)")
+    p.add_argument("--t45-provenance-sha256", required=True)
     p.add_argument("--out", type=Path, required=True)
 
 
@@ -5634,6 +5775,7 @@ COMMANDS = {
     "item-list": item_list,
     "key-map": key_map,
     "head-check": head_check,
+    "source-check": source_check,
 }
 
 

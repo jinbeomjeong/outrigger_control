@@ -11,7 +11,9 @@ run of stored results.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,6 +56,10 @@ def _expected_file(folder: Path, chrono: dict | None = CHRONO_C2) -> Path:
     return _write(folder / "imua_expected_imu_sensor.json",
                   {"harness_c2": HARNESS_C2, "harness_ind": HARNESS_IND, "chrono_c2": chrono,
                    "rule": "test", "checkout": {"head": None}})
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def _allowed_file(folder: Path, text: str) -> Path:
@@ -227,11 +233,23 @@ def _imua_layout(root: Path) -> tuple[str, str]:
 def _r4_inputs(root: Path, monkeypatch, *, h1: str, rerun: str) -> tuple[int, dict]:
     monkeypatch.chdir(root.parent)
     out = root.parent / "out" / "inputs.json"
+    expected = _expected_file(root.parent / "seal")
     code = judge.main(["r4-inputs", "--tag-mode", "imua", "--root", str(root),
                        "--imua-h1", h1, "--imua-rerun-dir", rerun,
-                       "--imu-sensor-expected", str(_expected_file(root.parent / "seal")),
-                       "--out", str(out)])
+                       "--imu-sensor-expected", str(expected),
+                       "--imu-sensor-expected-sha256", _sha(expected), "--out", str(out)])
     return code, json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_r4_inputs_imua_wrong_sealed_sha_is_an_input_error(tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / "repo"
+    h1, rerun = _imua_layout(root)
+    monkeypatch.chdir(tmp_path)
+    expected = _expected_file(tmp_path / "seal")
+    assert judge.main(["r4-inputs", "--tag-mode", "imua", "--root", str(root), "--imua-h1", h1,
+                       "--imua-rerun-dir", rerun, "--imu-sensor-expected", str(expected),
+                       "--imu-sensor-expected-sha256", "0" * 64,
+                       "--out", str(tmp_path / "o.json")]) == 2
 
 
 def test_r4_inputs_imua_complete_layout_passes(tmp_path: Path, monkeypatch) -> None:
@@ -373,77 +391,313 @@ def test_u6_expected_tags_per_mode() -> None:
                               imu_sensor_cells=cells) == []
 
 
-def test_u3_imua_cells_of_refusals(tmp_path: Path) -> None:
+def test_u3_imua_cells_of_needs_the_sealed_sha(tmp_path: Path) -> None:
+    expected = _expected_file(tmp_path)
+
     class Args:
         tag_mode = "imua"
-        imu_sensor_expected = None
-    with pytest.raises(common.InputError):
+        imu_sensor_expected = str(expected)
+        imu_sensor_expected_sha256 = None
+    with pytest.raises(common.InputError, match="sha256"):
         u3j.imua_cells_of(Args())
-    Args.tag_mode, Args.imu_sensor_expected = "4368", str(_expected_file(tmp_path))
-    with pytest.raises(common.InputError):
+    Args.imu_sensor_expected_sha256 = "f" * 64
+    with pytest.raises(common.InputError, match="sealed"):
+        u3j.imua_cells_of(Args())
+    Args.imu_sensor_expected_sha256 = _sha(expected)
+    assert u3j.imua_cells_of(Args())["harness_c2"] == HARNESS_C2
+    Args.tag_mode = "4368"
+    with pytest.raises(common.InputError, match="only for --tag-mode imua"):
         u3j.imua_cells_of(Args())
 
 
-# ----------------------------------------------------------------- Chrono C-5 grade, imua
-def _row(tag: str, setting: str | None, block: dict | None, engine: str = "L2b") -> grade.RowInput:
-    entry = {"case": "E_G4_Fs8", "criteria_id": "C-5",
-             "argv": ["run_S8C.py", "--expect-controller", tag]}
-    if setting is not None:
-        entry["v5_setting"] = setting
-    meta = {} if block is None else {"imu_sensor": block}
-    result = {"controller_meta": meta, "expect_controller": {"ok": True, "name": tag}}
-    return grade.RowInput(case="E_G4_Fs8", criteria_id="C-5", engine=engine, role="judged",
-                          row_id=None, entry=entry, batch=Path("b"), result=result)
+# ---------------------------------------------------- [정의 A-12] (가): no 436.8 anchors
+@pytest.mark.parametrize("argv", [
+    ["anchor-map", "--v5-dir", "v5"],
+    ["k1-class", "--harness", "h.jsonl", "--anchor-map", "a.json"],
+])
+def test_imua_refuses_the_436_8_anchors(tmp_path: Path, monkeypatch, argv) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert judge.main([*argv, "--tag-mode", "imua", "--out", str(tmp_path / "o.json")]) == 2
 
 
+# ------------------------------------------------ source-check ([정의 A-5] / [정의 A-10])
+RUN_S8C_R2 = '''import json
+
+
+def helper(x):
+    return x
+
+
+def main(argv):
+    args = parse(argv)
+    if args.action == "list":
+        return
+    if args.action == "judge":
+        print(helper(json.dumps({})))
+        return
+'''
+RUN_S8C_RUN_CHANGE = RUN_S8C_R2.replace('if args.action == "list":\n        return\n',
+                                        'if args.action == "list":\n        print("new")\n'
+                                        '        return\n')
+RUN_S8C_JUDGE_CHANGE = RUN_S8C_R2.replace("return x", "return x + 1")
+
+
+def _git(repo: Path, *arguments: str) -> str:
+    done = subprocess.run(["git", "-C", str(repo), *arguments], capture_output=True, text=True,
+                          check=True)
+    return done.stdout.strip()
+
+
+def _commit(repo: Path, files: dict[str, str], message: str) -> str:
+    for name, text in files.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def _source_repo(tmp_path: Path, s8c_head: str, *, s6c_change: bool = False,
+                 src_change: str = "03_src/a.py") -> tuple[Path, str, str]:
+    """A synthetic repository: R2 commit, then one runner commit; (repo, R2, HEAD)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "core.autocrlf", "false")
+    r2 = _commit(repo, {judge.RUN_S8C_PATH: RUN_S8C_R2, judge.RUN_S6C_PATH: "x = 1\n",
+                        "03_src/a.py": "a = 1\n"}, "R2")
+    files = {judge.RUN_S8C_PATH: s8c_head, src_change: "a = 2\n"}
+    if s6c_change:
+        files[judge.RUN_S6C_PATH] = "x = 2\n"
+    head = _commit(repo, files, "C-1")
+    return repo, r2, head
+
+
+def _source_check(tmp_path: Path, monkeypatch, repo: Path, r2: str, head: str,
+                  sealed: list[str]) -> tuple[int, dict]:
+    monkeypatch.setattr(judge, "R2_COMMIT", r2)
+    allowed = _allowed_file(tmp_path / "seal", "03_src/a.py\n")
+    provenance = _write(tmp_path / "seal" / "t45_provenance.json", {"run_S8C_commits": sealed})
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "out" / "source_check.json"
+    code = judge.main(["source-check", "--root", str(repo), "--expect", head,
+                       "--allowed-src-changes", str(allowed),
+                       "--allowed-src-changes-sha256", _sha(allowed),
+                       "--t45-provenance", str(provenance),
+                       "--t45-provenance-sha256", _sha(provenance), "--out", str(out)])
+    return code, json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_source_check_passes_when_only_the_run_branch_changed(tmp_path, monkeypatch) -> None:
+    repo, r2, head = _source_repo(tmp_path, RUN_S8C_RUN_CHANGE)
+    code, report = _source_check(tmp_path, monkeypatch, repo, r2, head, [head])
+    assert code == 0, report["markers"]
+    a10 = report["runner_code_A10"]
+    assert a10["b_run_S6C"]["ok"] and a10["c_run_S8C_commits"]["ok"]
+    branch = a10["d_judge_branch"]
+    assert branch["same"] and branch["names_same"] == {"helper": True}
+    assert branch["block_sha256"]["R2"] == branch["block_sha256"]["HEAD"] is not None
+    assert report["allowed_src_changes"]["equal_to_changed"] is True
+
+
+def test_source_check_judge_branch_or_named_definition_changed_is_s11(tmp_path,
+                                                                      monkeypatch) -> None:
+    repo, r2, head = _source_repo(tmp_path, RUN_S8C_JUDGE_CHANGE)
+    code, report = _source_check(tmp_path, monkeypatch, repo, r2, head, [head])
+    assert code == 1 and report["markers"] == ["S-11 ([정의 A-10] d)"]
+    assert report["runner_code_A10"]["d_judge_branch"]["names_same"] == {"helper": False}
+
+
+def test_source_check_other_commits_s6c_and_src_are_s11(tmp_path, monkeypatch) -> None:
+    repo, r2, head = _source_repo(tmp_path, RUN_S8C_RUN_CHANGE, s6c_change=True,
+                                  src_change="03_src/b.py")
+    code, report = _source_check(tmp_path, monkeypatch, repo, r2, head, ["0" * 40])
+    assert code == 1
+    assert report["markers"] == ["S-11 ([정의 A-5] 03_src / 02_params change set)",
+                                 "S-11 ([정의 A-10] b)", "S-11 ([정의 A-10] c)"]
+
+
+def test_source_check_wrong_head_and_wrong_sha(tmp_path, monkeypatch) -> None:
+    repo, r2, head = _source_repo(tmp_path, RUN_S8C_RUN_CHANGE)
+    code, report = _source_check(tmp_path, monkeypatch, repo, r2, r2, [head])
+    assert code == 1 and report["markers"] == ["S-12 (HEAD is not the expected commit)"]
+    allowed = _allowed_file(tmp_path / "seal2", "03_src/a.py\n")
+    provenance = _write(tmp_path / "seal2" / "t45_provenance.json", {"run_S8C_commits": [head]})
+    assert judge.main(["source-check", "--root", str(repo), "--expect", head,
+                       "--allowed-src-changes", str(allowed),
+                       "--allowed-src-changes-sha256", "0" * 64,
+                       "--t45-provenance", str(provenance),
+                       "--t45-provenance-sha256", _sha(provenance),
+                       "--out", str(tmp_path / "x.json")]) == 2
+
+
+def test_judge_branch_segments_needs_one_judge_branch() -> None:
+    assert imua.judge_branch_segments(b"def main(argv):\n    pass\n")["problem"]
+    assert imua.judge_branch_segments(b"x = 1\n")["problem"] == "no top-level main function"
+    crlf = RUN_S8C_R2.replace("\n", "\r\n").encode("utf-8")
+    assert (imua.judge_branch_segments(crlf)["block"]
+            == imua.judge_branch_segments(RUN_S8C_R2.encode("utf-8"))["block"])
+
+
+# ------------------------------------------------------------- Chrono C-5 grade, imua (r14)
+SOURCE_ROWS = {
+    "E_G4_Fs8": {"case": "E_G4_Fs8", "v5_setting": "VB", "controller": "final_C4G2_P3_LAS_K1",
+                 "argv_tail": ["--set", "s", "--only", "E_G4_Fs8", "--tag", "T",
+                               "--expect-controller", "final_C4G2_P3_LAS_K1"]},
+    "K0_V0v": {"case": "K0_V0v", "v5_setting": "V0v", "controller": "final_C4G2_LAS_K1",
+               "argv_tail": ["--case", "K0_V0v", "--expect-controller", "final_C4G2_LAS_K1"]},
+    "S6": {"case": "S6", "v5_setting": "S6SEED", "controller": "final_C4G2_P3_LAS_K1",
+           "argv_tail": ["--case", "S6", "--expect-controller", "final_C4G2_P3_LAS_K1"]},
+}
 CELLS = {"harness_c2": HARNESS_C2, "harness_ind": HARNESS_IND, "chrono_c2": CHRONO_C2}
 
 
-@pytest.mark.parametrize("tag, setting", [(V0_TAG, "V0"), (VB_TAG, "VB"), (VB_TAG, "LS1")])
-def test_chrono_imua_row_tags_and_block_pass(tag: str, setting: str) -> None:
-    assert grade.imua_row_problems(_row(tag, setting, CHRONO_C2), CELLS) == []
+def _inputs() -> grade.ImuaInputs:
+    return grade.ImuaInputs(CELLS, {"n": 3, "rows": []}, SOURCE_ROWS, {})
 
 
-def test_chrono_imua_row_problems() -> None:
-    assert grade.imua_row_problems(_row("final_C4G2_LAS_K1", "V0", CHRONO_C2), CELLS)
-    assert grade.imua_row_problems(_row(V0_TAG, "VB", CHRONO_C2), CELLS)
-    harness_block = grade.imua_row_problems(_row(V0_TAG, "V0", HARNESS_C2), CELLS)
-    assert harness_block == ["controller_meta.imu_sensor differs from the chrono_c2 cell "
-                             "([정의 A-2])"]
-    assert grade.imua_row_problems(_row(V0_TAG, "V0", None), CELLS)
-    assert grade.imua_row_problems(_row(V0_TAG, "V3", CHRONO_C2), CELLS)
-    stops = grade.imua_stops([_row(V0_TAG, "V0", None)], CELLS)
+def _a_tail(case: str) -> list[str]:
+    tail, _ = grade.expected_a_type_tail(SOURCE_ROWS[case]["argv_tail"])
+    return tail
+
+
+def _row(case: str, *, tag: str | None = None, block: dict | None = CHRONO_C2,
+         setting: str | None = "same", engine: str = "L2b") -> grade.RowInput:
+    want = _a_tail(case)
+    tag = tag or want[want.index("--expect-controller") + 1]
+    tail = list(want)
+    tail[tail.index("--expect-controller") + 1] = tag
+    runner = "run_S8C.py" if engine == "L2b" else "run_S9.py"
+    entry = {"case": case, "criteria_id": "C-5", "argv": ["python.exe", "-I", runner, *tail]}
+    if setting is not None:
+        entry["v5_setting"] = SOURCE_ROWS[case]["v5_setting"] if setting == "same" else setting
+    meta = {} if block is None else {"imu_sensor": block}
+    result = {"controller_meta": meta, "expect_controller": {"ok": True, "name": tag},
+              "c2_setup": {"expect_controller": {"ok": True, "name": tag}}}
+    return grade.RowInput(case=case, criteria_id="C-5", engine=engine, role="judged",
+                          row_id=None, entry=entry, batch=Path("b"), result=result)
+
+
+@pytest.mark.parametrize("case, engine", [("E_G4_Fs8", "L2b"), ("K0_V0v", "SCM"),
+                                          ("S6", "SCM")])
+def test_chrono_imua_rows_take_the_436_8_tag_and_attributes(case: str, engine: str) -> None:
+    assert grade.imua_row_problems(_row(case, engine=engine), _inputs()) == []
+    _, tag = grade.expected_a_type_tail(SOURCE_ROWS[case]["argv_tail"])
+    assert tag == SOURCE_ROWS[case]["controller"] + "_IMUA"
+
+
+def test_chrono_imua_row_problems_r14() -> None:
+    inputs = _inputs()
+    bare = grade.imua_row_problems(_row("E_G4_Fs8", tag="final_C4G2_P3_LAS_K1"), inputs)
+    assert any("argv" in p for p in bare) and any("[정의 A-1]" in p for p in bare)
+    assert grade.imua_row_problems(_row("E_G4_Fs8", setting="V0"), inputs)
+    assert grade.imua_row_problems(_row("E_G4_Fs8", setting=None), inputs)
+    harness = grade.imua_row_problems(_row("E_G4_Fs8", block=HARNESS_C2), inputs)
+    assert harness == ["controller_meta.imu_sensor differs from the chrono_c2 cell ([정의 A-2])"]
+    assert grade.imua_row_problems(_row("E_G4_Fs8", block=None), inputs)
+    bool_block = {**CHRONO_C2, "Kp_1_s": True}
+    assert grade.imua_row_problems(_row("E_G4_Fs8", block=bool_block), inputs)
+    unknown = _row("E_G4_Fs8")
+    unknown.case = "NOT_A_436_8_CASE"
+    assert grade.imua_row_problems(unknown, inputs)[0].startswith("no 436.8")
+    stops = grade.imua_stops([_row("E_G4_Fs8", block=None)], inputs)
     assert stops and stops[0]["reason"].startswith("S-2: ")
 
 
-def test_chrono_imua_row_setting_falls_back_to_the_argv_request() -> None:
-    row = _row(VB_TAG, None, CHRONO_C2)
-    row.entry["argv"].append(grade.rows_judge.EXTEND_START_OPTION)
-    assert grade.imua_row_setting(row)[0] == "VB"
-    assert grade.imua_row_problems(row, CELLS) == []
-    assert grade.imua_row_setting(_row(V0_TAG, None, CHRONO_C2))[0] == "V0"
+def test_chrono_imua_row_without_result_gets_no_s2() -> None:
+    row = _row("E_G4_Fs8")
+    row.result = None
+    assert grade.imua_row_problems(row, _inputs()) == []
 
 
-def test_chrono_imua_cells_refusals(tmp_path: Path) -> None:
+def _l2b_batch(tmp_path: Path, logged: str | None, recorded: str | None) -> tuple[Path, dict]:
+    batch = tmp_path / "batch_V5-IMUA-C5_20261201_000000"
+    batch.mkdir(parents=True, exist_ok=True)
+    if logged is not None:
+        (batch / "E_G4_Fs8.log").write_text(f"x\nbatch wall 1 s -> {logged}\n", encoding="utf-8")
+    entry = {"case": "E_G4_Fs8", "argv": ["run_S8C.py", *_a_tail("E_G4_Fs8")]}
+    if recorded is not None:
+        entry["s8c_check"] = {"batch_dir": recorded}
+    return batch, entry
+
+
+def test_l2b_row_folder_by_the_batch_record_and_the_case_log(tmp_path: Path) -> None:
+    run = str(tmp_path / "S8" / "T_20261201_000100")
+    batch, entry = _l2b_batch(tmp_path, run, run)
+    folder, reason = grade.l2b_row_folder(batch, entry)
+    assert reason is None and folder == Path(run) / "E_G4_Fs8"
+    batch, entry = _l2b_batch(tmp_path / "b", run, run + "_other")
+    assert grade.l2b_row_folder(batch, entry)[0] is None
+    batch, entry = _l2b_batch(tmp_path / "c", None, run)
+    assert grade.l2b_row_folder(batch, entry)[0] is None
+
+
+def test_apply_l2b_folders_marks_a_rows_judge_dir_elsewhere_missing(tmp_path: Path) -> None:
+    run = str(tmp_path / "S8" / "T_20261201_000100")
+    batch, entry = _l2b_batch(tmp_path, run, run)
+    good = _row("E_G4_Fs8")
+    good.batch, good.entry, good.judged = batch, entry, {"dir": str(Path(run) / "E_G4_Fs8")}
+    moved = _row("E_G4_Fs8")
+    moved.batch, moved.entry = batch, entry
+    moved.judged = {"dir": str(tmp_path / "S8" / "T_20261201_000200" / "E_G4_Fs8")}
+    grade.apply_l2b_folders([good, moved])
+    assert good.result is not None and good.missing == []
+    assert moved.result is None and moved.missing and "[정의 A-11]" in moved.missing[0]
+
+
+def test_imua_rows_file_must_equal_the_manifest(tmp_path: Path) -> None:
+    rows = {"n": 1, "rows": [{"case": "E_G4_Fs8", "est_s": 10}]}
+    inputs = grade.ImuaInputs(CELLS, rows, SOURCE_ROWS, {})
+    same, other, absent = tmp_path / "a", tmp_path / "b", tmp_path / "c"
+    _write(same / "imua_rows.json", {"rows": [{"est_s": 10.0, "case": "E_G4_Fs8"}], "n": 1})
+    _write(other / "imua_rows.json", {"n": 1, "rows": [{"case": "E_G4_Fs8", "est_s": True}]})
+    absent.mkdir()
+    stops = grade.imua_rows_file_stops([same, other, absent], inputs)
+    assert len(stops) == 2 and all(s["reason"].startswith("S-15: ") for s in stops)
+
+
+def _sealed_args(tmp_path: Path, *, bundle: str = "C-5", chrono: dict | None = CHRONO_C2,
+                 manifest_sha: str | None = None):
+    expected = _expected_file(tmp_path / "seal", chrono=chrono)
+    manifest = _write(tmp_path / "seal" / "imua_c5_manifest.json",
+                      {"batches": {"V5-IMUA-C5": {"n": 0, "rows": []}}})
+    source = _write(tmp_path / "seal" / "chrono_rows_manifest.json",
+                    {"batches": {"V5-RESUME-K1-C5": {"rows": list(SOURCE_ROWS.values())}}})
+
     class Args:
-        tag_mode, bundle = "imua", "C-1"
-        imu_sensor_expected = str(_expected_file(tmp_path))
+        tag_mode = "imua"
+        imu_sensor_expected = str(expected)
+        imu_sensor_expected_sha256 = _sha(expected)
+        source_manifest = str(source)
+    Args.bundle = bundle
+    Args.manifest = str(manifest)
+    Args.manifest_sha256 = manifest_sha or _sha(manifest)
+    return Args
+
+
+def test_chrono_imua_inputs_refusals(tmp_path: Path) -> None:
+    inputs = grade.imua_inputs(_sealed_args(tmp_path / "ok"))
+    assert inputs.cells["chrono_c2"] == CHRONO_C2 and sorted(inputs.source_rows) == sorted(
+        SOURCE_ROWS)
     with pytest.raises(grade.InputError, match="C-5"):
-        grade.imua_cells(Args())
-    Args.bundle = "C-5"
-    assert grade.imua_cells(Args())["chrono_c2"] == CHRONO_C2
-    Args.imu_sensor_expected = str(_expected_file(tmp_path / "null", chrono=None))
-    with pytest.raises(grade.InputError, match="pending C-1"):
-        grade.imua_cells(Args())
-    Args.tag_mode = "4368"
-    with pytest.raises(grade.InputError, match="only for --tag-mode imua"):
-        grade.imua_cells(Args())
+        grade.imua_inputs(_sealed_args(tmp_path / "b", bundle="C-1"))
+    with pytest.raises(grade.InputError, match="chrono_c2 is null"):
+        grade.imua_inputs(_sealed_args(tmp_path / "n", chrono=None))
+    with pytest.raises(grade.InputError, match="sealed"):
+        grade.imua_inputs(_sealed_args(tmp_path / "s", manifest_sha="0" * 64))
+    plain = _sealed_args(tmp_path / "p")
+    plain.tag_mode = "4368"
+    with pytest.raises(grade.InputError, match="only with --tag-mode imua"):
+        grade.imua_inputs(plain)
 
 
 def test_chrono_grade_imua_main_refuses_another_bundle(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
+    expected = _expected_file(tmp_path)
     code = grade.main(["grade", "--bundle", "C-1", "--git-at-start", "b9f5707",
                        "--batch", str(tmp_path), "--tag-mode", "imua",
-                       "--imu-sensor-expected", str(_expected_file(tmp_path)),
+                       "--imu-sensor-expected", str(expected),
+                       "--imu-sensor-expected-sha256", _sha(expected),
                        "--out", str(tmp_path / "o.json")])
     assert code == 2

@@ -230,3 +230,7 @@ python -I -B 04_scripts/04_hydraulic/coupled/h6_judge_4368.py --out <r.json> --h
 - **`u3_judge_4368 --tag-mode imua --imu-sensor-expected <파일>`**: U-3 G-2 태그에 더해 U-6 G-2 태그(C2·ABL·IND + `_IMUA`)를 바꾸고(`judge_u6`), 모든 레코드의 `v5.imu_sensor`를 G-2 필드로 본다(`g2_problems`; IND·IND_LAS는 `harness_ind`). 4368 모드의 U-6은 `u3_judge_k1.judge_u6` 그대로다. `u3_judge_k1.py`는 고치지 않는다(원판 7.1·`test_u3_judge_k1_differs_only_in_tags_and_paths`: `u3_judge.py`와 태그·경로만 다른 사본). 그래서 `u3_judge_k1`에는 A형 모드가 없다.
 - Chrono C-5는 `04_scripts/02_chrono/chrono_bundle_grade_4368.py --tag-mode imua`(같은 폴더 README 9절 끝).
 - 시험: `05_tests/unit/test_imua_ta_path1.py`(합성 고정물, 작업 폴더를 입력 밖에 두고 `main`까지).
+- **수정 14 보완(P1A 두 번째 판, 2026-11-29)**
+  - `resume4368_judge source-check`(새 하위 명령): Chrono 실행본(J-2c·A형)에는 head-check가 없으므로 원 러너 판정기·t45 재생 전에 돌린다. HEAD = `--expect`(S-12), [정의 A-5], [정의 A-10] (b) `run_S6C.py` R2 대비 변경 없음, (c) `run_S8C.py`의 R2 뒤 커밋 = `t45_provenance.json` `run_S8C_commits`, (d) `main` 안 `if args.action == "judge":` 문과 그 문이 이름으로 부르는 최상위 정의의 소스(LF)가 R2와 같음. 하나라도 어기면 S-11. 기록 블록 `allowed_src_changes`, `runner_code_A10`.
+  - [정의 A-6] 봉인 입력 sha: `--imu-sensor-expected-sha256`(imua에서 파일과 함께 필수), `--allowed-src-changes-sha256`(주면 확인, J-2는 주지 않음), `source-check`의 두 sha(필수). 다르면 종료 2.
+  - [정의 A-12] (가): imua에서 `anchor-map`과 `k1-class --anchor-map`은 종료 2. `k1-class`는 앵커 없이 (다)로 돈다.
