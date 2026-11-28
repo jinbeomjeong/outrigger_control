@@ -83,6 +83,11 @@ C-4 drafts). Every ``level`` run also writes ``p3b_ext.reanchor`` (RA-1 .. RA-6:
 minimum F_cyl, pad bushing utilisation, sinkage change), ``p3b_ext.start_condition`` (SL-2 R_c) and
 ``settle_slope`` (P2-c / P2-d on the slope, plane / gravity / rut basis).
 
+v5 paper A-type IMU (C-1, ``imua_chrono``): ``level --imu-model inclinometer --imu-gains <preset> --expect-controller
+final_C4G2_[P3_]LAS_K1_IMUA`` (``--imu-grade ideal`` only) gives the inclinometer sensor suite, the A-type controller
+config after the v5 options, ``c2_setup.imu_sensor`` / ``controller_meta.imu_sensor``, ``controller_tag`` and
+``imua_attitude.npz``; without the options the parser namespace and the run are the ones of before.
+
 Outputs ``07_results/S9/<action>_<tag>_<stamp>/`` (``result.json`` + ``series.npz``). Units SI;
 world = body axes at the start, x forward, y left, z up; gravity (0, 0, -9.80665).
 """
@@ -1567,6 +1572,18 @@ _ORDER_GATE_ON: tuple[tuple[str, Any], ...] = ((_ORDER_GATE_PATH, True),)
 _ORDER_GATE_OFF: tuple[tuple[str, Any], ...] = ((_ORDER_GATE_PATH, False),)
 """LAS-b K1 order gate (``las_k1_rules_adopt.md`` 9.2): on for the ``_K1`` tags, off for every tag before the switch
 (the old tags fail loudly on the switched preset instead of running it under their name)."""
+FINAL_LAS_K1_IMUA_CONTROLLER = "final_C4G2_LAS_K1_IMUA"
+"""v5 paper A-type IMU (C-1, rules draft revision 10 1): :data:`FINAL_LAS_K1_CONTROLLER` behind the inclinometer
+(``--imu-model inclinometer``; ``v5_options.with_switch_tags`` adds ``_IMUA`` from the built config)."""
+FINAL_P3_LAS_K1_IMUA_CONTROLLER = "final_C4G2_P3_LAS_K1_IMUA"
+""":data:`FINAL_P3_LAS_K1_CONTROLLER` behind the inclinometer (VB / LS rows of the v5 paper rerun)."""
+_IMUA_EXPECTATIONS: tuple[tuple[str, Any], ...] = (
+    ("imu_outputs", "attitude"), ("attitude_only.probe_cue", "off"),
+    ("two_pressure.step_rule", "explained"), ("two_pressure.crawler_recontact_watch", False))
+"""``ImuSetting.controller_config`` (``C2Config.with_imu_outputs("attitude", probe_cue="off")`` + D1'
+``d1_prime_two_pressure``). The gains depend on the preset, not on the tag: they are recorded in ``c2_setup.imu_sensor``
+and come from the same preset table as the config (``imu_a_harness.GAINS``). The tags without ``_IMUA`` do not check
+the IMU outputs; a run with ``--imu-model inclinometer`` must name its ``_IMUA`` tag as a string (``imua_chrono``)."""
 CONTROLLER_EXPECTATIONS: dict[str, tuple[tuple[str, Any], ...]] = {
     FINAL_CONTROLLER: (*_FINAL_EXPECTATIONS, *_ORDER_GATE_OFF),
     FINAL_P3_CONTROLLER: (*_FINAL_EXPECTATIONS, *_P3_EXPECTATIONS, *_ORDER_GATE_OFF),
@@ -1579,8 +1596,11 @@ CONTROLLER_EXPECTATIONS: dict[str, tuple[tuple[str, Any], ...]] = {
     FINAL_P3_K1_CONTROLLER: (*_FINAL_EXPECTATIONS, *_P3_EXPECTATIONS, *_ORDER_GATE_ON),
     FINAL_LAS_TCL_CONTROLLER: (*_FINAL_EXPECTATIONS, *_LAS_EXPECTATIONS, *_ORDER_GATE_OFF, *_TCL_EXPECTATIONS),
     FINAL_LAS_K1_TCL_CONTROLLER: (*_FINAL_EXPECTATIONS, *_LAS_EXPECTATIONS, *_ORDER_GATE_ON, *_TCL_EXPECTATIONS),
+    FINAL_LAS_K1_IMUA_CONTROLLER: (*_FINAL_EXPECTATIONS, *_LAS_EXPECTATIONS, *_ORDER_GATE_ON, *_IMUA_EXPECTATIONS),
+    FINAL_P3_LAS_K1_IMUA_CONTROLLER: (*_FINAL_EXPECTATIONS, *_P3_EXPECTATIONS, *_LAS_EXPECTATIONS, *_ORDER_GATE_ON,
+                                      *_IMUA_EXPECTATIONS),
 }
-"""``level --expect-controller``: (dotted C2Config attribute, required value) per controller tag. The paths are C2Config
+"""``level --expect-controller``:(dotted C2Config attribute, required value) per controller tag. The paths are C2Config
 attributes; ``controller_meta`` keeps the same names under ``<block>.settings`` (e.g. ``lift_stroke_guard.settings.
 soil_stop``, ``slope_clearance_margin.settings.flat_soil_margin_m``). The rows do not pin the controller themselves:
 they run the run-time preset ``C2Config().with_10hz_d1()`` and this check refuses a preset without the final rules."""
@@ -1604,6 +1624,8 @@ CONTROLLER_ABSENT_OR_OFF: dict[str, tuple[str, ...]] = {
                              _TOUCH_CREEP_BLOCK),
     FINAL_LAS_TCL_CONTROLLER: ("floor_twist_ledger", "attitude_integral_clamp"),
     FINAL_LAS_K1_TCL_CONTROLLER: ("floor_twist_ledger", "attitude_integral_clamp"),
+    FINAL_LAS_K1_IMUA_CONTROLLER: ("floor_twist_ledger", "attitude_integral_clamp", _TOUCH_CREEP_BLOCK),
+    FINAL_P3_LAS_K1_IMUA_CONTROLLER: ("floor_twist_ledger", "attitude_integral_clamp", _TOUCH_CREEP_BLOCK),
 }
 """C2Config blocks a controller tag must not have on (spec 429.11: P37t / ZIC rejected; the tags before the LAS-b
 switch: ``liftoff_approach_slow``; every tag: the K-2 ``touch_creep_latch``): the block is absent, or its ``enable`` is
@@ -4174,6 +4196,44 @@ class LocCorrectionProbe:
                 "leg_order_mm": ["FL", "FR", "RL", "RR"]}
 
 
+def _imua_chrono() -> Any:
+    """``04_scripts/02_chrono/imua_chrono.py`` (C-1), imported with :data:`HERE` on ``sys.path`` only for the import
+    (as :func:`k1_forced_block_class`)."""
+    import importlib  # noqa: PLC0415
+
+    sys.path.insert(0, str(HERE))
+    try:
+        return importlib.import_module("imua_chrono")
+    finally:
+        sys.path.remove(str(HERE))
+
+
+def level_imu_setting(args: argparse.Namespace) -> Any:
+    """C-1 (v5 paper A-type IMU): the ``imu_a_harness.ImuSetting`` of ``--imu-model inclinometer --imu-gains <preset>``
+    or None (absent / full: nothing changes). Exit 2 for a preset without the inclinometer, the inclinometer without
+    a preset or ``--expect-controller``, a non-ideal ``--imu-grade`` (G-e), ``--las-candidate`` or
+    ``--k1-forced-block first`` (their overrides come after the tag check)."""
+    if getattr(args, "imu_model", None) is None and getattr(args, "imu_gains", None) is None:
+        return None
+    m = _imua_chrono()
+
+    class _Usage:
+        @staticmethod
+        def error(msg: str) -> None:
+            print(f"level: error: {msg}", file=sys.stderr, flush=True)
+            raise SystemExit(2)
+
+    setting = m.setting_of_args(_Usage, args, getattr(args, "expect_controller", None))
+    if setting is None:
+        return None
+    m.check_imu_grade(args.case or "level", args.imu_grade)
+    if (getattr(args, "las_candidate", None) is not None
+            or getattr(args, "k1_forced_block", K1_FORCED_BLOCK_DEFAULT) != K1_FORCED_BLOCK_DEFAULT):
+        _Usage.error(f"{m.IMU_MODEL_OPTION} inclinometer: not with {LAS_CANDIDATE_OPTION} / "
+                     f"{K1_FORCED_BLOCK_OPTION} first")
+    return setting
+
+
 def level_c2_config_of_args(args: argparse.Namespace) -> tuple[Any, dict[str, Any]]:
     """:func:`level_c2_config` of the ``level`` arguments; ``--las-off`` gives it the LAS-off preset and records it;
     an explicit ``--k1-order-gate off|on`` then sets the R4 order gate (LAS-b K1); the request and the effective gate
@@ -6123,6 +6183,7 @@ def run_level(args) -> Path:
     from outrigger_sim.chrono.fallback_ratio import with_engine_fallback_ratio
 
     config, c2_meta["fallback_ratio"] = with_engine_fallback_ratio(config, "SCM")
+    imu_setting = level_imu_setting(args)  # C-1 (v5 paper A-type IMU); None = nothing of it below runs
     imu_cfg, leg_cfg, config, sensor_meta = level_sensor_setup(args.pressure_grade, args.imu_grade, config)
     from outrigger_sim.chrono.scm_engine import S9Engine
     from outrigger_sim.params import load_params
@@ -6140,6 +6201,17 @@ def run_level(args) -> Path:
 
         config = apply_controller_options(config, v5_options, params.actuator.max_speed_m_s,
                                           v5_options.valve_tau_s)
+    imu_tag = None
+    if imu_setting is not None:  # C-1: the A-type outputs after every other setting (chrono_t45_replay order)
+        from outrigger_sim.hydraulics.v5_options import controller_tag as _controller_tag  # noqa: PLC0415
+
+        imua_chrono = _imua_chrono()
+        config = imua_chrono.controller_config(imu_setting, config)
+        imu_tag = _controller_tag(v5_options, config)
+        imua_chrono.check_tag(args.case or "level", imu_tag, getattr(args, "expect_controller", None))
+        c2_meta[imua_chrono.IMU_SENSOR_KEY] = imua_chrono.imu_sensor_block(imu_setting)
+        sensor_meta["imu_a"] = {"raw_imu": imua_chrono.RAW_IMU_NOTE, "row_imu_grade": args.imu_grade,
+                                "attitude_sensor": imu_setting.sensor_config().to_meta()}
     # RV6 / FINAL (spec 430.5 / 431.3): the run-time controller must be the named one (fails before the model build;
     # after the v5 controller options, so that final_C4G2_P3 sees the ③ bound)
     expect = getattr(args, "expect_controller", None)
@@ -6245,7 +6317,12 @@ def run_level(args) -> Path:
         check_lock_window_meta(c2.config.two_pressure.to_meta(), v5_options,
                                params.actuator.max_speed_m_s, v5_options.valve_tau_s)
     # control D-1: IMU --imu-grade (10 ms samples), pressure / stroke --pressure-grade (WIKA A-10 normal default)
-    suite = SensorSuite(imu_cfg, leg_cfg, seed=args.seed)
+    if imu_setting is None:
+        suite = SensorSuite(imu_cfg, leg_cfg, seed=args.seed)
+    else:  # C-1: inclinometer on the error-free raw IMU (G-e), the row's leg sensors and seed
+        suite = imua_chrono.sensor_suite(imu_setting, leg_cfg, args.seed, IMU_SAMPLE_PERIOD_S)
+    imu_rec = None if imu_setting is None else imua_chrono.AttitudeRecorder(c2, IMU_SAMPLE_PERIOD_S)
+    imu_truth = None if imu_setting is None else imua_chrono.TruthRows(model, every)
     soil_rows: list[dict[str, Any]] = []
     phases: list[tuple[float, str]] = []
     t_loop0 = float(model.system.GetChTime())
@@ -6306,6 +6383,8 @@ def run_level(args) -> Path:
         soil_rows.append(row)
         if scm_nodes is not None:  # read-only node record (after this instant's rows)
             scm_nodes(float(meas.t_s))
+        if imu_rec is not None:  # C-1 attitude record (record only)
+            imu_rec(meas, command)
 
     c2_setup = {**c2_meta, "lifted_reapproach": lifted_reapproach_meta(config), "sensors": sensor_meta}
     run_meta = make_run_meta(params, engine.meta(), scenario=f"S9_P3b_{args.soil}_{args.pad_variant}",
@@ -6317,6 +6396,8 @@ def run_level(args) -> Path:
         def step_hook(engine_=None):
             step_rec(engine_)
             soil_event_rows(engine_)
+    if imu_truth is not None:  # C-1: the A-type truth rows after the existing hooks (read only)
+        step_hook = imua_chrono.chain_hooks(step_hook, imu_truth)
     res = run_closed_loop(engine, c2, suite, args.duration, run_meta=run_meta, on_control=observe,
                           command_delay_periods=0, placement=None, step_hook=step_hook)
     loop_wall = time.perf_counter() - t_run0
@@ -6335,6 +6416,13 @@ def run_level(args) -> Path:
         scm_nodes.snapshot(float(model.system.GetChTime()))  # end state
         scm_nodes_info = _record_or_error(lambda: scm_nodes.save(d / SCM_NODES_NAME))
     ctl_meta = c2.meta()
+    imu_record_file = None
+    if imu_setting is not None:  # C-1: controller_meta.imu_sensor and the attitude record (record only)
+        ctl_meta = imua_chrono.controller_meta(imu_setting, ctl_meta)
+        imu_record_file = imu_rec.write(
+            d, imu_truth.arrays(), setting=imu_setting, controller_tag=imu_tag,
+            identity={"runner": "run_S9", "engine": "SCM", "case": tag, "args": vars(args)},
+            F_min_N=float(c2.geometry.F_min_N))
     events = [(float(e.t_s), str(e.name)) for e in c2.events]
     limits = p3a_limits(params)
     tp_meta = ctl_meta.get("two_pressure") or {}
@@ -6413,6 +6501,9 @@ def run_level(args) -> Path:
                                            "keys": sorted(series), "rows": int(len(series["t_s"])),
                                            "law_locked_rule": LAW_LOCKED_RULE}}
     summary["loc_corrections"] = _record_or_error(lambda: loc_probe.meta(events))  # record only (cad 2026-11-11)
+    if imu_setting is not None:  # C-1 keys only on A-type rows: the run tag (as run_S8C) and the record file
+        summary["controller_tag"] = imu_tag
+        summary[imua_chrono.RECORD_FILE_KEY] = imu_record_file
     if code_files_p5k is not None:  # --las-candidate rows only (las_p5r4_k1_rules.md 5.2 code files)
         summary["code_files_at_start"] = code_files_p5k
     if scm_nodes_info is not None:  # case GIFs: key only with --record-scm-nodes
@@ -6707,6 +6798,7 @@ def build_parser() -> argparse.ArgumentParser:
     from outrigger_sim.control.touch_creep_option import add_touch_creep_argument  # noqa: PLC0415
 
     add_touch_creep_argument(lp)  # K-2: c2_setup.touch_creep / touch_creep_effective on every run
+    _imua_chrono().add_arguments(lp)  # C-1: --imu-model / --imu-gains (absent = no attribute, the run is unchanged)
     lp.add_argument("--creep-rule", choices=tuple(CREEP_RULES), default=argparse.SUPPRESS,
                     help="P3-4 creep rule (spec 433): current = sinkage rate over 1 s, a window_short row is not a "
                          "pass; legacy_0p2 = over 0.2 s, as the runs before 2026-11-05. Absent = current, no attribute")
