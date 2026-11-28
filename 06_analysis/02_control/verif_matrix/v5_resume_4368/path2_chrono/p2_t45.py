@@ -6,6 +6,13 @@
    in the same commit;
 3. output goes to the path 2 folder; path 1 output is never read;
 4. grades are applied by path 2 (p2_kinds.items_c5), not taken from the tool's summary.
+
+v5 paper A-type rules draft r14 (P2A, path 2): with ``--t45-provenance <file> --t45-provenance-sha256 <sha>``
+condition 1 is replaced by [정의 A-9] (a) HEAD blob ids of the two tool files = ``t45_blobs`` of the file, (b) the
+``f46b5ab..HEAD`` commit list of the two files = ``t45_commits``, (c) condition 2 (the 18-row regression) at the same
+HEAD as before; the A-9 limitation sentence is written in ``tool_gate.limitation``. Without the file: condition 1 as
+written. ``--imua-expected <file> --imua-expected-sha256 <sha>``: [정의 A-7] folder check (A-type tag and a block
+equal to ``chrono_c2`` by the [정의 A-2] JSON value equality); ``chrono_c2`` null = input error (exit 2).
 """
 from __future__ import annotations
 
@@ -152,17 +159,179 @@ def replay_rows(repo: Path, folders: list, out_dir: Path) -> dict:
             "criteria": (r["report"] or {}).get("criteria")}
 
 
+# v5 paper A-type rules draft r11 [정의 A-7] (P2A, path 2): path 2 does not replay T4 / T5 itself; it runs the
+# original tool (above). In imua mode (``--imua-expected <file>``) a C-5 folder goes to the tool only when its
+# ``result.json`` carries an A-type tag (``<436.8 C-5 tag>_IMUA``, exact) AND a ``controller_meta.imu_sensor`` block
+# equal to the ``chrono_c2`` cell; any other folder is not replayed and is listed with S-2 ("재생하지 않고 S-2").
+# The A-7 identity (no-substitution replay = recorded lower bound, rel 1e-12) is the tool's ``t4_0`` / settings
+# result, graded by p2_kinds.t45_items as for 436.8 rows.
+IMUA_TAGS = ("final_C4G2_LAS_K1_IMUA", "final_C4G2_P3_LAS_K1_IMUA")
+IMUA_CELL = "chrono_c2"
+
+
+def imua_cell(expected_path: Path) -> dict | None:
+    """The ``chrono_c2`` cell of the expected imu_sensor file (None if the file or the cell is missing)."""
+    if not expected_path.is_file():
+        return None
+    doc = json.loads(expected_path.read_text(encoding="utf-8"))
+    cell = doc.get(IMUA_CELL) if isinstance(doc, dict) else None
+    return cell if isinstance(cell, dict) else None
+
+
+def imua_folder_check(folder: Path, cell: dict | None) -> str | None:
+    """None when the folder may be replayed in imua mode, else the S-2 reason ([정의 A-7] 3rd sentence)."""
+    p = folder / "result.json"
+    if not p.is_file():
+        return "result.json missing"
+    res = json.loads(p.read_text(encoding="utf-8"))
+    tag = res.get("controller_tag")
+    block = (res.get("controller_meta") or {}).get("imu_sensor")
+    if tag not in IMUA_TAGS and block is None:
+        return f"no A-type tag and no imu_sensor block (tag {tag!r})"
+    if tag not in IMUA_TAGS:
+        return f"imu_sensor block without an A-type tag (tag {tag!r})"
+    if block is None:
+        return f"A-type tag {tag!r} without an imu_sensor block"
+    if cell is None:
+        return "expected chrono_c2 cell missing"
+    if not json_value_equal(block, cell):
+        return "imu_sensor block differs from chrono_c2 (preset / gains / sensor)"
+    return None
+
+
+def json_kind(v) -> str:
+    """r14 [정의 A-2] JSON type: object, array, string, number, boolean, null (a bool is never a number)."""
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "boolean"
+    if isinstance(v, (int, float)):
+        return "number"
+    if isinstance(v, str):
+        return "string"
+    if isinstance(v, (list, tuple)):
+        return "array"
+    if isinstance(v, dict):
+        return "object"
+    return "other"
+
+
+def json_value_equal(a, b) -> bool:
+    """r14 [정의 A-2] "JSON 값 같음": same JSON type; objects same key set and equal values (order free); arrays same
+    length and equal values per place; strings identical; numbers equal as numbers (1 = 1.0); booleans only equal
+    booleans (true != 1); null only equals null."""
+    ka, kb = json_kind(a), json_kind(b)
+    if ka != kb or ka == "other":
+        return False
+    if ka == "object":
+        return set(a) == set(b) and all(json_value_equal(a[k], b[k]) for k in a)
+    if ka == "array":
+        return len(a) == len(b) and all(json_value_equal(x, y) for x, y in zip(a, b, strict=True))
+    return a == b
+
+
+# ----------------------------------------------------------------- r14 [정의 A-9] (R4-A2 condition 1 at TA)
+A9_LIMITATION = ("TA의 T4/T5 재생 도구는 436.8 봉인 기준점 f46b5ab 뒤 v5-imua 쪽 5커밋으로 바뀌었다. 436.8 행에서 판정이 "
+                 "같다는 근거는 R4-A2 조건 2와 J-2c 비교이고, A형 행의 재생 동일성은 [정의 A-7]의 행별 하한 같음이다.")
+PROVENANCE_BLOBS_KEY = "t45_blobs"       # path 2 reading of "t45_provenance.json의 H_I blob id" (file -> blob id)
+PROVENANCE_COMMITS_KEY = "t45_commits"
+
+
+def git_lines(repo: Path, *args) -> list:
+    return [x for x in git(repo, *args).splitlines() if x]
+
+
+def tool_gate_a9(repo: Path, prov: dict) -> dict:
+    """[정의 A-9] (a) HEAD blob ids of the two tool files = ``t45_blobs`` of t45_provenance.json; (b) the commits of
+    ``git log --format=%H f46b5ab..HEAD -- <two files>`` = ``t45_commits`` (as a set, same count); (c), the regression
+    of condition 2 at HEAD, is run by ``main`` after this gate. Any miss = not ok (S-11 in t45_items)."""
+    head = git(repo, "rev-parse", "HEAD").strip()
+    blobs_want = prov.get(PROVENANCE_BLOBS_KEY) if isinstance(prov.get(PROVENANCE_BLOBS_KEY), dict) else {}
+    a = {}
+    for f in GATED_FILES:
+        got = git(repo, "rev-parse", f"HEAD:{f}").strip()
+        a[f] = {"head_blob": got, "provenance_blob": blobs_want.get(f), "equal": got == blobs_want.get(f)}
+    commits = git_lines(repo, "log", "--format=%H", f"{BASE_COMMIT}..HEAD", "--", *GATED_FILES)
+    want = prov.get(PROVENANCE_COMMITS_KEY)
+    b_ok = (isinstance(want, list) and len(commits) == len(want) == len(set(want))
+            and set(commits) == {str(x).lower() for x in want})
+    files = {f: {"commits_since_base": len(git_lines(repo, "log", "--oneline", f"{BASE_COMMIT}..HEAD", "--", f)),
+                 "sha256": sha(repo / f), "gated": f in GATED_FILES} for f in GATED_FILES + RECORDED_FILES}
+    ok = all(x["equal"] for x in a.values()) and b_ok
+    return {"clause": "r14 [정의 A-9] (rev4 R4-A2 condition 1, TA replacement)", "head": head, "base": BASE_COMMIT,
+            "files": files, "a9": {"a_blobs": a, "b_commits": {"head": commits, "provenance": want, "equal": b_ok},
+                                    "c": "R4-A2 condition 2 regression at HEAD (block 'regression')"},
+            "limitation": A9_LIMITATION, "ok": ok}
+
+
+OPTIONS = ("--imua-expected", "--imua-expected-sha256", "--t45-provenance", "--t45-provenance-sha256")
+
+
+def split_options(a: list) -> tuple[list, dict]:
+    """(positional arguments, {option: value}) for :data:`OPTIONS`; an option may stand anywhere."""
+    rest, opts, i = [], {}, 0
+    while i < len(a):
+        if a[i] in OPTIONS:
+            if i + 1 >= len(a):
+                raise SystemExit(f"{a[i]} needs a value")
+            opts[a[i]] = a[i + 1]
+            i += 2
+            continue
+        rest.append(a[i])
+        i += 1
+    return rest, opts
+
+
+def sealed_file(opts: dict, name: str) -> tuple[Path | None, str | None]:
+    """r14 [정의 A-6]: (path, problem) of a sealed input given as ``--<name> <path> --<name>-sha256 <sha>``; the sha
+    is required and must be the raw sha256 of the file."""
+    if f"--{name}" not in opts:
+        return None, (f"--{name}-sha256 without --{name}" if f"--{name}-sha256" in opts else None)
+    p = Path(opts[f"--{name}"])
+    want = opts.get(f"--{name}-sha256")
+    if not p.is_file():
+        return p, f"{name}: file missing {p}"
+    if want is None:
+        return p, f"{name}: sealed sha256 not given ([정의 A-6])"
+    if sha(p) != want.lower():
+        return p, f"{name}: sha256 {sha(p)} != sealed {want}"
+    return p, None
+
+
 def main(argv=None):
-    """p2_t45.py <repo> <results_root> <out_dir> <case folder> [...]: gate + regression + replay."""
-    a = list(sys.argv[1:] if argv is None else argv)
+    """p2_t45.py <repo> <results_root> <out_dir> <case folder> [...] [--imua-expected <file> --imua-expected-sha256
+    <sha>] [--t45-provenance <file> --t45-provenance-sha256 <sha>]: gate (R4-A2 condition 1, or [정의 A-9] with the
+    provenance file) + regression + replay (imua: the A-7 folder check first). Exit 0 ok, 1 gate / regression /
+    mapping not ok, 2 input error (a sealed input missing or with another sha, chrono_c2 null)."""
+    a, opts = split_options(list(sys.argv[1:] if argv is None else argv))
+    imua_expected, p1 = sealed_file(opts, "imua-expected")
+    prov_path, p2 = sealed_file(opts, "t45-provenance")
+    cell = imua_cell(imua_expected) if imua_expected is not None and p1 is None else None
+    problems = [x for x in (p1, p2) if x]
+    if imua_expected is not None and p1 is None and cell is None:
+        problems.append("[정의 A-2]: expected cell chrono_c2 is null / missing (C-5 input error)")
+    if problems:
+        print(json.dumps({"tool": "p2_t45.py", "status": "input_error", "problems": problems, "out_sha256": None},
+                         ensure_ascii=False))
+        return 2
     repo, results_root, out_dir = Path(a[0]), Path(a[1]), Path(a[2])
     out_dir.mkdir(parents=True, exist_ok=True)
-    gate = tool_gate(repo)
+    gate = (tool_gate_a9(repo, json.loads(prov_path.read_text(encoding="utf-8"))) if prov_path is not None
+            else tool_gate(repo))
     doc = {"tool_gate": gate}
+    if prov_path is not None:
+        doc["t45_provenance"] = {"path": str(prov_path), "sha256": sha(prov_path)}
+    folders = [Path(x) for x in a[3:]]
+    if imua_expected is not None:
+        excluded = {str(f): why for f in folders if (why := imua_folder_check(f, cell)) is not None}
+        doc["imua"] = {"rule": "v5paper_imua_rules_draft_r14.md [정의 A-7] (P2A)", "expected": str(imua_expected),
+                       "expected_sha256": sha(imua_expected), "cell_found": True, "folders_given": len(folders),
+                       "not_replayed_S2": excluded}
+        folders = [f for f in folders if str(f) not in excluded]
     if gate["ok"]:
         doc["regression"] = regression(repo, results_root, out_dir)
-        if doc["regression"]["ok"] and a[3:]:
-            doc["replay"] = replay_rows(repo, [Path(x) for x in a[3:]], out_dir)
+        if doc["regression"]["ok"] and folders:
+            doc["replay"] = replay_rows(repo, folders, out_dir)
     p = out_dir / "t45_path2.json"
     data = json.dumps(doc, ensure_ascii=False, indent=1, default=str).encode("utf-8")
     p.write_bytes(data)
