@@ -62,10 +62,15 @@ Edition 9 implementation (436.9 판 9, not sealed; ``ed9_design/control_d1_rule/
 
 * Slot identity (closing 4.1, every place of its table): a G' slot and a held-out unit are
   ``rules.slot_id(source, slot)``; stage 5 and 8 assert one record per key-file line.
-* ``--rule-set`` (``census``, ``stage5``, ``heldout``, ``aa-candidates``; :data:`RULE_SETS`):
+* ``--rule-set`` (``census``, ``stage5``, ``heldout``, ``aa-candidates``, and since T9''
+  ``cases`` / ``l1ref``; :data:`RULE_SETS`; the gate ``t8`` of ``jp3_ed8_gate_judge.py`` too):
+  ``cases --rule-set ed9`` reads the ``run_v5 ed9_cases`` lines (C9'' run commit, ``_CM`` tags,
+  ``d1_settings``, the identity sidecar batch); ``l1ref --rule-set ed9`` the four L1 runs of
+  ``R79_D1_BATCH=ed9_l1ref`` (the ``_CM`` tags, the r79 ``d1_settings`` record, each run's
+  ``<stem>.d1_switch.json``, :func:`r79_batch_problems`).
   ``ed8`` = the T8'''' readings (default); ``ed8_j7a`` = ``ed8`` with the J7 closed list;
   ``ed9`` = the J7 closed list, the base-layer A/A pair (first candidate, no retry), the
-  same-shape candidate order and C-m lines: the run commit C9' (:data:`ED9_RUN_COMMIT`), the
+  same-shape candidate order and C-m lines: the run commit C9'' (:data:`ED9_RUN_COMMIT`), the
   ``_CM`` V0 and treatment tags, the ``d1_settings`` record and the batch sidecar
   (:func:`batch_switch_problems`), the ``ed9_*`` stage 5 batches, and the census V0 base of
   ``run_v5 ed9_census_v0`` (``census --v0 <its output> --v0-step-done <.done>``; exactly the
@@ -259,11 +264,18 @@ def _cm_tag(tag: str) -> str:
     return with_d1_median_tag(tag)
 
 
-ED9_RUN_COMMIT = "15d3a4a4f0d3244c242e98856d2228160d090b2d"
-"""Edition 9 run commit C9' candidate (C9 86121e8f plus the treated-arm batches ``ed9_keys`` /
-``ed9_t8`` / ``ed9_cases`` and the C-m-needs-soil gate, control ``control_r3_check/report.md``
-8 (a); every ``.done`` of the ed9 reading names it). A new run commit needs a new judge commit
-(this constant)."""
+ED9_RUN_COMMIT = "a756d5cc0d3656bc3fde6eabe9a33903310dcecb"
+"""Edition 9 run commit C9'' candidate (C9' 15d3a4a4 plus the C-m batch switch on the r79 path:
+``ed9_12a`` / ``ed9_12b`` / ``ed9_l1ref``, Q9-1 (a), user decision 2026-11-28; C9' added the
+treated-arm batches and the C-m-needs-soil gate to C9 86121e8f). Every ``.done`` of the ed9
+reading names it. A new run commit needs a new judge commit (this constant)."""
+ED9_CASES_BATCH = "ed9_cases"
+ED9_T8_BATCH = "ed9_t8"
+ED9_L1REF_BATCH = "ed9_l1ref"
+"""The edition 9 batches of ``cases``, the gate ``t8`` and ``l1ref`` (``run_v5.D1_MEDIAN_BATCHES``,
+``run_v5.ED9_R79_BATCHES``)."""
+D1_SWITCH_SUFFIX = ".d1_switch.json"
+"""``las_t3_dg3.D1_SWITCH_SUFFIX``: the batch sidecar of an r79 run (``<stem>.d1_switch.json``)."""
 ED9_SPEC_SHA256 = "<ED9_SPEC_SHA256>"
 """The sealed edition 9 rule document: **a placeholder** (no edition 9 rule is sealed yet). A
 reading whose spec is not 64 hex digits is a setting defect (audit M-7) unless the run asks
@@ -403,7 +415,8 @@ def ed8_identity(rule_set: RuleSet | None = None) -> Iterator[None]:
     def problems(row, expected, *, whole_options=True):
         found = (base_problems(row, expected, whole_options=whole_options)
                  + ed8_settings_problems(row, expected, whole_options=whole_options))
-        if whole_options:  # a run_v5 line (an r79 view carries no line record)
+        # a run_v5 line; an r79 view carries the line record only in a C-m reading (C9'')
+        if whole_options or rule_set.is_d1_median:
             found += d1_switch_problems(row, rule_set)
         return found
 
@@ -414,6 +427,8 @@ def ed8_identity(rule_set: RuleSet | None = None) -> Iterator[None]:
         if options.get("ed8_settings") is None and meta_switches is not None:
             options["ed8_settings"] = meta_switches
             out["hydraulic_options"] = options
+        if rule_set.is_d1_median:  # the r79 line record of C9'' (r79_sensor_screen)
+            out[D1_SETTINGS_KEY] = row.get(D1_SETTINGS_KEY)
         return out
 
     ed7.ED7_TAG, ed7.ED7_P3_OFF_TAG = rule_set.treatment_tags
@@ -1867,7 +1882,8 @@ def judge_cases(args: argparse.Namespace) -> dict:
     import jp3_ed7_judge as ed7
     import run_v5
 
-    step = gate.checked_step(args.step_done, [args.rows])
+    rule_set = RULE_SETS[args.rule_set]
+    step = gate.checked_step(args.step_done, [args.rows], rule_set.run_commit)
     rows = gate.read_rows(args.rows)
     wanted = [run_v5.job_key(job) for job in run_v5.ed8_batch_jobs(run_v5.ED8_CASES_BATCH)]
     _, problems = match_rows([json.loads(key) for key in wanted], rows)
@@ -1883,10 +1899,12 @@ def judge_cases(args: argparse.Namespace) -> dict:
     head_only = [row["job"] for row in good if row.get("head_only_declared")]
     if head_only:
         basis["setting_defects"].append(f"{len(head_only)} head-only lines")
-    identity = identity_defects(good)
+    identity = identity_defects(good, rule_set)
     if identity:
         basis["setting_defects"].insert(0, f"identity: {len(identity)} lines")
-    return {"rule": "jp3_remedy_spec_v8_rules.md 12 P8-2 (cases E / F), T8",
+    basis["setting_defects"] += batch_switch_problems(args.rows, ED9_CASES_BATCH, rule_set)
+    sections = "12 P9-2 (cases E / F)" if rule_set.is_d1_median else "12 P8-2 (cases E / F)"
+    return {"rule": rule_set.rule_text(sections),
             "inputs": {"rows": step}, "rows": len(rows), "identity_defects": identity,
             **{k: v for k, v in jp3.items() if k != "basis"},
             "status_basis": basis, "status": rules.status_of(basis)}
@@ -1899,13 +1917,14 @@ def judge_l1ref(args: argparse.Namespace) -> dict:
     """``l1ref``: the edition 7 reading (erratum 1 1-9) with the edition 8 names and tags."""
     import jp3_ed7_judge as ed7
 
+    rule_set = RULE_SETS[args.rule_set]
     if len(args.rows) != len(L1_RUNS):
         raise NotJudgeable(f"{len(args.rows)} --rows, the four L1 runs expected")
-    step = gate.checked_step(args.step_done, list(args.rows))
+    step = gate.checked_step(args.step_done, list(args.rows), rule_set.run_commit)
     saved = ed7.L1_RUNS
     ed7.L1_RUNS = dict(L1_RUNS)
     try:
-        with ed8_identity():
+        with ed8_identity(rule_set):
             report = ed7.judge_l1ref(list(args.rows), step)
     except ed7.SettingDefect as exc:
         raise SettingDefect(str(exc)) from exc
@@ -1913,8 +1932,29 @@ def judge_l1ref(args: argparse.Namespace) -> dict:
         raise NotJudgeable(str(exc)) from exc
     finally:
         ed7.L1_RUNS = saved
-    report["rule"] = "jp3_remedy_spec_v8_rules.md 8 l1ref (edition 7 erratum 1 1-9), T8"
+    sidecar_problems = [problem for path in args.rows
+                        for problem in r79_batch_problems(path, ED9_L1REF_BATCH, rule_set)]
+    if sidecar_problems:  # the edition 9 batch record of each L1 run (las_t3_dg3 sidecar)
+        report["status_basis"]["setting_defects"] += sidecar_problems
+        report["status"] = rules.status_of(report["status_basis"])
+    report["rule"] = rule_set.rule_text("8 l1ref (edition 7 erratum 1 1-9)")
     return report
+
+
+def r79_batch_problems(path: Path, batch: str, rule_set: RuleSet) -> list[str]:
+    """Edition 9 (C9''): an r79 run of a C-m reading has the ``las_t3_dg3`` sidecar
+    ``<stem>.d1_switch.json`` naming ``batch`` with C-m on (the edition 8 reading checks
+    nothing: its runs have none)."""
+    if not rule_set.is_d1_median:
+        return []
+    sidecar = Path(path).with_name(Path(path).stem + D1_SWITCH_SUFFIX)
+    if not sidecar.is_file():
+        return [f"{sidecar.name} missing (the batch and C-m record of the r79 run)"]
+    record = json.loads(sidecar.read_text(encoding="utf-8"))
+    if record != {"batch": batch, "d1_median": True}:
+        return [f"{sidecar.name}: batch {record.get('batch')!r}, "
+                f"d1_median {record.get('d1_median')!r}"]
+    return []
 
 
 # ------------------------------------------------------------------------------ edition 9 lists
@@ -1998,10 +2038,10 @@ def _parser() -> argparse.ArgumentParser:
     l1ref.add_argument("--step-done", type=Path, required=True)
     candidates = commands.add_parser("aa-candidates")
     candidates.add_argument("--keys", type=Path, required=True)
-    for command in (census, stage5, heldout, candidates):
+    for command in (census, stage5, heldout, candidates, cases, l1ref):
         command.add_argument("--rule-set", choices=sorted(RULE_SETS), default=DEFAULT_RULE_SET,
                              help="A/A pairing and J7 reading (edition 9 design; default ed8)")
-    for command in (census, stage5, heldout):
+    for command in (census, stage5, heldout, cases, l1ref):
         command.add_argument("--design-reading", action="store_true",
                              help="a pre-seal measurement of a reading whose spec_sha256 is a "
                                   "placeholder (refused on a sealed spec; audit M-7)")

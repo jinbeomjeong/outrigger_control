@@ -314,9 +314,11 @@ C8_TO_ED9_RUN_PATH_CHANGES = frozenset({
     "03_src/outrigger_sim/control/c2.py", "03_src/outrigger_sim/control/two_pressure.py",
     "03_src/outrigger_sim/hydraulics/v5_options.py",
     "04_scripts/04_hydraulic/coupled/run_v5.py",
-    "04_scripts/04_hydraulic/coupled/verdict_runs.py"})
+    "04_scripts/04_hydraulic/coupled/verdict_runs.py",
+    "04_scripts/04_hydraulic/coupled/las_t3_dg3.py",
+    "04_scripts/03_control/s8/r79_sensor_screen.py"})
 """Audit M-6 (b): the run path files C8 -> the edition 9 run commit changes (C-m, the batch
-switch, the treated-arm batches, the C-m-needs-soil gate)."""
+switch, the treated-arm batches, the C-m-needs-soil gate, the r79-path switch of C9'')."""
 
 
 def _git_lines(*args: str) -> list[str]:
