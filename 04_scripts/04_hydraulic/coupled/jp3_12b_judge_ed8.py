@@ -33,6 +33,16 @@ exit    status              meaning
 3       ``error``           a tool error
 ======  ==================  ====================================================================
 
+Edition 9 (user decision 2026-11-29): ``--rule-set ed9`` (default ``ed8``) reads the r79 runs
+of the edition 9 run commit (``jp3_ed8_judge.RULE_SETS["ed9"]``: C9'' for every
+``--step-done``, the ``_CM`` tags, the r79 ``d1_settings`` record, ``ED9_SPEC_SHA256`` as the
+sealed spec of ``decide`` and :data:`RULE_ED9`) and first checks the spec seal
+(``--design-reading`` for a placeholder spec; not for the ``four-case`` record) and every run
+file's ``las_t3_dg3`` sidecar (:data:`BATCH_OF_OPTION`); a problem is a ``setting_defect``
+report (exit 2) with nothing judged. Before the seal an edition 9 ``decide`` stays
+``setting_defect`` (``spec_v7_is_sealed`` false: no file has the placeholder's sha256). The
+edition 8 reading is unchanged.
+
 Usage (dynamics-dev ``python.exe -I -B``, the judge worktree root), e.g.
   python -I -B 04_scripts/04_hydraulic/coupled/jp3_12b_judge_ed8.py decide --selection <x11>
       --selection-sha256 <sha> --vbk0 b1=<VBKN0_b1.json> --vbk0-t4h b1=<folder> ...
@@ -67,20 +77,42 @@ P814_PLAN_SHA256 = "99e506534669f4779dd4f44c31b90836b4f5f23a955bae374c83afc82597
 STALL_ARRAYS = ("t_s", "phase", "motor_stroke_m")
 
 
+RULE_ED9 = f"{ed8.ED9_RULE_DOCUMENT} 8 (T-JR-12b = edition 7 6.4, P-pred of edition 6 6.4)"
+"""The ``rule_allow_k`` of an edition 9 decision, made from ``jp3_ed8_judge.ED9_RULE_DOCUMENT``
+(audit ``audit_c9c`` M-5: the seal changes that one constant only)."""
+BATCH_OF_OPTION = {"--vbk0": "ed9_12b", "--vbk": "ed9_12b", "--runs": "ed9_12b",
+                   "--l1-reference": "ed9_l1ref"}
+"""Edition 9: the r79 run file options and the batch each run must name (the VBKN0 / VBKN
+blocks and the grade-judge runs of T-JR-12b, the L1 references; ``las_t3_dg3`` sidecar)."""
+
+
+def _reading_constants(rule_set: ed8.RuleSet) -> tuple[str, str, str]:
+    """(run commit, sealed spec sha256, rule text) of a reading: the edition 8 ones (C8, spec v8)
+    or the rule set's (``ed9``: C9'', the ``ED9_SPEC_SHA256`` placeholder until the seal, so an
+    edition 9 ``decide`` stays ``setting_defect`` before it)."""
+    if not rule_set.is_d1_median:
+        return gate.RUN_COMMIT, gate.SPEC_V8_SHA256, RULE
+    return rule_set.run_commit, rule_set.spec_sha256, RULE_ED9
+
+
 @contextlib.contextmanager
-def edition_8() -> Iterator[None]:
-    """The edition 8 names inside the edition 7 wrapper (restored afterwards)."""
+def edition_8(rule_set: ed8.RuleSet | None = None) -> Iterator[None]:
+    """The edition 8 names inside the edition 7 wrapper (restored afterwards); ``rule_set``
+    (default the edition 8 reading) gives the run commit, the sealed spec, the rule text and
+    the tags (``ed9``: C9'', ``_CM`` and the r79 ``d1_settings``)."""
     import jp3_ed7_judge as ed7
 
+    rule_set = rule_set or ed8.RULE_SETS[ed8.DEFAULT_RULE_SET]
+    run_commit, spec_sha256, rule = _reading_constants(rule_set)
     saved = {"SETTING_OF_ARM": judge7.SETTING_OF_ARM,
              "L1_SETTING_OF_ARM": judge7.L1_SETTING_OF_ARM, "RULE": judge7.RULE}
     saved_ed7 = (ed7.RUN_COMMIT, ed7.SPEC_V7_SHA256)
     judge7.SETTING_OF_ARM, judge7.L1_SETTING_OF_ARM = SETTING_OF_ARM, L1_SETTING_OF_ARM
-    judge7.RULE = RULE
-    ed7.RUN_COMMIT, ed7.SPEC_V7_SHA256 = gate.RUN_COMMIT, gate.SPEC_V8_SHA256
+    judge7.RULE = rule
+    ed7.RUN_COMMIT, ed7.SPEC_V7_SHA256 = run_commit, spec_sha256
     judge7._identity_json.cache_clear()
     try:
-        with ed8.ed8_identity():
+        with ed8.ed8_identity(rule_set):
             yield
     finally:
         for name, value in saved.items():
@@ -246,8 +278,10 @@ def _decision_problems(decision: dict, selection_sha: str, files: dict[str, Path
     return problems
 
 
-def load_blocks(selection: dict, files: dict[str, Path], folders: dict[str, Path]) -> dict:
-    """``jp3_12b_judge.load_lines`` of the VBKN0 blocks (the edition 8 names).
+def load_blocks(selection: dict, files: dict[str, Path], folders: dict[str, Path],
+                rule_set: ed8.RuleSet | None = None) -> dict:
+    """``jp3_12b_judge.load_lines`` of the VBKN0 blocks (the edition 8 names; the tags of
+    ``rule_set``).
 
     Raises:
         gate.NotJudgeable: A missing, repeated, error or other-setting line.
@@ -255,7 +289,7 @@ def load_blocks(selection: dict, files: dict[str, Path], folders: dict[str, Path
     import jp3_12b_judge as judge
 
     problems = judge.Problems()
-    with edition_8(), judge7.edition_7():
+    with edition_8(rule_set), judge7.edition_7():
         blocks = {block: judge.load_lines(path, folders[block], judge.block_keys(selection, block),
                                           "vbk0", problems)
                   for block, path in sorted(files.items())}
@@ -266,7 +300,9 @@ def load_blocks(selection: dict, files: dict[str, Path], folders: dict[str, Path
     return blocks
 
 
-def run_four_case(argv: list[str]) -> int:
+def run_four_case(argv: list[str], rule_set: ed8.RuleSet | None = None,
+                  markers: dict | None = None) -> int:
+    rule_set = rule_set or ed8.RULE_SETS[ed8.DEFAULT_RULE_SET]
     parser = argparse.ArgumentParser(prog="four-case")
     parser.add_argument("--p814-plan", type=Path, required=True)
     parser.add_argument("--selection", type=Path, required=True)
@@ -284,20 +320,25 @@ def run_four_case(argv: list[str]) -> int:
         print(json.dumps({"status": "not_judgeable", "reason": f"{args.out} exists"}))
         return gate.EXIT_STOP
     try:
-        record = {"status": "written", **four_case_inputs_and_record(args)}
+        record = {"status": "written", **four_case_inputs_and_record(args, rule_set)}
     except gate.SettingDefect as exc:
         record = {"status": "setting_defect", "reason": str(exc)}
     except gate.NotJudgeable as exc:
         record = {"status": "not_judgeable", "reason": str(exc)}
     record["code_identity"] = gate.code_identity()
+    record.update(markers or {})
     with args.out.open("x", encoding="utf-8") as handle:
         json.dump(record, handle, indent=1)
     print(json.dumps({"status": record["status"], "out": str(args.out)}))
     return gate.EXIT_PASS if record["status"] == "written" else gate.EXIT_STOP
 
 
-def four_case_inputs_and_record(args: argparse.Namespace) -> dict:
-    """The checked inputs of ``four-case`` and the record (status written)."""
+def four_case_inputs_and_record(args: argparse.Namespace,
+                                rule_set: ed8.RuleSet | None = None) -> dict:
+    """The checked inputs of ``four-case`` and the record (status written; the run commit and
+    the tags of ``rule_set``, the edition 8 reading by default)."""
+    rule_set = rule_set or ed8.RULE_SETS[ed8.DEFAULT_RULE_SET]
+    run_commit = _reading_constants(rule_set)[0]
     plan_input = gate.pinned_input(args.p814_plan, P814_PLAN_SHA256, "p814_plan")
     selection_input = gate.pinned_input(args.selection, args.selection_sha256, "selection")
     files, folders = _block_paths(args.vbk0), _block_paths(args.vbk0_t4h)
@@ -307,7 +348,7 @@ def four_case_inputs_and_record(args: argparse.Namespace) -> dict:
         raise gate.NotJudgeable("decision record or a VBKN0 block file missing")
     problems = []
     for done in args.step_done:
-        problems += gate.step_output_problems(done, [])
+        problems += gate.step_output_problems(done, [], run_commit)
     step_folders = [json.loads(done.read_text(encoding="utf-8-sig")).get("folder")
                     for done in args.step_done if done.is_file()]
     for path in [*files.values(), *folders.values(), args.selection]:
@@ -319,7 +360,7 @@ def four_case_inputs_and_record(args: argparse.Namespace) -> dict:
         raise gate.SettingDefect(f"inputs: {problems}")
     selection = json.loads(args.selection.read_text(encoding="utf-8"))
     plan = json.loads(args.p814_plan.read_text(encoding="utf-8"))
-    blocks = load_blocks(selection, files, folders)
+    blocks = load_blocks(selection, files, folders, rule_set)
     record = four_case_record(plan_cases(plan), selection, blocks, decision)
     record["inputs"] = {"p814_plan": plan_input, "selection": selection_input,
                         "decision": {"path": str(args.decision),
@@ -327,12 +368,63 @@ def four_case_inputs_and_record(args: argparse.Namespace) -> dict:
     return record
 
 
+@contextlib.contextmanager
+def marked_reports(markers: dict) -> Iterator[None]:
+    """Audit ``audit_c9c`` M-5: every document ``jp3_12b_judge.main`` writes (``_write_new``:
+    a command's record and a ``Stop`` record) gets the reading marks
+    (``jp3_ed8_judge.reading_markers``); nothing changes without marks. The edition 7
+    wrapper's step-record stop report carries none."""
+    import jp3_12b_judge as judge
+
+    if not markers:
+        yield
+        return
+    original = judge._write_new
+
+    def write_marked(path: Path, document: dict) -> str:
+        return original(path, {**document, **markers})
+
+    judge._write_new = write_marked
+    try:
+        yield
+    finally:
+        judge._write_new = original
+
+
+def _stop_before_judging(argv: list[str], problems: list[str], markers: dict) -> int:
+    """A ``setting_defect`` report (the edition 7 wrapper's step-record form) and exit 2;
+    nothing is judged."""
+    out = Path(argv[argv.index("--out") + 1]) if "--out" in argv else None
+    if out is not None and not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open("x", encoding="utf-8") as handle:
+            json.dump({"status": "setting_defect", "reason": "edition 9 reading",
+                       "setting_defects": problems, "command": argv[0] if argv else None,
+                       "code_identity": gate.code_identity(), **markers}, handle, indent=1)
+        print(json.dumps({"status": "setting_defect", "out": str(out)}))
+    return gate.EXIT_STOP
+
+
 def main(argv: list[str] | None = None) -> int:
+    """``--rule-set ed8 | ed9`` and ``--design-reading`` (edition 9, user decision
+    2026-11-29) are read here; ``ed9`` checks the spec seal and the r79 batch sidecars before
+    anything is judged (``four-case``, a record, takes the sidecar check only)."""
     argv = list(sys.argv[1:] if argv is None else argv)
     try:
-        if argv and argv[0] == "four-case":
-            return run_four_case(argv[1:])
-        with edition_8():
+        try:
+            argv, name, is_design = ed8.split_reading_options(argv)
+        except SystemExit as exc:
+            return int(exc.code or 0)
+        rule_set = ed8.RULE_SETS[name]
+        markers = ed8.reading_markers(rule_set, is_design)
+        is_record = bool(argv) and argv[0] == "four-case"
+        problems = ed8.r79_reading_problems(argv, rule_set, is_design, BATCH_OF_OPTION,
+                                            is_judgement=not is_record)
+        if problems:
+            return _stop_before_judging(argv, problems, markers)
+        if is_record:
+            return run_four_case(argv[1:], rule_set, markers)
+        with edition_8(rule_set), marked_reports(markers):
             return judge7.main(argv)
     except Exception:  # noqa: BLE001 - every unexpected exception is a tool error (exit 3)
         traceback.print_exc()
