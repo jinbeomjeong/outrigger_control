@@ -1,0 +1,1 @@
+{"status": "ok", "lines": 7, "error_lines": 0, "problems": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\scan_same_shape_off.json"}

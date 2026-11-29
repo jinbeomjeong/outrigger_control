@@ -1,0 +1,22 @@
+{
+  "plugin": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\d1_prerun\\phase8_checks\\t9ppp_plugin\\t9ppp_sealed_spec.py",
+  "plugin_sha256": "137e1d537f32ac3214ae032623c3e7ba3399c613b427ffca052a9b8189fe831c",
+  "runs": [
+    {
+      "name": "t9g_plain",
+      "worktree": "ed9-t9g",
+      "head": "b59f5b90002568907e0c563fa96eb8918a83c821",
+      "plugin": false,
+      "exit": 0,
+      "last_line": "109 passed in 60.06s (0:01:00)"
+    },
+    {
+      "name": "t9g_t9ppp",
+      "worktree": "ed9-t9g",
+      "head": "b59f5b90002568907e0c563fa96eb8918a83c821",
+      "plugin": true,
+      "exit": 0,
+      "last_line": "109 passed in 54.89s"
+    }
+  ]
+}

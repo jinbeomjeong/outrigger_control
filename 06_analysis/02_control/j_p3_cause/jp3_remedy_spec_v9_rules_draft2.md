@@ -1,6 +1,6 @@
 # 436.9 J-P3 보완 설계 명세 판 9 — 규칙 S9-R (봉인 전 초안 2)
 
-작성: control-expert, 2026-11-29. **상태: 봉인 전 초안 2(판정 아님).** 봉인할 때 파일 이름은 `jp3_remedy_spec_v9_rules.md`로 한다. T9″ 상수 `ED9_RULE_DOCUMENT`(`jp3_ed8_judge.py` 283행)에 적힌 이름과 같다. 12b `RULE_ED9`는 이 상수에서 파생된다(감사 M-5 반영, 11.2). 7단계 기록 커밋(S9-C) 때 채우는 값은 11.3 목록이고, 봉인 전에 채우는 값은 14절 목록이다.
+작성: control-expert, 2026-11-29. **상태: 봉인 전 초안 2(판정 아님), 문면 정정 1·2 반영.** 봉인할 때 파일 이름은 `jp3_remedy_spec_v9_rules.md`로 한다. T9″ 상수 `ED9_RULE_DOCUMENT`(`jp3_ed8_judge.py` 285행, T9″ `b59f5b90` 기준(`f99d65a6`와 같은 행); `340c3622`에서는 283행)에 적힌 이름과 같다. 12b `RULE_ED9`는 이 상수에서 파생된다(감사 M-5 반영, 11.2). 7단계 기록 커밋(S9-C) 때 채우는 값은 11.3 목록이고, 봉인 전에 채우는 값은 14절 목록이다.
 - **고정 시점(감사 `audit_c9c` M-1)**: 이 초안의 7.5.1(C9″ 재현의 봉인 조건)은 C9″ R3 재현 러너를 띄우기 전에 고정한다. 메인이 커밋하거나 sha·시각을 decision_log에 적는다. 재현 결과를 본 뒤 7.5.1을 고치지 않는다.
 
 | 개정 | 날짜 | 근거 | 요지 |
@@ -8,6 +8,8 @@
 | 초안 0 | 2026-11-28 | 판 8 종료 판정서 4절, decision_log 835행 판 9 줄, ed9 설계 입력 8개, 구현 보고 1~3, R3 전 감사 둘, R3 대조 상태, R4 등록부 | 첫 초안(`jp3_remedy_spec_v9_rules_draft.md` sha256 `75f3942745a48c4c9482827763787f3d83b702dd3697c67fbf6e106cbf267649`) |
 | 초안 1 | 2026-11-29 | decision_log 835행 Q9-1~Q9-5 결정, 836행 2026-11-29 결정, 구현 4·5차 | C9″·T9″ → T9‴, r79 배치, 12a 입력 = r79, 봉인 전 2(x1~x4), `full_config`(`jp3_remedy_spec_v9_rules_draft1.md` sha256 `3508a2e3e3add2d951ece68014f8aa6d945a4aa7cd6d3a00867842eb961588d1`) |
 | 초안 2 | 2026-11-29 | C9″ 실행 전 감사 `ed9_design/audit_c9c/report.md`(sha256 `fa4364eecb6e66e3ef140f8e947962a8ea882fa0261af058971f4f5c5e8c0b0a`, 차단 1·수정 6·기록 9), decision_log 836행 "감사 `audit_c9c` 처리 결정"과 Q9-10 (가) | x4 제외 키에 조건부 `run_commit`(B-1), 11.1 Q9-11 표를 verif 판단으로 보완(M-2·M-3·M-4·M-6, R-3), 4절 12b 순서 문장(M-3), l1ref 줄 수·키 집합을 판정 항목으로(M-6), 12a·12b 보고 표지·`RULE_ED9` 파생(M-5)과 T9″ 다시 고정(새 sha 자리표시), 경로 2 자기 러너(R-9), 14절 키 파일 sha 자리, Q9-10·Q9-11 닫음 |
+| 초안 2 정정 1 | 2026-11-29 | 재감사 3 `ed9_design/audit_c9c/report_3.md`(sha256 `f761a2f5f56d46e98bd02349f05abbab94d278a002ffdbde3a39ddb1246ac1cb`, B3-1·R3-2·M3-2), 재감사 2 `report_2.md`(`c0f20e990a4f8a798b0aa49751d269f916539f98ff3b975acc1e4970f0b09926`, R2-6·R2-7), 구현 7차 `d1_prerun/impl_report_7.md`(`d6fd290ceb09bc338711a514c8a7adfc6494e0f40751dfa01f1b07f0166f9671`)·8차 `impl_report_8.md`(`f8bd36cf4b57ed7b58a8501a2d5ebad1f0b8742fc296c51a218e1965a836ff18`), decision_log 836행 사용자 결정 B3-1·M3-1(파일 sha `1cf2fccac0024ed47760f127e1967aabc875feba0b26eb3fd22de5c7d7ba37a9`, 정정 작성 시점) | **7.5.1 바이트 불변.** 새 7.5.2(R3 재시도 판 대응), 7.5.1 밖 첫 Root 인용을 r2로(스캔 범위·부록 C는 두 Root), O9-35·O9-36·13.2 24, 11.1 `step_check` 출력 규칙, 11.2 T9″ 이력, Q9-14 닫음, T9″ 판정 코드 행 번호 갱신. 정정 전 사본 `history/jp3_remedy_spec_v9_rules_draft2_9d41c70b.md`(sha256 `9d41c70bb6e44b4ff2f694c2e53c6bddbcf6048fa886896e7b65673603aa9522`) |
+| 초안 2 정정 2 | 2026-11-29 | 구현 9차 `d1_prerun/impl_report_9.md`(sha256 `49cddd392b2a1455dc7c260159b43bfe69eb719160c7555d208e62d4d1032665`, 6절 주 (b), 9절 확인 필요 2·3), 재감사 2 R2-2·R2-3·R2-5 | **7.5.1 바이트 불변.** 7.5.2에 명령표 판독(판정은 보고 `status`로, c8 예외 불인정, R4 종료 1은 x4가 판정)과 R4 출력 `r4_b59f5b90`, 11.2·14절 T9″ 현행 `b59f5b90`(`f99d65a6` 대체), 11.1·12.1 `step_check` 사용 시점 sha·`--no-clobber`, 4절·8절 12b 순서 풀어 씀, 8절 보고 표지 문장 정정, P9-4·부록 B 시험 수, 부록 B c8 행, 부록 C 추가, O9-37. 정정 전 사본 `history/jp3_remedy_spec_v9_rules_draft2_bf4fe729.md`(sha256 `bf4fe72951e71cfeaba5b9fa665579bdd49517cee62739a22e7d4749a79781ff`) |
 
 ## 머리말
 
@@ -47,11 +49,14 @@
 | `stats_register/report.md`(+ `ed9_register.json` `7c1a8fb0…`) | `411e7b1446320623298dd5bed03a5bd731366aafd8f72e8d6898e91b1a5b43c9` | R4 봉인값, P9-D1-5·6 행, 4절 봉인 문안 |
 | `d1_prerun/impl_report.md`·`_2.md`·`_3.md` | `0ee87231…`, `87e0479e…`, `c14e33aa737220f7f68e9863f8940201308aca2cbdf2246f5438f8a631e3cfd5` | 구현 1~3차(C9′ `15d3a4a4`, T9′ `c79b009a`) |
 | `d1_prerun/impl_report_4.md`·`_5.md`·`_6.md` | `4dd254404dc7ca00dce10d5684a2a77c2a98cb30268b964b2913ae6a392e126a`, `bbd99e3ca3f4c7e37d2c92430b3c92c5c8b9ff66035319f0a4dd35acead4e077`, `ade14f26b7f9b525b61a7ce1e1a22ec7a036c3d13f5d822902af1921bf65f465` | 구현 4차(C9″ `a756d5cc`, Y9 도구), 5차(T9″ `340c3622`, 12a·12b 연결, r79 러너, `full_config`), 6차(r79 1키 건식) |
-| `d1_prerun/impl_report_7.md`(생기는 대로) | (메인 기입) | 감사 `audit_c9c` 처리 구현(B-1·M-2~M-6), T9″ 다시 고정 |
+| `d1_prerun/impl_report_7.md`·`_8.md` | `d6fd290ceb09bc338711a514c8a7adfc6494e0f40751dfa01f1b07f0166f9671`, `f8bd36cf4b57ed7b58a8501a2d5ebad1f0b8742fc296c51a218e1965a836ff18` | 구현 7차(감사 `audit_c9c` 처리 B-1·M-2~M-6, T9″ `fda4a990`, 대체됨), 8차(재감사 2 B2-1 처리, T9″ `f99d65a6`, 구현 9차가 대체) |
+| `d1_prerun/impl_report_9.md` | `49cddd392b2a1455dc7c260159b43bfe69eb719160c7555d208e62d4d1032665` | 구현 9차(재감사 3 M3-1 (가) 시험, 6절 정정 명령표 — 7.5.2, `step_check --no-clobber`), T9″ `b59f5b90`(`ed9-t9g`) |
 | `audit_r3_prerun/report.md`·`report_2.md` | `9a68834281da10017045eec054c2eb67775aa45ef842c7459ac7f3db1aca5155`, `d59e384eb739893542f13316751b301345d73df2285c02812b0b759b22444aab` | R3 실행 전 감사(차단 2·수정 8 → 재감사 차단 0) |
 | `audit_c9c/report.md` | `fa4364ee…` | C9″·T9″·r79 러너·R3 재현 러너 실행 전 감사 |
+| `audit_c9c/report_2.md`·`report_3.md` | `c0f20e990a4f8a798b0aa49751d269f916539f98ff3b975acc1e4970f0b09926`, `f761a2f5f56d46e98bd02349f05abbab94d278a002ffdbde3a39ddb1246ac1cb` | 재감사 2(B2-1, M2-1, R2-6·R2-7), 재감사 3(B3-1 R3 재시도 Root, M3-1·M3-2, R3-2) |
 | `r3_runs/`(폴더 SUMS `a9ee60e06d7596cfb4d8b94032a94796217a4cee0c53a34311a65ffca9482ccb`, 185항목) | R4 `r4_c79b009a/ho_k_selection.json` `65617f1ca0e2dfceab8d990f6782f1c55f8beebbd164ab3883a89653021de895` | C9′ R3a·R3b·R3c 출력, 대조 c1~c9, R4(봉인값 원측정) |
-| `r3_runs_c9c/` | (봉인 전 2 뒤 메인 기입, 14절) | C9″ R3 재현, 대조 c1~c9·x1~x4, R4(새 T9″) |
+| `r3_runs_c9c_r2/` | (봉인 전 2 뒤 메인 기입, 14절) | C9″ R3 재현(재시도 판, 7.5.2), 대조 c1~c9·x1~x4, R4(새 T9″) |
+| `r3_runs_c9c/` | (기입 안 함) | C9″ R3 재현 첫 시도(중단). 어떤 대조·판정에도 쓰지 않고 보존한다(7.5.2, O9-35) |
 | `control_rules_draft/` | `k2_loss_trace.txt` `8b0c559d…`, `seal_shift_check.txt` `e7448add…`, `r3_status_only.txt` `598c058a…`, `provenance.json` | 사건 기준 +100 bar k2 손실 기전(부록 D), R3 상태만 읽기 |
 
 - 판 8 설계 근거(판 8 머리말 표)는 그대로 이어받는다.
@@ -68,7 +73,7 @@
 - **이 판은 판 8 5단계 결과를 모두 본 뒤 설계했다.** 본 것: 판 8 5단계 V0 1356줄과 슬롯별 A/A(원인 분석), 진단 1·2 trace, R1 스캔 건수, R2(Chrono ML 192 에피소드 + 24 베이스), 판 8 출력 재판정 스모크 건수, C9′ R3 대조 상태·건수, R4(V0 A/A 봉인 전 측정) 전부, 구현 4차 r79 1키 스모크 기록(VBN 한 줄의 켬·끔 해시 같음), 구현 6차 r79 1키 건식(l1ref `pass`, 감사 M-6 인용).
 - **G′ 처리 팔(VBN)은 판 8·판 9 어디서도 돌지 않았다.** census 1043키의 판 9 구성(C-m 켬) 처리 줄도 돌지 않았다. 판 8 4단계 관문 줄(t8 22쌍, cases 10줄, P8-5·8·15·16 키, l1ref)은 판 8 구성(C-m 끔)에서 본 행이다.
 - 그래서 census(5절)는 판 8과 같이 "표본 내 결정적 회귀 시험"이다. 통계적 확인은 held-out G′(7절)만이다. G′의 V0·A/A 쪽은 본 자료다(판 8 종료 2.1).
-- 오염 보고(O 목록): 13.0(O9-1~O9-34). O8-1~O8-52, O7-1~O7-27은 그대로 이어받는다.
+- 오염 보고(O 목록): 13.0(O9-1~O9-37). O8-1~O8-52, O7-1~O7-27은 그대로 이어받는다.
 
 ## 0. 요약
 | 항목 | 내용 |
@@ -76,7 +81,7 @@
 | 판 8 결과 | 5단계 멈춤으로 종료. 원인: 판정 도구 슬롯 키 결함, 가짜 D1 FAULT 3, 1회성 경고 J7 플립 8(판 8 종료 판정서) |
 | 판 9 제어기(사용자 결정) | 판 8 구성(판 8 3.1~3.8) + **C-m**(3.1). 모든 팔 공통(V0 포함, r79 경로 포함). 태그 `_CM` |
 | 실행 커밋 | **C9″ `a756d5cc0d3656bc3fde6eabe9a33903310dcecb`**(`ed9-c9c`, 잠김). run_v5 배치와 r79 배치에 C-m 스위치 |
-| 판정 커밋 | **T9″ `<S9R_T9PP_COMMIT>`**(감사 M-5·M-6 반영판, C9″ 직계 자식; 판정 도구 변경 포함, Q9-1 (a) 예외로 따로 감사; 앞 판 `340c3622`을 대체) → 봉인 뒤 **T9‴** = 상수만(11.2) |
+| 판정 커밋 | **T9″ `<S9R_T9PP_COMMIT>`**(감사 M-5·M-6 반영판, C9″ 직계 자식; 판정 도구 변경 포함, Q9-1 (a) 예외로 따로 감사; 앞 판 `340c3622`·`fda4a990`·`f99d65a6`을 대체, 11.2) → 봉인 뒤 **T9‴** = 상수만(11.2) |
 | 봉인 전 재현 | C9′에서 잰 R3·R4를 C9″·T9″에서 다시 돌려 x1~x4로 대조한다(봉인 전 2). 같아야 7.5 봉인값을 그대로 쓴다. 다르면 봉인하지 않고 멈춰 원인을 가린다(Q9-10 (가)) |
 | 슬롯 키 | (원천, 슬롯) |
 | J7 | 닫힌 목록 {`WARN_D1_IMU_GYRO_MISSING`, `WARN_D1_IMU_INPUT_MISSING`}은 J7을 세는 모든 비교에서 기록 |
@@ -197,7 +202,7 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 | 순서 | 단계 | 커밋 | 판정/기록 | 멈춤 |
 |---|---|---|---|---|
 | 봉인 전 1 | (끝남) C9′ 측정: R3a·R3b·R3c, 대조 c1~c9, R4 | C9′ `15d3a4a4`·T9′ `c79b009a` | 봉인 전 확인값의 원측정(F9-14·F9-15) | 끝남 |
-| 봉인 전 2 | **C9″ 재현**(7.5.1): C9″에서 R3a·R3b·R3c, 스캔, 대조 c1~c9, T9″에서 R4, 그리고 C9′ 결과와 x1~x4 대조. 시작 전에 이 초안의 7.5.1을 고정한다(M-1) | C9″ `a756d5cc`·T9″ `<S9R_T9PP_COMMIT>` | 봉인 전 확인값(봉인 조건) | x1~x4 중 하나라도 identical 아님, c1~c9 상태가 C9′와 다름 → 봉인하지 않고 멈춰 원인 규명(Q9-10 (가)) |
+| 봉인 전 2 | **C9″ 재현**(7.5.1, 출력 루트·러너는 재시도 판 대응 7.5.2): C9″에서 R3a·R3b·R3c, 스캔, 대조 c1~c9, T9″에서 R4, 그리고 C9′ 결과와 x1~x4 대조. 시작 전에 이 초안의 7.5.1을 고정한다(M-1) | C9″ `a756d5cc`·T9″ `<S9R_T9PP_COMMIT>` | 봉인 전 확인값(봉인 조건) | x1~x4 중 하나라도 identical 아님, c1~c9 상태가 C9′와 다름 → 봉인하지 않고 멈춰 원인 규명(Q9-10 (가)) |
 | 0 | **S9-R 봉인**(verif 봉인 전 감사 차단 0, T9″ 예외 감사 차단 0) | master | – | 차단 > 0, 봉인 전 2 미완 |
 | 2 | 실행 커밋 = C9″ `a756d5cc0d3656bc3fde6eabe9a33903310dcecb`(고정) | – | – | 교체는 사용자 승인 뒤에만. 교체하면 봉인 전 2(재현)와 7.5부터 다시 |
 | 3 | 판정 커밋 T9‴(11.2, 상수만) + **R4 재현**(P9-11) + verif 감사 | T9‴ | 판정(관문) | 감사 차단 > 0, 범위 밖 변경, R4 재현 불일치 |
@@ -210,8 +215,11 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 | 10 | T-JR-12b(8절) | C9″ r79 `ed9_12b`, T9‴ | 판정 | 같음 |
 - 판정 실패는 멈추고 묻는다. 재실행하지 않는다.
 - 단계마다 새 출력 경로, 있으면 거부한다. 출력은 `j9_runs/a756d5cc/` 아래 단계 이름 `_a1` 폴더다. 실패한 단계를 사용자 승인으로 다시 돌리면 `_a2` 꼴 새 경로를 쓰고 실패 폴더는 지우지 않고 공개한다(R3 재시도 규칙 꼴, decision_log 835).
-- 단계 선후: 각 단계는 앞 단계 `.done`을 `step_check --form step_ed9`(11.1)로 확인한 뒤에 띄운다. 메인은 단계마다 대상 `.done` sha와 `step_check` 종료 코드를 파일로 남긴다.
-- **12b 순서**: `12b_plan` → `12b_vbkn0`(b1·b2), `12b_vbkn0_b4` → 판정 `decide` → `12b_vbkn`. `12b_vbkn`은 `decide` 기록 파일과 그 sha를 러너 인자로 받고(status `decided`가 아니면 시작 거부), **`12b_vbkn` `.done`이 그 decision sha를 담는다**(감사 M-3). 판정 도구는 decide → vbkn 순서를 보지 않으므로 이 `.done` 기록이 순서의 증거다.
+- 단계 선후: 각 단계는 앞 단계 `.done`을 `step_check --form step_ed9`(11.1)로 확인한 뒤에 띄운다. 메인은 단계마다 대상 `.done` sha와 `step_check` 종료 코드를 파일로 남긴다(새 경로·있으면 거부·도구 sha는 사용 시점 기록, 11.1).
+- **12b 순서**: `12b_plan` → `12b_vbkn0`(b1·b2) → 판정 `decide` → (`decide`가 `needs_b4`이면 `12b_vbkn0_b4` → 판정 `decide`를 새 출력 경로로 다시) → `12b_vbkn`.
+  - `12b_vbkn0_b4`는 status `needs_b4`인 decision 파일과 그 sha를, `12b_vbkn`은 status `decided`인 decision 파일과 그 sha를 러너 인자(`-DecisionFile`·`-DecisionSha256`)로 받는다. sha 다름·파일 없음·다른 status·run 블록 ≠ decision `blocks`면 종료 3으로 시작을 거부한다(`common_r79_ed9.ps1` `Read-DecisionRecord`, 재감사 2 R2-3).
+  - **두 단계의 `.done`이 받은 decision의 경로·sha·status·blocks·파일 시각을 담는다**(감사 M-3). 판정 도구는 decide → vbkn 순서를 보지 않으므로 이 `.done` 기록이 순서의 증거다.
+  - 기록(재감사 2 R2-3): b4 블록의 runs 템플릿(`VBKN0_b4`·`VBKN_b4`의 키·plan 경로)은 아직 없다. 없으면 블록 대조가 종료 3으로 막으므로 거짓 통과는 없다. `needs_b4`가 나오면 그때 템플릿을 만들고 그 sha를 단계 기록에 남긴다. 판정 도구는 decide → vbkn 순서를 보지 않으므로 이 `.done` 기록이 순서의 증거다.
 - G′ 처리 팔(VBN 339)은 8단계 전에 돌지 않는다. census 처리 줄은 6단계 전에 돌지 않는다.
 - census 실패면 S9-C를 하지 않고 판 9는 멈춘다. G′ 처리 팔은 돌지 않았으므로 G′ 키는 다음 판에도 VBN 미관측이다.
 
@@ -221,7 +229,7 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 - 판 8 5.1 표 그대로다: C-J 388(VBN 100 + LSN1~4 각 72), C-S 460(10설정 × 46, 판정 4설정 184), C-D 24(D 12키 × {VBN, VBNslow}), C-G 171, 합계 1043.
 - 키 파일: `ed8_design/keys_seal_41e107e9/census_keys_ed8.json`(sha256 `278b332f…`, C9″ 상수와 같음). 처리 줄은 `ed9_keys --jobs-file <이 파일>`(C-m 켬, 태그 `_CM_ED8`)이다.
 - **V0 기준(비대칭)**
-  - C-J·C-S: **5단계 재생의 `ed9_census_v0` 줄**(C-m 켬, 100 job). T9‴ `census --rule-set ed9 --v0 <그 출력> --v0-step-done <.done>`. `check_census_v0_rerun`(T9′ 779~808행)이 run_v5 `main` V0 job 100개와 키 집합이 정확히 같고 설정이 V0뿐인지 본다. 개수가 다르거나 바깥·빠진 job·다른 설정이 있으면 `setting_defect`, 오류 줄·중복은 판정 불가다. 실행 근거: c4(끔 ↔ 저장 main.jsonl `9ad74990…`) identical, c5(켬 ↔ 끔) identical(C9′; C9″ 재현에서도 같아야 함).
+  - C-J·C-S: **5단계 재생의 `ed9_census_v0` 줄**(C-m 켬, 100 job). T9‴ `census --rule-set ed9 --v0 <그 출력> --v0-step-done <.done>`. `check_census_v0_rerun`(T9′ 779~808행, T9″ `b59f5b90` 796~825행)이 run_v5 `main` V0 job 100개와 키 집합이 정확히 같고 설정이 V0뿐인지 본다. 개수가 다르거나 바깥·빠진 job·다른 설정이 있으면 `setting_defect`, 오류 줄·중복은 판정 불가다. 실행 근거: c4(끔 ↔ 저장 main.jsonl `9ad74990…`) identical, c5(켬 ↔ 끔) identical(C9′; C9″ 재현에서도 같아야 함).
   - C-D·C-G: **저장 격자 V0**(`ed6_design/keys/confirm_b_grid192.json`의 v0_pair 파일, C8·C-m 끔). 해시와 지표를 C-m 켬 값으로 그대로 쓴다. 근거는 아래 분석 근거 문장이고, **실행 근거는 없다.**
   - 이 비대칭은 공개 항목이다(13.2 4).
 - 격자 V0 재사용 분석 근거 문장(`impl_report_2.md` 7절 154행, 글자 그대로)
@@ -247,7 +255,7 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 - 판 8 6.1(단위), 6.2(중복 병합), 6.3(층), 6.4(U832 셈) 그대로다.
 
 ### 6.5 J7 닫힌 목록(사용자 결정 2026-11-28)
-- 목록: {`WARN_D1_IMU_GYRO_MISSING`, `WARN_D1_IMU_INPUT_MISSING`}(`jp3_ed8_judge.py` `J7_CLOSED_LIST`, T9′ 199행, T9″에서 바뀌지 않음).
+- 목록: {`WARN_D1_IMU_GYRO_MISSING`, `WARN_D1_IMU_INPUT_MISSING`}(`jp3_ed8_judge.py` `J7_CLOSED_LIST`, T9′ 199행, T9″ `b59f5b90` 206행, 내용은 T9″에서 바뀌지 않음).
 - 근거(코드 성질): 둘 다 `_event_once`로 줄당 최대 1회 나는 기록 경고이고, 명령·상태 기계에 닿지 않는다(`two_pressure.py` 2181·2184행, 모듈 설명 48~51행).
 - 적용(문안, `stats_impl_check` 1절 초안 기반)
   > J7 닫힌 목록은 J7을 세는 모든 비교(C-J (i), C-J (ii) L-a의 J7, C-S 판정·기록 설정, 5단계 A/A, G′ 8단계, 그 밖에 J7을 쓰는 관문)에서 실패가 아니라 기록이다. 목록은 코드 성질(기록 전용, 명령·상태 기계 무영향, 줄당 최대 1회)로 정하고, 봉인 뒤 넓히지 않는다. 목록 밖 경고·FAULT는 그대로 J7 실패다. 비교마다 기록 칸 "목록 경고 플립 수(처리 쪽에만 있음)"를 낸다.
@@ -323,6 +331,34 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 - 공유 numba 캐시(`outrigger-ed9-c9c\numba_cache\a756d5cc\`)를 1키 건식과 R3 재현이 함께 쓴다. 같은 소스·같은 인터프리터라 결과 비트에는 영향이 없다고 본다[추정]. x1·x2가 실측으로 가린다(감사 R-1).
 - 봉인 뒤 5단계(12.1)의 기준선은 C9″ R3b(`r3_runs_c9c/r3b_on_a756d5cc/`)와 C9″ R4(위 폴더)다.
 
+### 7.5.2 R3 재시도 판 대응(2026-11-29)
+- **읽기 규칙**(재감사 3 B3-1, 사용자 결정 2026-11-29, decision_log 836): 7.5.1 본문은 자리표시 두 개(`<S9R_T9PP_COMMIT>`·`<S9R_COMPARE_SELECTION_SHA256>`)만 채우고 다른 바이트는 그대로 둔다. 봉인 감사는 두 자리표시를 역치환해 절 sha `442e6957…`(7.5.1 제목 줄부터 7.5.2 제목 앞 빈 줄까지 14줄, 정정 전 초안 2의 312~325행, UTF-8, LF 결합)을 재현한다. 7.5.1이 인용하는 첫 시도의 출력 루트·러너는 이 절의 대응으로 읽는다. 이 절은 7.5.1 밖이다. 아래 "명령 항목"은 7.5.1의 둘째 글머리(`- 명령:`), "기준선 항목"은 마지막 글머리다.
+- **대응**(7.5.1과 이 문서의 다른 절 모두에 적용)
+
+| 7.5.1의 문자열 | 읽는 값 |
+|---|---|
+| 출력 루트 `ed9_design/r3_runs_c9c/`(명령 항목) | `ed9_design/r3_runs_c9c_r2/` |
+| 러너 `runner_r3_c9c.ps1`(`c23d2342…`, 23단계)(명령 항목) | `~/.claude/runners/outrigger-ed9-c9c/runner_r3_c9c_r2.ps1`(sha256 `<S9R_RUNNER_R2_SHA256>`, 23단계; 64자 값은 14절에서 채움) |
+| `steps_r3_c9c.json` `79d7a6c9…`(명령 항목) | 첫 시도의 생성 기록으로만 인용한다. r2의 단계 목록은 러너 파일 안의 `$Steps`다(재시도 판에 맞는 steps json은 없다, 재감사 3 B3-1) |
+| R4 출력 `r3_runs_c9c/r4_` + T9″ 앞 8자(명령 항목) | `r3_runs_c9c_r2/r4_b59f5b90/`(T9″ `b59f5b90`, 구현 9차 6절 15행) |
+| 5단계 기준선 `r3_runs_c9c/r3b_on_a756d5cc/`와 "위 폴더"의 R4(기준선 항목) | `r3_runs_c9c_r2/r3b_on_a756d5cc/`와 `r3_runs_c9c_r2/r4_b59f5b90/` |
+| 명령 출처 "`impl_report_4` 9절 1~6과 `impl_report_5` 5절"(명령 항목) | **구현 9차 6절 명령표**(`impl_report_9.md`)가 구현 4·5·7·8차보다 우선한다(decision_log 836). 그 표는 맨 앞에 `$R` = `…\ed9_design\r3_runs_c9c_r2`를 두고, step_check·스캔·c1~c9·x1~x3·R4·x4가 모두 그 `$R`로 돈다. 아래 "명령표 판독"이 그 표 주 (b)의 두 예외를 대신한다 |
+
+- 바뀌지 않는 것: 단계 러너 `step_ed9.ps1`(`41ab1f9d…`), 순차 0xFFFF·worker 8, 7.5.1 조건 1~5의 기대 상태·수, x4의 `--expect-run-commit-change` 두 값(재감사 3 "7.5.1 봉인 문면 영향 정리" 표). r2 러너가 첫 판과 다른 점은 `-Root`·`key_presence`·`r3c --out-jsonl/--trace-dir`의 Root(23단계 모두), 로그 폴더 `logs_c9c` → `logs_c9c_r2`, 예약 이름뿐이다(25줄, 재감사 3 B3-1 `git diff --no-index`).
+- **첫 Root `ed9_design/r3_runs_c9c/`는 어떤 대조·판정에도 쓰지 않고, 지우지 않고 보존한다.** 그 안에는 끝난 첫 단계 출력(`r3a_off_a756d5cc`)이 남아 있다(재감사 3 B3-1, `Test-Path`만). 충돌 스캔 범위(8절)와 경로 2 금지 목록(부록 C)에는 두 Root를 모두 넣는다.
+- 7.5.1 첫 글머리의 "267행"은 T9″ `340c3622` 기준 행 번호다. T9″ `f99d65a6`·`b59f5b90`에서 `ED9_RUN_COMMIT`은 269행이다(재감사 2 R2-7). 7.5.1 안의 행 번호 인용은 그대로 둔다(decision_log 836).
+- 사실(decision_log 836행 문장 그대로)
+  > C9″ R3 재현 첫 시도(`r3_runs_c9c/`) 중단(공개 항목): r3a_ho_v0 exit 0(03:10) 뒤 r3a_ho_aa2가 run 42개에서 03:12부터 멈춤 — run_v5 풀(maxtasksperchild=1)이 03:12:02에 띄운 spawn 자식 PID 49156이 생성 직후 Suspended(사용자 승인으로 03:29 재개, 그 뒤에도 스레드 Wait/Executive·RSS 2 MB·CPU 0.05 s로 파이썬 로드 전 고착, 부모 `_handle_workers`가 popen_spawn_win32 준비 자료 쓰기에서 막힘); 사용자 결정으로 러너 트리 종료(03:3x, taskkill /T 139848; 49156은 접근 거부로 남음), 예약 해제, 결과 값은 보지 않음. 재시도 = 새 Root `ed9_design/r3_runs_c9c_r2/`(러너 `runner_r3_c9c_r2.ps1` b74b3ce4… = c23d2342…에서 출력 루트·로그 폴더 `logs_c9c_r2`·예약 이름만 바꾼 25줄), 03:40 시작, 예약 r-20261129034020-1fbca8.
+
+  > C9″ R3 재시도(`r3_runs_c9c_r2/`) 완료: 23단계 모두 exit 0(03:40~05:53), 예약 해제, 멈춘 작업자 0; 결과 값은 아직 열지 않음 — 대조(step_check·스캔·c1~c9·x1~x3)는 구현 9차 정정 명령표, R4·x4는 9차 T9″ 재감사 뒤.
+- 공유 numba 캐시(7.5.1 numba 캐시 글머리)는 첫 시도가 `taskkill /T`로 끝날 때 쓰던 중이었을 수 있다. 비트 영향은 x1·x2가 실측으로 가린다[추정](재감사 3 R3-3). r3c의 `numba_cache\r3c_1..3`은 첫 시도가 r3c에 닿지 않아 r2에서도 새 폴더다(같은 곳).
+- R4는 M3-1 (가)의 구현 9차 T9″ `b59f5b90`(worktree `ed9-t9g`)에서 한 번만 돈다. `cmp/x4.json`은 다시 쓰지 않는다(재감사 3 메인 세션 권고).
+- **명령표 판독**(구현 9차 6절 주 (b)·9절 확인 필요 2에 대한 규칙 작성자 판단, 2026-11-29). 7.5.1은 바꾸지 않고, 그 조건을 명령표에 이렇게 적용한다.
+  1. **판정은 종료 코드가 아니라 각 보고 json의 `status`로 한다.** `compare_identity`는 `identical`과 `as_expected`를 모두 종료 0으로 낸다(`d1_prerun/scripts/compare_identity.py` 355~356행, sha `ad1324b5…` 판 = 12.1 도구 칸). 그래서 종료 0만으로는 조건 1(c1·c3·c4·c5·c6a·c6b·c6c·c8·c9 identical, c2·c7 as_expected, 허용 8·9, 허용 불변 0)과 조건 2~4(identical, 1463·1463·59×3)를 가리지 못한다. 메인은 단계마다 보고의 `status`와 그 조건이 정한 건수 칸만 열어 기대와 대조하고, 대조 결과를 파일로 남긴다. 종료 ≠ 0이면 명령표대로 곧바로 멈춘다. 종료 0이어도 `status`나 건수가 기대와 다르면 같은 멈춤이다.
+  2. **c8: 예외로 두지 않는다**(명령표 주 (b)의 c8 예외는 7.5.1과 맞지 않는다). 7.5.1 조건 1은 c8 identical을 요구하고, 넷째 글머리가 "하나라도 어긋나면 봉인하지 않고 멈춰 원인을 가린다"이다. 다섯째 글머리도 "c8(③ ≡ ②)과 x3가 실측으로 가린다"로 c8을 봉인 조건으로 쓴다. "c8 다르면 ③만 버림"(부록 B c8 행)은 봉인 전 1(C9′ R3) 설계에서 ③ trace를 진단 근거로 쓸지 정한 처리이고, 봉인 전 2의 봉인 조건을 풀지 않는다. 그래서 c8이 `differs`(종료 1)면 다른 줄처럼 멈춘다. 그 뒤 ③만 버리고 다시 잴지는 Q9-10 (가)의 원인 규명 뒤 사용자가 정한다. 명령표의 c8 행은 다른 행과 같이 `Invoke-Checked`로 감싸야 한다(위임: python-expert 또는 메인).
+  3. **R4 종료 1(stop): 예외로 두어도 7.5.1과 맞는다. 다만 판정은 x4가 한다.** `jp3_ed8_judge` stage5는 `frozen` 0, `stop` 1, `setting_defect`·`not_judgeable`·`--out` 있음 2, 도구 오류 3이다(T9″ `b59f5b90` `jp3_ed8_judge.py` 149·2230~2263행). 7.5.1 조건 5는 R4 상태를 직접 보지 않고 x4(`compare_selection --expect-status frozen`)의 identical을 요구한다. x4는 새 보고의 `status`가 `frozen`이 아니면 differs(종료 1)다(`compare_selection.py` 161~163행, sha `3bf7225d…` 판). 그래서 R4가 stop이면 조건 5는 반드시 실패하고, x4가 그 차이(키 경로·건수)를 원인 규명 자료로 남긴다. 판독: R4 종료 0·1이면 x4를 돌리고 **x4 종료 ≠ 0이면 멈춘다.** R4 종료 2·3이면 x4를 돌리지 않고 멈춘다(조건 5 판정 불가 = 봉인하지 않음). R4가 stop일 때 그 값으로 7.5를 고치지 않는다(7.5.1 넷째 글머리).
+  4. 봉인 뒤 단계(3단계 P9-11, 5단계 12.1)의 stage5 판독은 이 항목이 아니라 11.2·12.1 문면을 따른다(12.1: (3) `status` ≠ `frozen`이면 구현 결함 멈춤).
+
 ### 7.6 판정(8단계)
 - 층별 실패 병합 단위 수 ≤ k(N: 7.5 식, E: 1). 항목 C-J (i)(6.5 적용), U832 셈. 전 줄 FAULT 0, J-P3 침범 0(두 경로).
 - 입력: 처리 줄 `ed9_keys --jobs-file heldout_g_ed8.json`(339), V0 줄 = 5단계 재생 줄, census 처리 줄(2차 별칭), `--selection` = 5단계 T9‴ 출력 `ho_k_selection.json`(sha `<S9C_HO_K_SELECTION_SHA256>`).
@@ -333,15 +369,15 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 - 정의는 판 8 8절 그대로다(12a VBN 대 VBN0, 12b VBKN·VBKN0, P-pred seed 20261125, $n_{par}$ 20000 × $n_{rep}$ 10, b4 B안, 입력 바닥 VBKN0 b1·b2, 12b 센서 잡음 seed 50~53). 두 팔 모두 C-m 켬이다.
 - **실행 경로(r79, C9″)**
   - 12a: 배치 `ed9_12a`. `las_t3_dg3.py run --levels L2,L3 --keys-file <H6 135키>`, VBN·VBN0, `R79_ROD_MODEL=plant_truth`, `R72_PATH=per_leg`, `LAS_T3_DG3_{LAS,K1,P3}=on`, `R79_D1_BATCH=ed9_12a`(F9-18). H6 135키 파일은 판 8 12a와 같은 파일이다(경로·sha는 14절 기입).
-  - 12b: 배치 `ed9_12b`. `step_plan12b_ed9.ps1`(판 8 10a와 같은 `jp3_12b_plan.py --edition 8`; 팔 이름 VBKN0·VBKN은 판 8과 같음, `.done` `selection_sha256`) → `step_r79_ed9.ps1 -Step 12b_vbkn0`(b1·b2), `-Step 12b_vbkn0_b4` → 판정 `decide` → `-Step 12b_vbkn`(decision 파일·sha 필수, 4절).
+  - 12b: 배치 `ed9_12b`. `step_plan12b_ed9.ps1`(판 8 10a와 같은 `jp3_12b_plan.py --edition 8`; 팔 이름 VBKN0·VBKN은 판 8과 같음, `.done` `selection_sha256`) → `step_r79_ed9.ps1 -Step 12b_vbkn0`(b1·b2) → 판정 `decide` → (`needs_b4`이면 `-Step 12b_vbkn0_b4` → `decide` 다시) → `-Step 12b_vbkn`(decision 파일·sha 필수, 4절).
   - l1ref(12b 기준): 배치 `ed9_l1ref`, `--levels L1`, 키 `l1_keys_12b.txt`(167)·`l1_keys_d3c6c57e.json`(102).
-  - 러너 `~/.claude/runners/outrigger-ed9-c9c/`: `common_r79_ed9.ps1`, `step_r79_ed9.ps1`, `step_plan12b_ed9.ps1`, runs 템플릿(구현 5차 2절; 감사 M-3·M-4·M-6 반영판 sha는 구현 7차 보고 뒤 14절 기입).
+  - 러너 `~/.claude/runners/outrigger-ed9-c9c/`: `common_r79_ed9.ps1`, `step_r79_ed9.ps1`, `step_plan12b_ed9.ps1`, runs 템플릿(구현 5차 2절; 감사 M-3·M-4·M-6 반영판은 구현 7차 4절 표, sha는 14절 기입).
 - **판정(T9‴)**: 12a `jp3_tjr_judge_ed8.py --rule-set ed9`, 12b `jp3_12b_judge_ed8.py --rule-set ed9`(run_commit C9″, `_CM` 태그, r79 `d1_settings`, r79 사이드카 `{batch, d1_median}`, spec 봉인 관문). 사이드카 배치 대응: 12a `--dg3`·`--base`·`--new` = `ed9_12a`, `--l1-reference`·`--vbj-l1`·`--vbl-l1`·`--vbj0-l1`·`--vbl0-l1` = `ed9_l1ref`; 12b `--vbk0`·`--vbk`·`--runs` = `ed9_12b`, `--l1-reference` = `ed9_l1ref`(`impl_report_5` 1절). ed8 판독은 바뀌지 않았다(시험).
-- **판정 보고 표지**(감사 M-5, 새 T9″): 12a·12b ed9 보고에 `rule_set`·`run_commit`·`spec_sha256`·`design_reading`(켰을 때만)을 넣는다. 게이트 t8·`jp3_ed8_judge` 보고와 같은 꼴이다. ed8 판독 보고는 바이트가 같다(시험).
+- **판정 보고 표지**(감사 M-5, 새 T9″): 12a·12b ed9 보고에 `rule_set`·`run_commit`·`spec_sha256`·`design_reading`(켰을 때만)을 넣는다(`reading_markers`, 재감사 2 R2-5). `jp3_ed8_judge` 보고(cases·l1ref·census·heldout·stage5)에는 `rule_set` 키가 없다. 그 판독은 `rule` 문구("…v9_rules.md …, T9"), `run_commit`, `spec_sha256`(그리고 켰을 때만 `design_reading`)으로 드러난다(구현 8차 2절; T9″ `b59f5b90` `jp3_ed8_judge.py` 2248~2252행). 판정서는 보고 종류마다 이 키로 판독을 확인한다. ed8 판독 보고는 바이트가 같다(시험).
 - **판정 명령 꼴**: 사이드카 사전 점검이 옵션 토큰을 글자 그대로 짝짓는다(감사 R-2). 그래서 12a·12b 판정 명령은 `--옵션 값` 띄어쓰기 꼴로 쓰고, `--옵션=값`·약어·`records --dg3`의 여러 값 꼴을 쓰지 않는다.
 - 12b `decide`는 봉인 전에는 늘 `setting_defect`다(자리표시 spec, 의도된 동작). 봉인 뒤 T9‴에서만 판정한다.
 - r79 T4h(`*.npz`)는 git에서 제외된다(`.gitignore` 41행). 4·9·10단계 r79 출력은 판 8처럼 SUMS와 로컬 전용 목록·백업으로 고정한다(감사 R-5).
-- 충돌 스캔 범위: 판 8 8절 목록 + 판 8 4·5단계 출력(`j9_runs/56849248/` 전부, **4단계 p815 r79 줄 포함**, 판 8 종료 4.6) + 판 9 봉인 전 출력(`ed9_design/r3_runs/`, `ed9_design/r3_runs_c9c/`) + 판 9 4~9단계 출력(`j9_runs/a756d5cc/`). **이 단계가 만들 12b 출력 폴더는 스캔에서 뺀다.** 블라인드 경로는 스캔 전에 접두로 뺀다. `step_plan12b_ed9.ps1 -ScanRequired`에 판 9 출력을 더한다.
+- 충돌 스캔 범위: 판 8 8절 목록 + 판 8 4·5단계 출력(`j9_runs/56849248/` 전부, **4단계 p815 r79 줄 포함**, 판 8 종료 4.6) + 판 9 봉인 전 출력(`ed9_design/r3_runs/`, `ed9_design/r3_runs_c9c/`(중단된 첫 시도, 7.5.2), `ed9_design/r3_runs_c9c_r2/`(재시도 판)) + 판 9 4~9단계 출력(`j9_runs/a756d5cc/`). **이 단계가 만들 12b 출력 폴더는 스캔에서 뺀다.** 블라인드 경로는 스캔 전에 접두로 뺀다. `step_plan12b_ed9.ps1 -ScanRequired`에 판 9 출력을 더한다.
 - 12b와 P8-14 사례의 겹침: 판 8 8절 그대로(4사례 기록).
 
 ## 9. J-P3와 두 경로
@@ -407,17 +443,25 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 - 예외 종료(감사 R-4): `step_r79_ed9.ps1`이 `Start-Process` 예외로 끝나면 이미 띄운 run을 기다린 뒤 종료 3으로 끝낸다(python 몫, 기록).
 - r79 T4h는 git 제외라 SUMS·로컬 전용 목록·백업으로 고정한다(8절).
 - r79 1키 건식(`step_r79_ed9.ps1 -Step l1ref` → T9″ `l1ref --rule-set ed9 --design-reading`)은 끝났다(구현 6차, `pass`). 감사 M-3·M-4·M-6을 반영한 러너로 4단계 전에 한 번 더 건식한다(Y9-7).
+- **단계별 `step_check` 기록**(4절 선후 확인, 재감사 3 R3-2·M3-2; 봉인 전 2와 봉인 뒤 모든 단계)
+  - 명령 꼴: `step_check.py "<단계 루트>\*.done" --form step_ed9 --expect-commit a756d5cc0d3656bc3fde6eabe9a33903310dcecb --out <출력> --format json --no-clobber`(구현 9차 6절 1행). 종료 코드가 0이 아니면 다음 단계를 띄우지 않고 멈춘다(명령표는 `throw`).
+  - 출력(`--out` 보고와 대상 `.done` sha·종료 코드 기록 파일)은 **단계마다 새 경로**에 쓰고, 그 경로에 파일이 있으면 쓰기 전에 거부한다. 거부는 두 겹이다: 명령표의 `Test-Path` 거부, 그리고 `--no-clobber`(기존 `--out`이면 아무것도 쓰지 않고 종료 2; 구현 9차 7절, 옵션이 없는 옛 판은 종료 2 unrecognized).
+  - 도구 sha(`tools/verif/step_check.py`)는 **사용 시점에** 재서 같은 단계의 기록 파일에 남긴다(구현 9차 6절 1행은 `cmp/step_check_tool.sha256`). 도구 sha 파일도 있으면 거부한다(덮어쓰지 않음). 9차 수정 뒤 판은 `4ae6b3f7…`이다(`phase9_checks/verif_after_sha256.txt`). 이 값은 고정값이 아니라 참고값이고, 판정 근거는 사용 시점 기록이다.
+  - **`.done`을 쓰지 않는 R3c 루트(`r3c_diag_a756d5cc`)는 `step_check` 대상에서 뺀다**(`r3c_run.py`에 `.done`을 쓰는 코드 없음, 글롭 0개면 `step_check` 종료 2; 재감사 3 M3-2). R3c 정체성은 `--expect-head`와 출력 jsonl이 담는다.
 
 ### 11.2 판정 커밋
 - **T9″ `<S9R_T9PP_COMMIT>`(판정 도구 변경 포함, Q9-1 (a) 예외로 따로 감사) → T9‴ = `ED9_SPEC_SHA256`·`ED9_RULE_DOCUMENT` 상수만.** (초안 1 문면의 "+ 문서 이름이 다르면 `jp3_12b_judge_ed8` `RULE_ED9`"는 감사 M-5 반영으로 `RULE_ED9`가 `ED9_RULE_DOCUMENT`에서 파생되므로 더 바꿀 상수가 아니다.)
 - T9″의 이력
   - 첫 T9″ `1f43a1f2`: `340c3622`이 대체. 태그 `ed9-t9-superseded-1f43a1f2`로 보존, worktree `ed9-t9c` 제거(사용자 결정 2026-11-29). 판정에 쓰지 않는다.
-  - T9″ `340c362278411bb1aaa3dd1bb6f5c2267bfeb42a`(`ed9-t9d`): `cases`·`l1ref`·게이트 t8·12a·12b의 ed9 연결. **감사 M-5·M-6 반영판으로 다시 바뀐다**(사용자 결정 2026-11-29). 판정에 쓰지 않는다.
-  - **T9″ `<S9R_T9PP_COMMIT>`**(새 worktree, 잠금은 메인): C9″의 직계 자식. `340c3622` 대비 바꾸는 것은 (1) 12a·12b ed9 보고 표지 `rule_set`·`run_commit`·`spec_sha256`·`design_reading`(켰을 때만), (2) `RULE_ED9`를 `ED9_RULE_DOCUMENT`에서 파생, (3) `l1ref --rule-set ed9`에 "줄 수·키 집합 = 키 파일" 판정(12절), (4) 그 시험이다. 새 커밋 sha와 worktree 이름은 구현 7차 보고 뒤 메인이 이 자리에 채운다(14절). stage5·census·heldout 판정 코드는 T9′·`340c3622`와 같아야 한다(구현 보고에서 diff로 확인).
+  - T9″ `340c362278411bb1aaa3dd1bb6f5c2267bfeb42a`(`ed9-t9d`): `cases`·`l1ref`·게이트 t8·12a·12b의 ed9 연결. **감사 M-5·M-6 반영판으로 다시 바뀐다**(사용자 결정 2026-11-29). 판정에 쓰지 않는다. 태그 `ed9-t9-superseded-340c3622`.
+  - T9″ `fda4a990`(`ed9-t9e`, 구현 7차): 감사 M-5·M-6 반영. 재감사 2 B2-1(시험이 spec 자리표시 상태를 단언)로 대체됐다. 태그 `ed9-t9-superseded-fda4a990`. 판정에 쓰지 않는다.
+  - T9″ `f99d65a6`(`ed9-t9f`, 구현 8차): `fda4a990` 대비 시험 3파일만(판정 코드 diff 0, 재감사 3 R3-1). 재감사 3 M3-1 (가)(사용자 결정)로 `b59f5b90`이 대체했다. 태그 `ed9-t9-superseded-f99d65a6`. 판정에 쓰지 않는다.
+  - **T9″ 현행 `b59f5b90002568907e0c563fa96eb8918a83c821`**(`ed9-t9g`, 구현 9차, C9″ 직계 자식, 한 커밋): `f99d65a6` 대비 `05_tests/unit/test_ed9_12ab_judges.py` 한 파일만(+372/−1, 판정 코드 diff 0; `a756d5cc` 대비 판정 도구 4 + 시험 3, 8차와 같은 목록). 12a `t12`·`dg3-judge`, 12b 완결 `decide`→판정 봉인 판독 합성 시험(M3-1 (가))을 더했다(`impl_report_9.md` 0·1절). 이 문서의 T9″ 판정 코드 행 번호는 이 커밋 기준이다. 봉인 때 `<S9R_T9PP_COMMIT>`에 채울 값의 후보이고, 지금은 자리를 그대로 둔다(14절).
+  - **T9″ `<S9R_T9PP_COMMIT>`**(새 worktree, 잠금은 메인): C9″의 직계 자식. `340c3622` 대비 바꾸는 것은 (1) 12a·12b ed9 보고 표지 `rule_set`·`run_commit`·`spec_sha256`·`design_reading`(켰을 때만), (2) `RULE_ED9`를 `ED9_RULE_DOCUMENT`에서 파생, (3) `l1ref --rule-set ed9`에 "줄 수·키 집합 = 키 파일" 판정(12절), (4) 그 시험, (5) 시험 fixture의 spec 명시와 봉인 판독 합성 시험(재감사 2 B2-1 (가), 구현 8차), (6) 12a `t12` 1묶음·12b 완결 `decide`→판정 봉인 판독 합성 시험(재감사 3 M3-1 (가), 구현 9차)이다. 현행은 `b59f5b90`(`ed9-t9g`)이고, 커밋 40자와 worktree 이름은 봉인 때 메인이 이 자리에 채운다(14절). stage5·census·heldout 판정 코드는 T9′·`340c3622`와 같아야 한다(구현 보고에서 diff로 확인).
 - T9″ 대비 T9′의 판정 도구 변경 전체는 봉인 전에 verif가 따로 감사한다.
-- T9‴: T9″의 자식. 바꾸는 것은 `ED9_SPEC_SHA256`(`jp3_ed8_judge.py` 279행, 새 T9″에서 행 번호가 바뀌면 그 행)이고, 봉인 파일 이름이 `jp3_remedy_spec_v9_rules.md`가 아니면 `ED9_RULE_DOCUMENT`(283행)도 바꾼다. 그 밖은 바꾸지 않는다.
+- T9‴: T9″의 자식. 바꾸는 것은 `ED9_SPEC_SHA256`(`jp3_ed8_judge.py` 281행, T9″ `b59f5b90` 기준; 봉인 때 T9″에서 행 번호가 바뀌면 그 행)이고, 봉인 파일 이름이 `jp3_remedy_spec_v9_rules.md`가 아니면 `ED9_RULE_DOCUMENT`(285행, 같은 기준)도 바꾼다. 상수를 쓰는 곳은 `RULE_SETS["ed9"]`를 만드는 줄(295행) 하나이고, 12a·12b 래퍼는 `rule_set.spec_sha256`을 읽는다(구현 8차 2절). 그래서 상수만 바꾸면 모든 ed9 판정 경로의 spec이 바뀐다. 그 밖은 바꾸지 않는다.
 - 범위 확인(P9-11): `git diff <S9R_T9PP_COMMIT> <T9‴>`와 `baseline_check.py blobs --rev <S9R_T9PP_COMMIT> --rev <T9‴>`로 바뀐 것이 위 상수뿐인지 본다. 실행 경로 모듈은 C9″와 바이트가 같다(M-6 (a)·(b) 시험).
-- **R4 재현 조건(P9-11)**: T9‴에서 C9″ R3b 입력(`r3_runs_c9c/r3b_on_a756d5cc/` 다섯 파일 중 R4와 같은 넷·`.done`)으로 `stage5 --rule-set ed9`를 `--design-reading` 없이 돌린다. `compare_selection.py --reference <C9″ R4 출력> --new <T9‴ 출력> --expect-status frozen` → identical. 두 보고의 실행 커밋이 같은 C9″라서 `--expect-run-commit-change`는 주지 않는다(제외 키는 `spec_sha256`·`design_reading`·`rule`·`judge_code`·`command`·`inputs`). 다르면 3단계 관문 실패다.
+- **R4 재현 조건(P9-11)**: T9‴에서 C9″ R3b 입력(`r3_runs_c9c_r2/r3b_on_a756d5cc/` 다섯 파일 중 R4와 같은 넷·`.done`)으로 `stage5 --rule-set ed9`를 `--design-reading` 없이 돌린다. `compare_selection.py --reference <C9″ R4 출력> --new <T9‴ 출력> --expect-status frozen` → identical. 두 보고의 실행 커밋이 같은 C9″라서 `--expect-run-commit-change`는 주지 않는다(제외 키는 `spec_sha256`·`design_reading`·`rule`·`judge_code`·`command`·`inputs`). 다르면 3단계 관문 실패다.
 
 ### 11.3 S9-C에 넣을 것
 `<S9C_JUDGE_COMMIT>`(T9‴), `<S9C_STAGE4_REPORT_SHA256>`, `<S9C_STAGE5_IDENTITY_SHA256>`, `<S9C_HO_K_SELECTION_SHA256>`(5단계 T9‴ 출력), `<S9C_V0_RUN_SUMS_SHA256>`(5단계 실행 출력 목록), `<S9C_CENSUS_REPORT_SHA256>`, `<S9C_CENSUS_OUTPUT_SUMS_SHA256>`, `<S9C_CENSUS_P2_SHA256>`, `<S9C_CASES_P2_SHA256>`.
@@ -429,14 +473,14 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 | P9-0 | C-m 끔 C9″ = C8 비트 동일. 봉인 전 확인값: c1(5단계 V0 1356줄) identical, c4(census V0 100줄 ↔ 저장 main.jsonl) identical, c6a·b·c(진단 7·34·20줄) identical — C9′와 C9″ 둘 다(7.5.1 1), x1(C9′ 끔 ↔ C9″ 끔) identical, 시험 M-6 (b)(실행 경로 변경 7파일). 4단계에서는 재인용만 한다 | 봉인 전 확인값 | 4단계 재인용 때 sha 불일치 |
 | P9-1 | `ed9_t8`(44 run): 대체 없는 VBN 줄 = VBN0 해시. 판정 `jp3_ed8_gate_judge.py t8 --rule-set ed9`. 예상 판정 쌍 22, differing 0(③ 판 8 4단계 C8 관측; C-m이 궤적을 바꾸면 대체 없는 쌍이 줄 수 있음). 판정 쌍 0 = 판정 불가 | 판정(관문) | 다르면 멈춤 |
 | P9-2 | `ed9_cases`: 사례 재생 E·F × {VBN, LSN1~4} 10줄 J-P3 판정 키 0, 두 경로(경로 2는 자기 러너로 스스로 다시 돌림, 9.1). 판정 `jp3_ed8_judge.py cases --rule-set ed9`. 예상 판정 행 10, 조건 판정 줄 10(③ 판 8 4단계 C8). 판정 행 0 = 판정 불가 | 판정(관문) | > 0 |
-| P9-4 | 단위 시험 전부. 기준선은 판 8 P8-4 규칙 기준선 목록(`7fce20f4…`)과 같은 방식(worktree_tests, main 자료), 대상 T9‴. `test_ed9_*`·`test_two_pressure_d1_median`은 핵심 패턴(skip 0) | 판정(관문) | 새 실패·핵심 미통과·새 건너뜀 |
+| P9-4 | 단위 시험 전부. 기준선은 판 8 P8-4 규칙 기준선 목록(`7fce20f4…`)과 같은 방식(worktree_tests, main 자료), 대상 T9‴. `test_ed9_*`·`test_two_pressure_d1_median`은 핵심 패턴(skip 0). 예상(T9″ `b59f5b90`, 구현 9차 0·4·5절): ed9 시험 3파일 109 통과(T9‴ 흉내 플러그인으로도 109, 실패 0), 7·8차와 같은 파일 집합 전체 2208 중 2175 통과·33 skip(pychrono 31, `X10_BASE_ROOT` 2)·실패 0, `junit_skips --critical` 종료 0 | 판정(관문) | 새 실패·핵심 미통과·새 건너뜀 |
 | P9-10 | 키 파일 sha가 C9″ 상수와 같다(3.4). r79 키 파일은 runs 파일 `keys_sha256`과 같다(14절) | 판정(관문) | 다르면 멈춤 |
 | P9-11 | T9‴ 범위(11.2 상수만)와 R4 재현 | 판정(관문) | 범위 밖 변경, 재현 불일치 |
 | P9-12 | census 관문(5절) | 판정(관문) | 실패면 S9-C 안 함 |
 | P9-13 | G′ 예측 문장(7.5: N 0.50, E 0.48) | 기록 | – |
 | P9-S5 | 5단계 해시 재생 동일성(12.1) | 판정(관문) | 12.1 |
 | P9-X | C9″ 재현 x1~x4와 c1~c9 상태 같음(7.5.1) | 봉인 전 확인값(봉인 조건) | 봉인 전 멈춤(Q9-10 (가)) |
-| l1ref | **판정 항목 둘**(감사 M-6, 새 T9″ `l1ref --rule-set ed9`): (1) 정체성(태그·`d1_settings`·사이드카 `{ed9_l1ref, true}`·`.done` commit C9″), (2) **run마다 줄 수와 키 집합 = 그 run의 키 파일**: L1_VBN0·L1_VBN = `l1_keys_12b.txt`(167), L1a_VBN0·L1a_VBN = `l1_keys_d3c6c57e.json`(102). 키 파일 sha는 14절 값이어야 한다. 줄이 빠지거나 남거나 키 집합이 다르면 판정 실패가 아니라 입력 결함(`setting_defect`)이고, 오류 줄은 판정 불가다. 구현 상태 이름·보고 키는 구현 7차 보고의 실제 코드 키와 맞춘다. 예상 167/167/102/102(③ 판 8 C8, ① 구현 4차 r79 건식 키 167·102) | 판정(관문) | 다르면 멈춤 |
+| l1ref | **판정 항목 둘**(감사 M-6, 새 T9″ `l1ref --rule-set ed9`): (1) 정체성(태그·`d1_settings`·사이드카 `{ed9_l1ref, true}`·`.done` commit C9″), (2) **run마다 줄 수와 키 집합 = 그 run의 키 파일**: L1_VBN0·L1_VBN = `l1_keys_12b.txt`(167), L1a_VBN0·L1a_VBN = `l1_keys_d3c6c57e.json`(102). 키 파일 sha는 14절 값이어야 한다. 줄이 빠지거나 남거나 키 집합이 다르면(중복·`meta.keys_file.sha256` 다름 포함) 판정 실패가 아니라 입력 결함(`setting_defect`)이고, 키 파일 인자 `--l1-keys-12b`·`--l1-keys-12a`가 없으면 판정 불가, 오류 줄은 판정 불가다(구현 7차 3절과 코드가 같음, T9″ `b59f5b90` `l1_key_check` 1981~2022행; Q9-14 닫힘). 예상 167/167/102/102(③ 판 8 C8, ① 구현 4차 r79 건식 키 167·102) | 판정(관문) | 다르면 멈춤 |
 | P9-D1-1 | 스위치 끔 V0 = 저장 C8 줄 비트 동일(`commands_sha256`, `final_phase`, WARN/FAULT 집합, 태그 끔). c1 1356/0, c4 100/0, c6a 7/0, c6b 34/0, c6c 20/0(C9′, C9″ 재현에서 같아야 함) | 봉인 전 확인값 | – |
 | P9-D1-2 | 스위치 켬: 끔 줄에 D1_step 사유가 없는 줄은 비트 동일, 바뀐 줄은 허용 집합(S) 안. c2 1356줄 differing 8 = 허용 8(S 밖 0), c5 100/0(S 0), c3 7/0(끔 쌍둥이 스캔 7줄·오류 0·D1_step 0 → 허용 집합 빈 집합), c7 59줄 differing 9 = 허용 9 | 봉인 전 확인값 | – |
 | P9-D1-3 | 허용 줄은 모두 바뀐다(`allowed_unchanged` 0): c2 0, c7 0. R3c 9 job은 같은 결정 주기에 `imu_residual_median` 사유로 바뀐다 | 봉인 전 확인값 | – |
@@ -450,9 +494,9 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 |---|---|
 | 범위 | C9″ `ed9-c9c`에서 `ed9_heldout_v0`(678), `ed9_heldout_aa2`(339), `ed9_heldout_aa3`(339), `ed9_heldout_same_shape`(7), `ed9_census_v0`(100) = **1463 run**. 앞 넷은 `--jobs-file heldout_g_ed8.json`, 마지막은 없음. 끔 쌍둥이는 돌지 않는다 |
 | 실행 조건 | 11.1과 같음(C9″ R3b와 같은 커밋·인터프리터 호출·0xFFFF·worker 8, 러너 `step_ed9.ps1`). 출력 `j9_runs/a756d5cc/s5_<배치>_a1/` |
-| 기준선 | C9″ R3b 출력 `ed9_design/r3_runs_c9c/r3b_on_a756d5cc/` 다섯 jsonl과 `.done`(폴더 SUMS sha는 14절 기입), C9″ R4 `r3_runs_c9c/r4_`(새 T9″ 앞 8자)`/ho_k_selection.json`(sha 14절 기입; 7.5.1 x4로 C9′ R4 `65617f1c…`와 같음이 확인된 것) |
-| 판정 명령 순서 | (1) 다섯 `.done` `step_check --form step_ed9`(commit C9″, exit 0, clean)와 `key_presence --absent-key error`(위 키) → (2) `compare_identity.py --stored <기준선 5파일> --new <5단계 5파일> --expect-switch same --with-d1-reasons`: 기대 `identical`, 비교 1463, 누락·여분 0(태그·`d1_settings`도 같아야 함) → (3) T9‴ `stage5 --rule-set ed9`(`--design-reading` 없음)를 5단계 앞 넷 줄로 → (4) `compare_selection.py --reference <기준선 R4> --new <(3) 출력> --expect-status frozen`(실행 커밋이 같아 `--expect-run-commit-change` 없음): 기대 identical |
-| 도구 | `ed9_design/d1_prerun/scripts/compare_identity.py`(sha `ad1324b566008fdce6c66177c756052a9fceba2bf0177303bb7ec1ca7a397edd`), `compare_selection.py`(sha `<S9R_COMPARE_SELECTION_SHA256>`, 감사 B-1 인자 추가판). T9‴ 밖 산출물이다. 봉인 뒤 sha가 바뀌면 이 단계는 판정 불가다 |
+| 기준선 | C9″ R3b 출력 `ed9_design/r3_runs_c9c_r2/r3b_on_a756d5cc/` 다섯 jsonl과 `.done`(재시도 판, 7.5.2; 폴더 SUMS sha는 14절 기입), C9″ R4 `r3_runs_c9c_r2/r4_`(새 T9″ 앞 8자)`/ho_k_selection.json`(sha 14절 기입; 7.5.1 x4로 C9′ R4 `65617f1c…`와 같음이 확인된 것) |
+| 판정 명령 순서 | (1) 도구 sha 기록 뒤 다섯 `.done` `step_check --form step_ed9 --no-clobber`(commit C9″, exit 0, clean)와 `key_presence --absent-key error`(위 키) → (2) `compare_identity.py --stored <기준선 5파일> --new <5단계 5파일> --expect-switch same --with-d1-reasons`: 기대 `identical`, 비교 1463, 누락·여분 0(태그·`d1_settings`도 같아야 함) → (3) T9‴ `stage5 --rule-set ed9`(`--design-reading` 없음)를 5단계 앞 넷 줄로 → (4) `compare_selection.py --reference <기준선 R4> --new <(3) 출력> --expect-status frozen`(실행 커밋이 같아 `--expect-run-commit-change` 없음): 기대 identical |
+| 도구 | `ed9_design/d1_prerun/scripts/compare_identity.py`(sha `ad1324b566008fdce6c66177c756052a9fceba2bf0177303bb7ec1ca7a397edd`), `compare_selection.py`(sha `<S9R_COMPARE_SELECTION_SHA256>`, 감사 B-1 인자 추가판). T9‴ 밖 산출물이다. 봉인 뒤 sha가 바뀌면 이 단계는 판정 불가다. `tools/verif/step_check.py`(공유 도구)는 sha를 고정하지 않고 **사용 시점 sha를 기록한다**: (1)의 첫 줄이 도구 sha를 새 파일(`step_check_tool.sha256` 꼴, 있으면 거부)로 남기고, `--no-clobber`로 쓴다(11.1, 구현 9차 6절 1행·7절) |
 | 기대 산출물 | (2) 보고 json, (3) `ho_k_selection.json`(S9-C sha), (4) 대조 보고 json, 단계 `.done` |
 | 선행 조건 | S9-R 봉인 커밋, T9‴ 커밋과 3단계 감사 차단 0, P9-11 통과, 4단계 통과 |
 | 멈춤·종료 코드 | (2) `differs`(종료 1) = 구현 결함 멈춤, `not_judgeable`(종료 2) = 판정 불가 멈춤. (3) `status` ≠ `frozen` 또는 (4) 종료 1 = 구현 결함 멈춤, (4) 종료 2·3 = 판정 불가 멈춤. 다시 센 값으로 k를 바꾸지 않는다 |
@@ -497,6 +541,9 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 | O9-32 | python 구현 6차(r79 1키 건식) | 공개는 `impl_report_6.md`(`ade14f26…`)에 있다. 이 초안 작성자는 그 문서를 읽지 않았다(감사 `audit_c9c` M-6 인용만, l1ref `pass`) | 공개(메인 대조) |
 | O9-33 | verif C9″ 실행 전 감사(`audit_c9c`) | **Bash 출력 리디렉션 1회**(`git show 340c3622:…jp3_ed8_judge.py > <scratch>`, 규칙 위반, 곧 지움, 읽지 않음). 러너 폴더 `numba_cache` 파일 이름, `d1_prerun\SHA256SUMS` 전문, `r3_runs\SHA256SUMS`의 `.npz` 이름 건수, `impl_report_6.md`, 초안 0·1 본문, decision_log 834~840행을 보았다. 판정 결과 값은 열지 않았다(감사 R-8·실행한 검증) | 공개 |
 | O9-34 | 초안 2 작성(control-expert, 2026-11-29) | 13.1 | 공개 |
+| O9-35 | C9″ R3 재현 첫 시도 중단과 재시도(메인·사용자, 2026-11-29) | 첫 시도(`ed9_design/r3_runs_c9c/`)는 `r3a_ho_v0` exit 0(03:10) 뒤 `r3a_ho_aa2`가 03:12부터 멈췄다. run_v5 풀이 03:12:02에 띄운 spawn 자식 PID 49156이 생성 직후 Suspended였고, **작업자 재개는 03:29에 사용자 승인으로** 했으나 고착이 풀리지 않았다. **사용자 결정으로 러너 트리를 종료**했다(`taskkill /T` 139848; 49156은 접근 거부로 남음). 예약을 해제했고 결과 값은 보지 않았다. 재시도는 새 Root `ed9_design/r3_runs_c9c_r2/`(러너 `runner_r3_c9c_r2.ps1`), 03:40 시작, 23단계 모두 exit 0(03:40~05:53), 결과 값은 아직 열지 않았다. 첫 Root는 대조·판정에 쓰지 않고 보존한다. 7.5.1 고정 문면은 바꾸지 않고 7.5.2로 읽는다(재감사 3 B3-1, 사용자 결정). 원문은 decision_log 836(7.5.2 인용) | 공개 |
+| O9-36 | 초안 2 정정 1 작성(control-expert, 2026-11-29) | 13.1 "정정 1 작성의 공개" | 공개 |
+| O9-37 | 초안 2 정정 2 작성(control-expert, 2026-11-29) | 13.1 "정정 2 작성의 공개". **Grep 1회의 `path`를 `j_p3_cause`(결과 루트 `j9_runs`를 품은 상위 폴더)로 썼다**(glob은 이 초안과 `report_2.md` 두 파일로 좁힘, 결과 0건, 파일 이름 출력 없음). 규칙 위반이다 | 공개 |
 
 ### 13.1 이 초안(초안 2) 작성의 공개(실제 행위)
 - **Read**: 감사 `ed9_design/audit_c9c/report.md` 전체.
@@ -506,8 +553,26 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 - **열지 않은 것**: `j9_runs\` 아래 전부, `r3_runs`·`r3_runs_c9c` 출력 jsonl·`run_v5.log`, `judge_smoke_*`, `scan_d1_step.json`, P8-2 경로 2 자료, 경로 2 도구 코드, 러너 폴더.
 - **쓰기**: 없음(이 초안은 메인이 저장한다). 스크립트 실행 없음. 프로세스 종료 없음. Bash 파이프·heredoc·리디렉션 없음.
 
+**정정 1 작성의 공개**(control-expert, 2026-11-29, 실제 행위)
+- **Read**: 이 초안(정정 전 전문), 재감사 3 `audit_c9c/report_3.md` 전문, 재감사 2 `report_2.md` 120~159행, 구현 7차 `impl_report_7.md` 60~179행, decision_log 836~843행(836행 전문), T9″ `f99d65a6` worktree `ed9-t9f`의 `jp3_ed8_judge.py` 794~829행·1981~2028행.
+- **Grep**(파일 지정 또는 코드 glob만): decision_log(`B3-1|M3-1|r3_runs_c9c_r2`, 836행 1건), `report_2.md`(R2-6·R2-7 문맥), `impl_report_7.md`·`impl_report_8.md`(상태 이름·상수 행), 이 초안(첫 Root·행 번호 인용), `ed9-t9f\04_scripts\04_hydraulic\coupled\jp3_ed8_judge.py`(상수 행·`--l1-keys`·`check_census_v0_rerun`), 같은 폴더 `jp3_ed8_*.py`(`k_N`·jeffreys).
+- **Glob**: `ed9-t9f\04_scripts` 아래 `**/jp3_ed8_judge.py`(이름 1개).
+- **Bash**: `sha256sum`·`wc -l`(이 초안), decision_log 줄 수와 834~845행 줄 길이(`awk`, 값 없음), `git -C ed9-t9f rev-parse HEAD`. 파이프·heredoc·리디렉션 없음.
+- **PowerShell**: `history\` 폴더 만들기와 정정 전 사본 복사(`Get-FileHash`), 근거 문서 5개 sha(`Get-FileHash`), python-dev `-I -B`로 scratchpad `control-ed9d2\sec_sha.py`(7.5.1 절 sha) 실행.
+- **Edit**: 이 파일만. 7.5.1 절 바이트는 바꾸지 않았다(절 sha 재계산으로 확인).
+- **열지 않은 것**: `ed9_design\r3_runs_c9c\`·`r3_runs_c9c_r2\` 아래 전부(`Test-Path`도 하지 않음), `j9_runs\` 결과, `judge_smoke_*`, `scan_d1_step.json` 값, 경로 2 자료·도구, 러너 폴더 파일 본문, `impl_report_8.md` 본문(Grep 일치 줄과 앞뒤 2줄만 봄).
+- 프로세스 종료 없음.
+
+**정정 2 작성의 공개**(control-expert, 2026-11-29, 실제 행위)
+- **Read**: 구현 9차 `impl_report_9.md` 전문, 재감사 2 `report_2.md` 108~120행, T9″ `b59f5b90` worktree `ed9-t9g`의 `jp3_ed8_judge.py` 2227~2266행, `d1_prerun/scripts/compare_selection.py` 155~179행, 이 초안의 부분.
+- **Grep**: `report_2.md`(R2-2·R2-3), `ed9-t9g\04_scripts\04_hydraulic\coupled\jp3_ed8_judge.py`(종료 코드·상수 행·`--l1-keys`), 같은 폴더 `jp3_ed7_judge.py`(EXIT 표)와 `*.py`(EXIT 상수 정의 줄, 앞 20줄), `compare_identity.py`·`compare_selection.py`(EXIT 표), 이 초안(행 찾기). **위반 1회**: `path` = `j_p3_cause`, glob = 이 초안과 `ed9_design/audit_c9c/report_2.md`, 결과 0건(O9-37).
+- **PowerShell**: 정정 전 사본 복사와 sha, `impl_report_9.md`·`compare_identity.py`·`compare_selection.py`·`tools/verif/step_check.py` sha(`Get-FileHash`), `git -C ed9-t9g rev-parse HEAD`, python-dev `-I -B`로 scratchpad `control-ed9d2\sec_sha.py`.
+- **Edit**: 이 파일만. 7.5.1 절 바이트는 바꾸지 않았다(절 sha 재계산).
+- **열지 않은 것**: 두 R3 Root 아래 전부(`Test-Path`도 하지 않음), `j9_runs\` 결과, `judge_smoke_*`, `scan_d1_step.json` 값, 경로 2 자료·도구, `phase9_checks\` 파일, 러너 파일 본문.
+- 프로세스 종료 없음. Bash 사용 없음.
+
 ### 13.2 공개 항목 목록
-1. 머리말 공개 문단, O9-1~O9-34, O8·O7 이어받음.
+1. 머리말 공개 문단, O9-1~O9-37, O8·O7 이어받음.
 2. C-m 선택과 근거(F9-3~F9-5), 둘째 비 정정(0.065 → 0.078), 고유 job 정정(61 → 59).
 3. C-m은 판 9 V0에도, r79 경로(12a·12b·l1ref)에도 켜진다. 판 9 V0 = "v5 제어기 + C-m"이다. 판 9 결과를 C-m 없는 v5 제어기(논문 v5)에 그대로 옮기지 않는다.
 4. census V0 기준의 비대칭(5.1): C-J·C-S 재생 켬 줄(실행 근거 c4·c5), C-D·C-G 저장 격자 끔(분석 근거만). 7.3 첫 별칭도 같은 분석 근거다.
@@ -523,24 +588,27 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 13. 판 8 4단계 결과 승계와 P8-5 판정 불가 제한 승계(12절 끝, Q9-2). 판 8 P8-2는 P9-2로 대체.
 14. 판 8 13절 공개 항목 1~20 가운데 판 9에서도 참인 것(3~7, 11, 12, 14~17)은 그대로 이어받는다.
 15. R3 측정 배치(순차 0xFFFF·worker 8)는 판 8 5단계와 같다. P·E 코어 비트 동일성은 실증하지 않았다. r79 경로는 worker를 다시 쓰므로 배치·worker 무관은 [추정]이고, 판 8과 같은 템플릿 값으로 고정했다(11.1).
-16. **판정 커밋의 "상수만" 예외**: T9″는 Q9-1 (a)와 감사 M-5·M-6으로 판정 도구를 바꿨고 따로 감사한다. 판정 커밋 후보는 `1f43a1f2` → `340c3622` → `<S9R_T9PP_COMMIT>`로 두 번 대체됐고, 앞 둘은 판정에 쓰지 않는다. 봉인 뒤 T9‴만 상수만이다.
+16. **판정 커밋의 "상수만" 예외**: T9″는 Q9-1 (a)와 감사 M-5·M-6으로 판정 도구를 바꿨고 따로 감사한다. 판정 커밋 후보는 `1f43a1f2` → `340c3622` → `fda4a990` → `f99d65a6` → 현행 `b59f5b90`(구현 9차, 재감사 3 M3-1 (가); 봉인 때 `<S9R_T9PP_COMMIT>`에 채움)로 바뀌어 왔고, 앞 넷은 판정에 쓰지 않는다(11.2). 봉인 뒤 T9‴만 상수만이다.
 17. **12a 입력 정정**: 초안 0은 12a 입력을 `ed9_t8` 줄로 추정했으나 r79 경로였다(F9-18).
 18. **r79 `full_config` 새 필드**(F9-20, [정의 E9-P2-4]).
 19. **실행 커밋 교체 C9′ → C9″**: 봉인값 원측정은 C9′에서 했고, C9″ 재현(x1~x4)으로 같음을 봉인 조건으로 둔다(7.5.1). x4는 `run_commit`이 C9′ → C9″로 바뀌는 것만 허용한다(감사 B-1, 결과 전에 정함).
 20. r79 러너가 판 8 러너보다 줄인 범위와 그 처리(11.1, verif 판단 채택). 판 8과 달리 `jp3_run_identity` 사이드카가 없다.
 21. 12b decide → vbkn 순서는 판정 도구가 보지 않고 `12b_vbkn` `.done`의 decision sha로만 증명된다(4절, 감사 M-3).
 22. 12a·12b 판정 명령은 띄어쓰기 꼴로 쓴다(사이드카 토큰 점검 한계, 감사 R-2).
-23. R3 재현과 1키 건식이 같은 numba 캐시를 썼다(감사 R-1).
+23. R3 재현과 1키 건식이 같은 numba 캐시를 썼다(감사 R-1). 첫 시도가 트리 종료로 끝날 때 그 캐시에 쓰던 중이었을 수 있다(재감사 3 R3-3, [추정], x1·x2가 가림).
+24. **C9″ R3 재현 첫 시도 중단과 재시도**(O9-35, 7.5.2): 첫 시도는 spawn 자식 고착으로 중단했고(작업자 재개 03:29 사용자 승인, 러너 트리 종료 사용자 결정, 결과 값 미열람), 새 Root `r3_runs_c9c_r2/`로 다시 돌렸다. 봉인 전 2의 모든 대조·R4·5단계 기준선은 r2 Root만 쓰고, 첫 Root는 쓰지 않고 보존한다. 7.5.1 고정 문면은 자리표시 둘만 채우고, 재시도 판은 7.5.2의 대응으로 읽는다.
+25. **봉인 전 2 명령표 판독**(7.5.2): 종료 0이 `identical`·`as_expected`를 가리지 못하므로 판정은 보고 `status`로 한다. 구현 9차 명령표의 c8 예외("③만 버림")는 7.5.1 조건 1과 맞지 않아 쓰지 않는다. R4 종료 1(stop)은 멈춤에서 빼되, 그 경우 x4가 반드시 differs라서 봉인하지 않는다.
 
 ## 14. 채울 자리
 봉인 전에 메인(또는 지정 에이전트)이 채운다. 하나라도 비면 봉인하지 않는다.
-- `<S9R_T9PP_COMMIT>`: 감사 M-5·M-6 반영 T9″ 커밋 40자와 worktree 이름(구현 7차 보고 뒤 메인 기입; 0·4·7.5.1·11.2·14·부록 C)
-- `<S9R_COMPARE_SELECTION_SHA256>`: `--expect-run-commit-change` 인자 추가판 `compare_selection.py` sha(구현 7차 보고 뒤; 7.5.1 5·12.1)
-- 머리말 설계 근거 표의 폴더 SUMS sha, `impl_report_7.md` sha, decision_log sha
-- `r3_runs_c9c/` 폴더 SUMS sha, C9″ R4 `ho_k_selection.json` sha, x1~x4·c1~c9 상태(7.5.1, 봉인 전 2 뒤)
+- `<S9R_T9PP_COMMIT>`: 재감사 3 M3-1 (가) 반영 T9″ 커밋 40자와 worktree 이름. 현행은 `b59f5b90002568907e0c563fa96eb8918a83c821`(`ed9-t9g`, 구현 9차)이고, 봉인 때 메인이 기입한다(0·4·7.5.1·11.2·14·부록 C). 대체된 판 `1f43a1f2`·`340c3622`·`fda4a990`·`f99d65a6`은 태그 `ed9-t9-superseded-<8자>`로 남긴다. 7.5.1 안에서는 이 자리표시와 아래 `<S9R_COMPARE_SELECTION_SHA256>`만 바꾼다(7.5.2)
+- `<S9R_COMPARE_SELECTION_SHA256>`: `--expect-run-commit-change` 인자 추가판 `compare_selection.py` sha 64자(구현 7차; 7.5.1 5·12.1)
+- `<S9R_RUNNER_R2_SHA256>`: R3 재시도 러너 `runner_r3_c9c_r2.ps1` sha256 64자(7.5.2; 앞 8자 `b74b3ce4`, decision_log 836)
+- 머리말 설계 근거 표의 폴더 SUMS sha, `impl_report_9.md` sha, decision_log sha
+- `r3_runs_c9c_r2/` 폴더 SUMS sha, C9″ R4 `ho_k_selection.json` sha(`r3_runs_c9c_r2/r4_b59f5b90/`), x1~x4·c1~c9 상태(7.5.1·7.5.2, 봉인 전 2 뒤). 첫 Root `r3_runs_c9c/`는 기입하지 않는다(비사용, 7.5.2)
 - **12a H6 135키 파일**: 경로와 sha256(판 8 12a 입력과 같은 파일, 8절; runs 템플릿 `keys_sha256`·`expected_keys` 135와 같아야 함)
 - **l1 키 파일 둘**: `l1_keys_12b.txt` 경로·sha256(`expected_keys` 167), `l1_keys_d3c6c57e.json` 경로·sha256(`expected_keys` 102). l1ref 판정(12절)과 러너 대조(11.1)가 이 값을 쓴다
-- 감사 M-3·M-4·M-6 반영 r79 러너 파일 sha(8절)와 `step_check --form step_ed9` 도구 sha(11.1)
+- 감사 M-3·M-4·M-6 반영 r79 러너 파일 sha(8절). `step_check` 도구 sha는 이 절에 고정하지 않는다. 단계마다 사용 시점에 재서 기록한다(11.1·12.1; 공유 도구가 바뀌어도 깨지지 않게, 재감사 2 R2-2)
 - O9-22·O9-30의 메인 행위 수(메인 기입)
 - 7단계 S9-C 목록(11.3)은 봉인 뒤 7단계에서 채운다. k·예측 문장·seed는 채웠다(7.5, 7.2).
 
@@ -560,7 +628,7 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 | Q9-11 | r79 러너 한계 처리 | **닫힘**(verif 판단 채택, 감사 `audit_c9c`): 11.1 표 |
 | Q9-12 | 감사 B-1 수정 방식 | 닫힘(사용자 결정 (가)): `compare_selection.py --expect-run-commit-change` + 7.5.1 문면 |
 | Q9-13 | l1ref 줄 수·키 집합의 성격, M-5 시점 | 닫힘(사용자 결정): 판정 항목(12절), 지금 T9″에 넣음 |
-| Q9-14 | **l1ref 키 집합 불일치의 상태 이름**: 이 초안은 "판정 실패가 아니라 입력 결함(`setting_defect`), 오류 줄은 판정 불가"로 적었다. 구현 7차가 다른 상태로 구현했다면 문면을 코드 키에 맞출지, 코드를 문면에 맞출지 | **열림**(구현 7차 보고 뒤 확인) |
+| Q9-14 | l1ref 키 집합 불일치의 상태 이름 | **닫힘**(구현 7차 3절, 재감사 2 R2-6, decision_log 836): 문면과 코드가 같다. run마다 줄 수·키 집합·중복·`meta.keys_file.sha256`이 고정 키 파일과 다르면 `setting_defect`, 키 파일 sha가 고정값과 다르면 `gate.pinned_input`의 `setting_defect`, 키 파일 인자(`--l1-keys-12b`·`--l1-keys-12a`)를 주지 않으면 판정 불가, 오류 줄은 판정 불가다(T9″ `b59f5b90` `jp3_ed8_judge.py` `l1_key_check` 1981~2022행, 인자 2185·2187행; 12절 l1ref 행) |
 
 ## 16. 구현 과제(위임 필요: python-expert)
 | # | 내용 | 상태 |
@@ -613,14 +681,14 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 | x4 | `ho_k_selection` 대조(조건부 `run_commit` 제외) | T9′ R4 ↔ T9″ R4 | ① | identical(입력 job 1363, `run_commit` 15d3a4a4 → a756d5cc) | 1 | 같음 |
 | P9-D1-1 | 비교 줄 수/다름 | R3a·R3c ↔ 저장 | ① | c1 1356/0, c4 100/0, c6 7·34·20/0 | 1 | 재인용 sha 불일치면 멈춤 |
 | P9-D1-2·3 | 다름 = 허용, 허용 불변 0 | R3b·R3c | ① | c2 8/8·0, c5 0, c3 0(스캔 7줄·오류 0), c7 9/9·0 | 1 | – |
-| c8·c9 | ③ ≡ ②, ② ≡ R3b 겹침 | R3c | ① | 59/0, 5/0 | 1 | c8 다르면 ③만 버림 |
+| c8·c9 | ③ ≡ ②, ② ≡ R3b 겹침 | R3c | ① | 59/0, 5/0 | 1 | 봉인 전 1(C9′): c8 다르면 ③만 버림. **봉인 전 2(C9″ 재현): c8·c9는 7.5.1 조건 1이라 다르면 봉인하지 않고 멈춤**(7.5.2 명령표 판독 2) |
 | P9-S5(5단계 동일성) | 1463 run 해시·R4 값 | C9″ 재생 | ①(C9″ R3b·R4) | 모두 같음 | 1 | 구현 결함 멈춤 |
 | P9-11 R4 재현 | `ho_k_selection` 대조 | T9‴ ↔ T9″ | ① | identical | 1 | 3단계 실패 |
 | P9-D1-5 | 행별 C-m − D1′(≥ 0) | R2 기록 재생 | ② | 8행 통과, +100 과도 +14(+2.41 %p, [−0.74, 5.04]) | 확인값(재현 sha) | – |
 | P9-D1-6 표지 3 %p | 구간별 손실 | R2 | ② | 등록값 ≤ 0.69 %p, 사건 기준 +100 k2 7.55 %p | – | 기록, 멈추지 않음 |
 | P9-1 판정 쌍 | 대체 없는 VBN·VBN0 쌍 | C9″ `ed9_t8`(44, `--list` 확인) | ③(판 8 C8 22) | 22 이하[추정] | 모름 | 0이면 판정 불가 |
 | P9-2 판정 행 | J-P3 판정 행 | C9″ `ed9_cases`(10, `--list` 확인) | ③(판 8 C8 10, 조건 줄 117) | 10 | 높음[추정] | 0이면 판정 불가 |
-| P9-4 | 시험 수 | T9‴ | ①(T9″ `340c3622` 2187: 2154 통과·33 skip; 새 T9″ 값은 구현 7차 보고) + ③(판 8 P8-4 9119) | 같음 | 1 | 새 실패면 멈춤 |
+| P9-4 | 시험 수 | T9‴ | ①(T9″ `b59f5b90`: ed9 시험 3파일 109 통과, 전체 2208: 2175 통과·33 skip·실패 0, 구현 9차 4·5절; 앞 판 `340c3622` 2187·`f99d65a6` 2203) + ③(판 8 P8-4 9119) | ed9 3파일 109, 전체 2208/2175/33(T9‴는 상수만이라 같음) | 1 | 새 실패면 멈춤 |
 | l1ref 줄 수·키 집합 | run별 줄 수 = 키 파일 줄 수, 키 집합 같음 | C9″ r79 `ed9_l1ref` | ③(판 8 167/167/102/102) + ①(구현 4차 r79 건식 키 167·102, 문제 0) | 167/167/102/102 | 1(키 파일 고정) | `setting_defect`(Q9-14) |
 | r79 키 파일 대조(러너) | 키 파일 sha·줄 수 | runs 파일 `keys_sha256`·`expected_keys` | ②(14절 값) | 135 / 167 / 102 | 1 | 러너 종료 3 |
 | 12a 키 | H6 키 수 | C9″ r79 `ed9_12a` | ②(판 8 12a 135키 파일, 14절 sha 기입) | 135 | 1 | 다르면 멈춤 |
@@ -634,9 +702,9 @@ $$\lvert r_j-r_{j-1}\rvert\ge\rho\lvert\Delta p_{h,i}\rvert A_{p,i}\quad\text{�
 2. **판 8 5단계 판정서 7절 목록**(`stage5_judgement_ed8.md` 343~358행, 원문 그대로 이어받음)
 3. 판 8 종료 판정서 폴더 `ed8_design/ed8_closing/`, `ed8_design/audit_ed8_closing/`
 4. 판 9 추가
-   - `ed9_design/` 전체: 설계 입력·구현 보고(`d1_prerun/impl_report*.md`, 4~7차 포함)·`d1_prerun/judge_smoke_320a1f64/`·`judge_smoke_2deb5fd7/`·`d1_prerun/scan_d1_step.json`·`d1_prerun/scripts/`(경로 1 정체성 도구 `compare_identity.py`·`compare_selection.py` 포함, `history/`)·`d1_prerun/phase3_checks/`~`phase6_checks/`·감사 `audit_r3_prerun/`·`audit_c9c/`·R 실행 `r3_runs/`(R4 `r4_c79b009a/` 포함)·`r3_runs_c9c/`(C9″ R4 포함)·`stats_register/`·`control_cm_switch/`·`control_r3_check/`·`control_rules_draft/`(판정 도구 줄 인용·R4 값)
-   - 판 9 경로 1 판정 코드: worktree `.claude/worktrees/ed9-impl`·`ed9-c9`·`ed9-c9b`·`ed9-c9c`·`ed9-t9`·`ed9-t9b`·`ed9-t9d`·`ed9-diag`, 새 T9″ worktree(이름은 14절 기입)와 T9‴ worktree, 브랜치 `ed9-impl`·`ed9-diag`, 태그 `ed9-t9-superseded-1f43a1f2`, 커밋 `320a1f64`·`2d843a33`·`b3dd2e9a`·`9ec94e7a`·`86121e8f`·`2deb5fd7`·`8e0bce46`·`15d3a4a4`·`c79b009a`·`a756d5cc`·`1f43a1f2`·`340c3622`·새 T9″·T9‴의 판정 파일 blob(`jp3_ed8_judge.py`·`jp3_ed8_rules.py`·`jp3_ed8_gate_judge.py`·`jp3_tjr_judge_ed8.py`·`jp3_12b_judge_ed8.py`·`test_ed9_judge_tool.py`·`test_ed9_stage4_judges.py`·`test_ed9_12ab_judges.py`). 경로 2가 사례를 다시 돌릴 C9″ 새 worktree에서도 이 파일들은 열지 않는다(9.1)
-   - **경로 1 러너 폴더**: `~/.claude/runners/outrigger-ed9-r3/`, `~/.claude/runners/outrigger-ed9-c9c/`(`step_ed9.ps1`, `runner_r3_c9c.ps1`, `steps_r3_c9c.json`, `gen_steps_r3_c9c.py`, r79 단계 러너, runs 템플릿, `numba_cache`)와 그 사본. 경로 2는 자기 러너를 쓴다(9.1)
+   - `ed9_design/` 전체: 설계 입력·구현 보고(`d1_prerun/impl_report*.md`, 4~9차 포함, `impl_report_9.md` 6절 명령표 포함)·`d1_prerun/judge_smoke_320a1f64/`·`judge_smoke_2deb5fd7/`·`d1_prerun/scan_d1_step.json`·`d1_prerun/scripts/`(경로 1 정체성 도구 `compare_identity.py`·`compare_selection.py` 포함, `history/`)·`d1_prerun/phase3_checks/`~`phase9_checks/`(뒤에 생기는 `phase*_checks/` 포함)·감사 `audit_r3_prerun/`·`audit_c9c/`·R 실행 `r3_runs/`(R4 `r4_c79b009a/` 포함)·`r3_runs_c9c/`(C9″ R3 재현 첫 시도, 중단·보존)·`r3_runs_c9c_r2/`(재시도 판, C9″ R4 포함; 7.5.2)·`stats_register/`·`control_cm_switch/`·`control_r3_check/`·`control_rules_draft/`(판정 도구 줄 인용·R4 값)
+   - 판 9 경로 1 판정 코드: worktree `.claude/worktrees/ed9-impl`·`ed9-c9`·`ed9-c9b`·`ed9-c9c`·`ed9-t9`·`ed9-t9b`·`ed9-t9d`·`ed9-t9e`·`ed9-t9f`·`ed9-t9g`·`ed9-diag`, 봉인 때 T9″ worktree(14절 기입, 현행 `ed9-t9g`)와 T9‴ worktree, 브랜치 `ed9-impl`·`ed9-diag`·원격 `ed9-impl-r7`·`ed9-impl-r8`·`ed9-impl-r9`, 태그 `ed9-t9-superseded-1f43a1f2`·`ed9-t9-superseded-340c3622`·`ed9-t9-superseded-fda4a990`·`ed9-t9-superseded-f99d65a6`, 커밋 `320a1f64`·`2d843a33`·`b3dd2e9a`·`9ec94e7a`·`86121e8f`·`2deb5fd7`·`8e0bce46`·`15d3a4a4`·`c79b009a`·`a756d5cc`·`1f43a1f2`·`340c3622`·`fda4a990`·`f99d65a6`·`b59f5b90`·T9‴의 판정 파일 blob(`jp3_ed8_judge.py`·`jp3_ed8_rules.py`·`jp3_ed8_gate_judge.py`·`jp3_tjr_judge_ed8.py`·`jp3_12b_judge_ed8.py`·`test_ed9_judge_tool.py`·`test_ed9_stage4_judges.py`·`test_ed9_12ab_judges.py`). 경로 2가 사례를 다시 돌릴 C9″ 새 worktree에서도 이 파일들은 열지 않는다(9.1)
+   - **경로 1 러너 폴더**: `~/.claude/runners/outrigger-ed9-r3/`, `~/.claude/runners/outrigger-ed9-c9c/`(`step_ed9.ps1`, `runner_r3_c9c.ps1`, `runner_r3_c9c_r2.ps1`, `steps_r3_c9c.json`, `gen_steps_r3_c9c.py`, r79 단계 러너, runs 템플릿, `numba_cache`)와 그 사본, R3 러너 로그 폴더 `logs_c9c`·`logs_c9c_r2`(위치와 무관). 경로 2는 자기 러너를 쓴다(9.1)
    - tools/verif `step_check.py --form step_ed9`의 판 9 `.done` 판독 결과(메인 선행 확인 파일)
    - 판 9 단계 출력 가운데 경로 1 판정 출력과 A/A 결과: `j9_runs/a756d5cc/` 아래 `judge_*`, 5단계 재생 폴더(`s5_*_a1/`)·`.done`·정체성 점검, 4단계 `ed9_cases` 실행 출력(경로 2는 스스로 다시 돌림, Q9-4), 실행 출력 sha 목록·LOCAL_ONLY 목록·백업
    - 판 9 판정서·감사 폴더(생기는 대로), 이 규칙 문서 전문(9.1)

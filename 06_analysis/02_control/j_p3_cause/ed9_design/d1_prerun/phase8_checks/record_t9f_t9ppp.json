@@ -1,0 +1,23 @@
+{
+ "stand_in_text": "T9''' imitation, audit B2-1, 2026-11-29",
+ "stand_in_spec_sha256": "b87bcde75a628ae5c9738ce67e2e82f67460f1c4d3f697aec0211f744ffa02bc",
+ "judge_file": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\ed9-t9f\\04_scripts\\04_hydraulic\\coupled\\jp3_ed8_judge.py",
+ "before": [
+  "<ED9_SPEC_SHA256>",
+  "<ED9_SPEC_SHA256>"
+ ],
+ "after": [
+  "b87bcde75a628ae5c9738ce67e2e82f67460f1c4d3f697aec0211f744ffa02bc",
+  "b87bcde75a628ae5c9738ce67e2e82f67460f1c4d3f697aec0211f744ffa02bc"
+ ],
+ "collected": 104,
+ "exitstatus": 0,
+ "counts": {
+  "passed": 104,
+  "failed": 0,
+  "error": 0,
+  "skipped": 0,
+  "xfailed": 0,
+  "xpassed": 0
+ }
+}

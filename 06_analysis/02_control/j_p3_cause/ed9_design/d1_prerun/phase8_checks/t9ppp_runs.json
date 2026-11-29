@@ -1,0 +1,26 @@
+[
+  {
+    "name": "t9f_plain",
+    "worktree": "ed9-t9f",
+    "head": "f99d65a64630fbbacf23c84cd31486dac618a676",
+    "plugin": false,
+    "exit": 0,
+    "last_line": "104 passed in 24.54s"
+  },
+  {
+    "name": "t9f_t9ppp",
+    "worktree": "ed9-t9f",
+    "head": "f99d65a64630fbbacf23c84cd31486dac618a676",
+    "plugin": true,
+    "exit": 0,
+    "last_line": "104 passed in 26.56s"
+  },
+  {
+    "name": "t9e_t9ppp",
+    "worktree": "ed9-t9e",
+    "head": "fda4a990073e0cd9b43f3c8336593e43c314fb7a",
+    "plugin": true,
+    "exit": 1,
+    "last_line": "28 failed, 70 passed in 20.11s"
+  }
+]

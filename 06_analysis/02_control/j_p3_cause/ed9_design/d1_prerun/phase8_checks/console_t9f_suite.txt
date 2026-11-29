@@ -1,0 +1,58 @@
+........................................................................ [  3%]
+........................................................................ [  6%]
+........................................................................ [  9%]
+........................................................................ [ 13%]
+........................................................................ [ 16%]
+........................................................................ [ 19%]
+........................................................................ [ 22%]
+........................................................................ [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 45%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 62%]
+........................................................................ [ 65%]
+........................................................................ [ 68%]
+........................................................................ [ 71%]
+........................................................................ [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 85%]
+....................................................ss..s............... [ 88%]
+..........sssssss....................................................... [ 91%]
+.ss............ssss...................................ssssss............ [ 94%]
+......................ssssssss.......................................... [ 98%]
+.........................ss...............                               [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] 05_tests\unit\test_v5_stage3_las_rows.py:16: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_chrono_options.py:49: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_chrono_options.py:60: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_chrono_options.py:101: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_paper_rows.py:32: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_paper_rows.py:49: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_paper_rows.py:62: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_paper_rows.py:81: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_paper_rows.py:100: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_paper_rows.py:109: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_paper_rows.py:126: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_resume_4368_chrono_rows.py:112: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_resume_4368_chrono_rows.py:133: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_resume_4368_chrono_rows.py:501: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_resume_4368_manifest_oc5.py:47: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_resume_4368_manifest_oc5.py:54: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_resume_4368_manifest_oc5.py:65: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_stage3_rows.py:29: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_stage3_rows.py:39: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_stage3_rows.py:56: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_stage3_rows.py:66: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_stage3_rows.py:80: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [1] 05_tests\unit\test_v5_stage3_rows.py:93: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [8] 05_tests\unit\test_v5_switch_tags.py:191: could not import 'pychrono': No module named 'pychrono'
+SKIPPED [2] 05_tests\unit\test_x10_rod_fault.py:747: X10_BASE_ROOT not set (a checkout of the commit before X-10)
+2170 passed, 33 skipped in 2636.05s (0:43:56)

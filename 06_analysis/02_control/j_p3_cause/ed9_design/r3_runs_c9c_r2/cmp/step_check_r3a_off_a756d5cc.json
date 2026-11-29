@@ -1,0 +1,88 @@
+{
+  "tool": "step_check",
+  "expect_commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+  "expect_src_tree": null,
+  "form": "step_ed9",
+  "required_steps": [
+    "ho_v0",
+    "ho_aa2",
+    "ho_aa3",
+    "same_shape_off",
+    "census_v0_off"
+  ],
+  "steps": [
+    {
+      "done": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3a_off_a756d5cc\\census_v0_off.done",
+      "step": "census_v0_off",
+      "commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+      "exit_code": 0,
+      "folder": "census_v0_off_a1",
+      "src_tree": null,
+      "previous_attempts": null,
+      "record_same_bytes": null,
+      "done_sha256": "db416f2977c0cf87101863e32d6e8a09efaf1e901399999d3f782d094a736c6f",
+      "findings": 0
+    },
+    {
+      "done": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3a_off_a756d5cc\\ho_aa2.done",
+      "step": "ho_aa2",
+      "commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+      "exit_code": 0,
+      "folder": "ho_aa2_a1",
+      "src_tree": null,
+      "previous_attempts": null,
+      "record_same_bytes": null,
+      "done_sha256": "f100d3043037fd28ac51a13ed35b59ee4d6a4fbe18220fb941e470c3aee5fec6",
+      "findings": 0
+    },
+    {
+      "done": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3a_off_a756d5cc\\ho_aa3.done",
+      "step": "ho_aa3",
+      "commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+      "exit_code": 0,
+      "folder": "ho_aa3_a1",
+      "src_tree": null,
+      "previous_attempts": null,
+      "record_same_bytes": null,
+      "done_sha256": "80e8f8b554bd791ed8df1169c2091e22649dcdac19d42d1a8ec545a7d5b850e2",
+      "findings": 0
+    },
+    {
+      "done": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3a_off_a756d5cc\\ho_v0.done",
+      "step": "ho_v0",
+      "commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+      "exit_code": 0,
+      "folder": "ho_v0_a1",
+      "src_tree": null,
+      "previous_attempts": null,
+      "record_same_bytes": null,
+      "done_sha256": "21c257e38d50f9234c31ce1cc2576d4ff25af2ab70853f6b1be447e92d9ae3cc",
+      "findings": 0
+    },
+    {
+      "done": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3a_off_a756d5cc\\same_shape_off.done",
+      "step": "same_shape_off",
+      "commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+      "exit_code": 0,
+      "folder": "same_shape_off_a1",
+      "src_tree": null,
+      "previous_attempts": null,
+      "record_same_bytes": null,
+      "done_sha256": "92e5da72605a3558c2c7e8a5d95d0e46406db25811daeaf8c2036672ac3b4a33",
+      "findings": 0
+    }
+  ],
+  "summary": {
+    "tool": "step_check",
+    "command": "check",
+    "steps": 5,
+    "steps_ok": 5,
+    "expect_commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+    "form": "step_ed9",
+    "error": 0,
+    "warning": 0,
+    "info": 0,
+    "categories": {}
+  },
+  "findings": []
+}

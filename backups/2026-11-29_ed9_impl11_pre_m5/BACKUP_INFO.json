@@ -1,0 +1,14 @@
+{
+  "tool": "backup_copy",
+  "repo": "C:\\workspace\\outrigger_control",
+  "reason": "ed9_impl11_pre_m5",
+  "copies": [
+    {
+      "copied_at": "2026-11-29T09:49:31+09:00",
+      "files": [
+        "06_analysis/02_control/j_p3_cause/ed9_design/d1_prerun/scripts/expected_status_r2.json",
+        "06_analysis/02_control/j_p3_cause/ed9_design/d1_prerun/scripts/tests/test_status_check.py"
+      ]
+    }
+  ]
+}

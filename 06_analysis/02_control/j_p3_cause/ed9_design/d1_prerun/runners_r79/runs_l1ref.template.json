@@ -1,0 +1,14 @@
+[
+ {"label": "L1_VBN0", "setting": "VBN0", "levels": "L1", "mask": "0x000F", "workers": 4,
+  "keys_file": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\prelaunch_j9\\ed5_inputs\\l1_keys_12b.txt",
+  "keys_sha256": "9f815533c0deb44925134465fe90e0f508c1819ae2c4c34bf4f3b651b6a63ca5", "expected_keys": 167},
+ {"label": "L1_VBN", "setting": "VBN", "levels": "L1", "mask": "0x00F0", "workers": 4,
+  "keys_file": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\prelaunch_j9\\ed5_inputs\\l1_keys_12b.txt",
+  "keys_sha256": "9f815533c0deb44925134465fe90e0f508c1819ae2c4c34bf4f3b651b6a63ca5", "expected_keys": 167},
+ {"label": "L1a_VBN0", "setting": "VBN0", "levels": "L1", "mask": "0x0F00", "workers": 4,
+  "keys_file": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\prelaunch_j9\\l1_keys_d3c6c57e.json",
+  "keys_sha256": "eea8ed0d5f3aa79ecb5cf1cb892fa82f7d4bac780f8b3b17dbd069200765c6af", "expected_keys": 102},
+ {"label": "L1a_VBN", "setting": "VBN", "levels": "L1", "mask": "0xF000", "workers": 4,
+  "keys_file": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\prelaunch_j9\\l1_keys_d3c6c57e.json",
+  "keys_sha256": "eea8ed0d5f3aa79ecb5cf1cb892fa82f7d4bac780f8b3b17dbd069200765c6af", "expected_keys": 102}
+]

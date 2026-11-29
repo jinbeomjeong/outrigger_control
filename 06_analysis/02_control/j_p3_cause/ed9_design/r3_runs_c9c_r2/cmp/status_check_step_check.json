@@ -1,0 +1,88 @@
+{
+ "tool": "status_check",
+ "rule": "spec v9 draft 2 7.5.2 '명령표 판독' 1, re-audit 4 M4-2 (module docstring); values are never written",
+ "started_at": "2026-11-29T09:55:03+09:00",
+ "finished_at": "2026-11-29T09:55:03+09:00",
+ "inputs": {
+  "expected": {
+   "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\d1_prerun\\scripts\\expected_status_r2.json",
+   "sha256": "84018b0bd7acddb651094e62a4e451a2680521d94ddf3b2617b24b905dd9aaac"
+  },
+  "reports_root": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp",
+  "through": "step_check_r3b_on_a756d5cc",
+  "tool_sha256": "6b163135330315187918ddaf46fc86982e44f51c81cc527e648051814928e728"
+ },
+ "status": "match",
+ "counts": {
+  "rows": 2,
+  "cells": 10,
+  "matched": 10,
+  "mismatched": 0,
+  "unresolved": 0,
+  "missing_reports": 0
+ },
+ "mismatched_cells": [],
+ "unresolved_cells": [],
+ "rows": [
+  {
+   "name": "step_check_r3a_off_a756d5cc",
+   "report": "step_check_r3a_off_a756d5cc.json",
+   "basis": "7.5.1 조건 2 (325) 'C9″ R3a 다섯 jsonl'; 11.1 (447) step_check 종료 0, 아니면 멈춤; 4절 (218) 앞 단계 .done을 step_check --form step_ed9로 확인; re-audit 5 M5-1 (--require-steps ho_v0,ho_aa2,ho_aa3,same_shape_off,census_v0_off = r2 러너 $Steps의 -Step 이름)",
+   "sha256": "a67dc1aba158e30e07c77636c328f635d087b5dfb5453471abac638866337697",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "summary.steps",
+     "match": true
+    },
+    {
+     "cell": "summary.steps_ok",
+     "match": true
+    },
+    {
+     "cell": "summary.error",
+     "match": true
+    },
+    {
+     "cell": "summary.warning",
+     "match": true
+    },
+    {
+     "cell": "form",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "step_check_r3b_on_a756d5cc",
+   "report": "step_check_r3b_on_a756d5cc.json",
+   "basis": "7.5.1 조건 3 (326) C9″ R3b(다섯 jsonl, 조건 2와 같은 꼴); 11.1 (447); 4절 (218); re-audit 5 M5-1 (--require-steps ho_v0,ho_aa2,ho_aa3,same_shape,census_v0 = r2 러너 $Steps의 -Step 이름)",
+   "sha256": "1ad8b908d8bbea3ba371121d1435f1fbaf009201a649bec79593369fc3c95ca9",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "summary.steps",
+     "match": true
+    },
+    {
+     "cell": "summary.steps_ok",
+     "match": true
+    },
+    {
+     "cell": "summary.error",
+     "match": true
+    },
+    {
+     "cell": "summary.warning",
+     "match": true
+    },
+    {
+     "cell": "form",
+     "match": true
+    }
+   ],
+   "row_match": true
+  }
+ ]
+}

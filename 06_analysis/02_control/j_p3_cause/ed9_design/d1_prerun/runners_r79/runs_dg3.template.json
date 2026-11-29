@@ -1,0 +1,8 @@
+[
+ {"label": "dg3_VBN", "setting": "VBN", "levels": "L2,L3", "mask": "0x00FF", "workers": 4,
+  "keys_file": "C:\\workspace\\outrigger_control\\06_analysis\\03_hydraulic\\coupled\\v5\\resume_k1\\h6_dg3_v4on.json",
+  "keys_sha256": "ea0ab94c81e58eeb83ab2b6a63494a56c16bcd4165a62de47eba5efd03f23c89", "expected_keys": 135},
+ {"label": "dg3_VBN0", "setting": "VBN0", "levels": "L2,L3", "mask": "0xFF00", "workers": 4,
+  "keys_file": "C:\\workspace\\outrigger_control\\06_analysis\\03_hydraulic\\coupled\\v5\\resume_k1\\h6_dg3_v4on.json",
+  "keys_sha256": "ea0ab94c81e58eeb83ab2b6a63494a56c16bcd4165a62de47eba5efd03f23c89", "expected_keys": 135}
+]

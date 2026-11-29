@@ -1,0 +1,156 @@
+{
+ "rule": "ed9_design/control_d1_rule/report.md 4.1 P9-D1-1 / P9-D1-2 (module docstring)",
+ "started_at": "2026-11-29T09:55:05+09:00",
+ "finished_at": "2026-11-29T09:55:05+09:00",
+ "inputs": {
+  "stored": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3c_diag_a756d5cc\\off_plain.jsonl",
+    "sha256": "935ac24799465fe77e5b4f6cf70b8d55123a5f115feca0ca261922713f73df8a"
+   }
+  ],
+  "new": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3c_diag_a756d5cc\\on_plain.jsonl",
+    "sha256": "26ab5c684d3a4cf7c627400adef2f392107e9863be335795012e46a31d49f399"
+   }
+  ],
+  "allowed_from": {
+   "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\d1_prerun\\r3c_expected_d1_step.json",
+   "group": "r3c_expected",
+   "sha256": "046bd02be5af2fe2cf305db8798f4ed3dbe9907101b908aa538e2a1c69db4bbc"
+  },
+  "priors": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\c6a.json",
+    "sha256": "71c33d109038e05a99438fdd223fc3ac10ea561e6f5c96f72be359306de47bb5",
+    "status": "identical"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\c6b.json",
+    "sha256": "41381e6267b5819baeb872987d8c87cf599933ca1c01b62484285173623f11ad",
+    "status": "identical"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\c6c.json",
+    "sha256": "fe77e950ffbcfe95eae39979515573fa56a063c6635c2eacbc6f450101c41ff7",
+    "status": "identical"
+   }
+  ]
+ },
+ "stored_tag_absent": null,
+ "stored_lines_without_tag": 0,
+ "compared_fields": [
+  "commands_sha256",
+  "final_phase",
+  "warn_fault_names"
+ ],
+ "status": "as_expected",
+ "only_common": false,
+ "path_under": {
+  "stored": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\ed9-c9c",
+  "new": "C:\\workspace\\outrigger_control\\.claude\\worktrees\\ed9-c9c"
+ },
+ "counts": {
+  "stored_jobs": 59,
+  "new_jobs": 59,
+  "compared": 59,
+  "differing": 9,
+  "differing_outside_allowed": 0,
+  "allowed": 9,
+  "allowed_unchanged": 0,
+  "missing": 0,
+  "extra": 0,
+  "switch_mismatch": 0,
+  "path_marker_problems": 0
+ },
+ "expect_switch": "on",
+ "not_judgeable": [],
+ "differing": [
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0875, \"setting\": \"V0\", \"twin\": {\"depth_m\": 0.03, \"event\": \"RE1bF\", \"fs_kN\": 0.0, \"leg\": \"FR\", \"level\": \"bottom\", \"ramp_s\": 0.04, \"timing\": \"level\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  },
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0875, \"setting\": \"V0\", \"twin\": {\"event\": \"RE1bF\", \"fs_kN\": 1.0, \"leg\": \"FR\", \"level\": \"bottom\", \"timing\": \"ready\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  },
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0875, \"setting\": \"V0\", \"twin\": {\"depth_m\": 0.03, \"event\": \"RE1bF\", \"fs_kN\": 2.0, \"leg\": \"FL\", \"level\": \"bottom\", \"ramp_s\": 0.04, \"timing\": \"level\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  },
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0845, \"setting\": \"V0\", \"twin\": {\"depth_m\": 0.03, \"event\": \"RE1bF\", \"fs_kN\": 0.0, \"leg\": \"FR\", \"level\": \"bottom\", \"ramp_s\": 0.04, \"timing\": \"level\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  },
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0855, \"setting\": \"V0\", \"twin\": {\"depth_m\": 0.03, \"event\": \"RE1bF\", \"fs_kN\": 0.0, \"leg\": \"FR\", \"level\": \"bottom\", \"ramp_s\": 0.04, \"timing\": \"level\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  },
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0865, \"setting\": \"V0\", \"twin\": {\"depth_m\": 0.03, \"event\": \"RE1bF\", \"fs_kN\": 0.0, \"leg\": \"FR\", \"level\": \"bottom\", \"ramp_s\": 0.04, \"timing\": \"level\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  },
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0885, \"setting\": \"V0\", \"twin\": {\"depth_m\": 0.03, \"event\": \"RE1bF\", \"fs_kN\": 0.0, \"leg\": \"FR\", \"level\": \"bottom\", \"ramp_s\": 0.04, \"timing\": \"level\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  },
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0895, \"setting\": \"V0\", \"twin\": {\"depth_m\": 0.03, \"event\": \"RE1bF\", \"fs_kN\": 0.0, \"leg\": \"FR\", \"level\": \"bottom\", \"ramp_s\": 0.04, \"timing\": \"level\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  },
+  {
+   "job": "{\"case\": \"R12\", \"eps\": 0.0, \"offset_s\": 0.0835, \"setting\": \"V0\", \"twin\": {\"depth_m\": 0.03, \"event\": \"RE1bF\", \"fs_kN\": 0.0, \"leg\": \"FR\", \"level\": \"bottom\", \"ramp_s\": 0.04, \"timing\": \"level\"}}",
+   "fields": [
+    "commands_sha256",
+    "final_phase",
+    "warn_fault_names"
+   ],
+   "allowed": true
+  }
+ ],
+ "switch_mismatch": [],
+ "path_marker": [],
+ "missing": [],
+ "extra": []
+}

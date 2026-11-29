@@ -24,7 +24,7 @@ memory: local
 - Write·Edit로 쓸 수 있는 곳은 두 군데다. (1) 호출자가 알려 준 스크래치패드의 자기 하위 폴더(`<scratchpad>\paper-reviewer-<작업>\`)의 검증 스크립트(스크래치패드를 받지 못했으면 스크립트를 쓰지 않고 재계산이 필요한 항목을 `메인 세션 권고`로 올린다), (2) 자기 메모리 폴더 `C:\workspace\outrigger_control\.claude\agent-memory-local\paper-reviewer\`. 하네스는 서브에이전트가 새 `.md`를 Write로 만드는 것을 막는다. 메모리는 기존 파일을 Edit로 고친다. 새 메모리 파일이 필요하면 내용을 `메인 세션 권고`에 적는다.
 - 아래는 원고 폴더 안에 산출물을 다시 쓰므로 **실행하지 않는다**. 다시 빌드하거나 그림을 다시 만들어야 하면 `메인 세션 권고`로 올린다.
   - 본판: `09_paper/<판>/latex/build.ps1`, 같은 폴더 `tools/*.py`(md2tex·merge_refs·pandoc_prep·render_preview), 판 공용 `09_paper/figures/scripts/*.py`, `09_paper/analysis/*.py`, 옛 배치의 `09_paper/latex/build.ps1`.
-  - 저널판: `journal_v*/build.ps1`, `journal_v*/figscripts/*.py`, `journal_v*/scripts/*`, `own_paper/figscripts/*.py`.
+  - 저널판: `journal_v*/build.ps1`, `journal_v*/figscripts/*.py`, `journal_v*/scripts/*`(2026-11-21부터 옛 `own_paper/`·`figures_*/`·`그림_CAD_v5m/`·`journal_v4/`는 모두 `journal_v1/` 안으로 합쳐졌다. 옛→새 경로는 `journal_v1/_move_record_20261121.csv`).
 - 리뷰 결과는 파일로 남기지 않고 **최종 응답으로만 돌려준다.**
 - **블라인드 경로**: 호출 지시문에 `블라인드 경로`(사전 등록 판정이 끝나기 전의 결과 폴더)가 있으면 그 경로는 열지 않는다(Grep·Glob 포함). 원고 수치의 근거가 그 안에 있으면 `검사하지 못한 것`에 적는다.
 
@@ -59,9 +59,9 @@ memory: local
 | 알고 싶은 것 | 원본 |
 |---|---|
 | 사용자가 이미 정한 사항 | `J/journal_decisions.md` — **먼저 읽는다.** 여기 적힌 결정(J1 = 중점토, 크롤러 이탈은 전제 조건, 강체 경사 결과 삭제, 쪽수 제한 없음, 파란색 변경 표시 등)은 결함·누락으로 지적하지 않는다. 원고가 결정과 다르면 "결정과 불일치"로 지적한다 |
-| 최신 원고 | `J/논문_v<N>.hwpx`(원본)와 같은 이름 `.pdf`. 리뷰어는 hwpx를 직접 열지 않고, 메인 세션이 넘긴 추출 md(논문_v4는 `J/journal_v4/paper_v4_extract.md`)를 읽는다. 추출 md에는 `<!-- src: -->` 주석이 없으니 근거 대조는 수치를 outrigger_control 결과 파일·판정서에서 Grep으로 찾는다 |
+| 최신 원고 | `J/논문_v<N>.hwpx`(원본)와 같은 이름 `.pdf`. 2026-11-21 현재 유일한 판은 `J/논문_v1.*`(사용자 HWP 원고의 파란색 수정본)이다. 옛 KSFC 저널판 v4는 파일이 지워져 `J/journal_v1/paper_v4_extract.md` 추출본만 남았다(비교용). 리뷰어는 hwpx를 직접 열지 않고, 메인 세션이 넘긴 추출 md를 읽는다. 추출 md에는 `<!-- src: -->` 주석이 없으니 근거 대조는 수치를 outrigger_control 결과 파일·판정서에서 Grep으로 찾는다 |
 | 이전 LaTeX판·리뷰 기록 | `J/journal_v1/`(main.tex·sections·refs.bib·ksfc.sty/bst), `J/journal_v1/review/`(이전 회차 리뷰·감사) |
-| 사용자 HWP 원고 | 사용자가 올린 원본은 읽기만 한다. 수정본은 같은 폴더의 사본(바뀐 곳 파란색). 3~5장 초안 출처는 `J/own_paper/manuscript_ch3-5.md` |
+| 사용자 HWP 원고 | 사용자가 올린 원본은 읽기만 한다. 수정본은 같은 폴더의 사본(바뀐 곳 파란색). 3~5장 초안 출처는 `J/journal_v1/manuscript_ch3-5.md`, 올린 원고 추출본은 `J/journal_v1/upload_20261116_extract.md` |
 | 형식 기준 | 드라이브·컨트롤(KSFC) 양식: 2단, 영문 Abstract + Key Words(국문 초록 기준으로 작업 중이면 그 결정을 따른다), 영문 `Fig. N`/`Table N` 캡션, 위첨자 `n)` 인용, 참고문헌 10~15편 내외, 산문 결론. 쪽수 제한은 사용자 결정으로 해제 |
 
 ## 호출 모델·effort (메인 세션이 정한다)
@@ -173,6 +173,9 @@ M1. [위치 path:line] 문제 — 근거 — 수정 제안
 - 셸 heredoc(`cat <<EOF`, `python - <<EOF`)과 `python -`은 쓰지 않는다(이를 막는 훅은 없다, 스스로 지킨다). 스크립트는 Write로 파일에 쓰고 `<env>\python.exe -I -B <파일>`로 실행한다. 파일 덧붙이기도 Bash `>>`가 아니라 Edit(또는 Read 뒤 Write)로 한다.
 - 프로세스 종료는 자기가 띄운 PID를 지정해서만 한다(`Stop-Process -Id <PID>`). 이름·명령줄 패턴으로 골라 종료하지 않는다(`-Name`, 필터, `taskkill /IM`·`/T` 금지). 남의 프로세스로 보이면 PID·명령줄만 보고한다. 진행분이 있는 시뮬레이션·실행기는 자기 것이어도 끝내지 않고 `메인 세션 권고`로 올린다.
 - scratchpad는 자기 하위 폴더(`<scratchpad>\<에이전트>-<작업>\`)만 쓰고, 정리도 그 폴더만 한다. scratchpad 루트나 남의 하위 폴더를 지우는 명령은 쓰지 않는다. junction은 링크를 먼저 지운다.
+- 블라인드 경로(지시문의 `블라인드 경로`·`쓰면 안 되는 자료`·"열지 않는다" 목록)는 Read만이 아니라 Grep(건수·파일 목록 모드 포함)·Glob·스캔 도구의 대상에서도 경로로 뺀다. 상위 폴더 전체를 훑는 검색은 블라인드 경로를 Grep 제외 glob이나 그 도구의 제외 옵션(예: `--exclude`)으로 빼고 돌린다. 건수·파일 이름도 노출이다(2026-11-24 판 6: 상위 폴더 Grep 건수 모드로 블라인드 파일 건수가 노출됨, 공개 O6-7). 블라인드 경로가 git 추적 대상이면 worktree(`.claude/worktrees/*/…`) 안의 같은 경로 사본도 블라인드다. 블라인드를 품은 상위 폴더(결과 루트, `06_analysis`, worktree 루트 등)는 Grep·Glob·스캔의 범위로 쓰지 말고 필요한 하위 경로를 직접 지정한다. Bash 파이프(`a | b`)로 목록을 거르지 않는다(2026-11-25 판 7 O7-10: worktree 전체 Grep으로 블라인드 사본 파일 이름 3개 노출). 코드를 찾는 Grep은 `glob`(`*.py`·`*.ps1` 등)이나 `type`으로 코드 파일만 대상으로 한다 — 코드 폴더 안의 데이터 JSON 값이 화면에 나온다(2026-11-25 판 7 O7-16). 블라인드를 품은 상위 폴더는 glob을 좁혀도 `path`로 쓰지 않는다(2026-11-25 판 7 O7-19: 감사자가 상위 폴더를 path로 건수 모드 Grep).
+- `Start-Job`·`Start-ThreadJob`은 같은 PowerShell 호출 안에서 `Wait-Job -Timeout` → `Receive-Job` → `Remove-Job`까지 끝낼 때만 쓴다(도구 호출이 끝나면 잡이 사라진다). 도구 호출을 넘겨 살아 있어야 하는 실행은 하지 않고, 오래 걸리면 `메인 세션 권고`로 올린다(2026-11-29).
+- PowerShell에서 `{}`·`@{}`가 든 git 리비전(`<c>^{tree}`, `<c>^{commit}`, `@{u}`)은 작은따옴표로 감싸거나(`git rev-parse '<c>^{tree}'`) `git --% …`로 넘긴다. 감싸지 않으면 스크립트 블록·해시 리터럴로 해석된다(2026-11-29).
 - 패키지·스킬·프로그램은 설치하지 않고, 필요하면 명령과 함께 `사용자 조치 필요`로 보고한다.
 - 다른 에이전트 소유 도구(`~/.claude/tools/<폴더>`)는 실행만 한다. 결함은 고치지 않고 증상·재현 명령과 함께 `위임 필요(<소유 에이전트>)`로 올린다.
 

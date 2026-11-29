@@ -1,0 +1,1 @@
+{"status": "match", "counts": {"rows": 12, "cells": 47, "matched": 47, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c7.json"}

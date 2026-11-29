@@ -1,0 +1,32 @@
+**********************
+PowerShell 기록 시작
+시작 시간: 20261129095523
+사용자 이름: DESKTOP-KHVBBFL\jinbeom
+실행 사용자: DESKTOP-KHVBBFL\jinbeom
+구성 이름: 
+컴퓨터: DESKTOP-KHVBBFL (Microsoft Windows NT 10.0.26300.0)
+호스트 애플리케이션: C:\Program Files\WindowsApps\Microsoft.PowerShell_7.6.9.0_x64__8wekyb3d8bbwe\pwsh.dll -NoProfile -File C:\Users\jinbeom\.claude\runners\outrigger-ed9-c9c\run_r2_compare.ps1 -From R4 -Through x4
+프로세스 ID: 140096
+PSVersion: 7.6.9
+PSEdition: Core
+GitCommitId: 7.6.9
+OS: Microsoft Windows 10.0.26300
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+[run] root=C:\workspace\outrigger_control\06_analysis\02_control\j_p3_cause\ed9_design\r3_runs_c9c_r2 from=R4 through=x4 logs=C:\workspace\outrigger_control\06_analysis\02_control\j_p3_cause\ed9_design\r3_runs_c9c_r2\cmp\_logs_20261129_095523
+[status_check] through=x3_on_trace exit=0 {"status": "match", "counts": {"rows": 19, "cells": 68, "matched": 68, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_pre_R4_20261129_095523.json"}
+[stage] R4 2026-11-29T09:55:23
+[end] R4 exit=0
+[worktree] ed9-t9g after R4 status --ignored lines=0 git_exit=0
+[stage] x4 2026-11-29T09:55:24
+[end] x4 exit=0
+[status_check] through=x4 exit=0 {"status": "match", "counts": {"rows": 20, "cells": 71, "matched": 71, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_x4.json"}
+[done] R4..x4 passed
+**********************
+PowerShell 기록 끝
+종료 시간: 20261129095525
+**********************

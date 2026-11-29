@@ -1,0 +1,41 @@
+{
+ "rule": "spec v9 draft 12.1 step (4), Y9-1 (module docstring)",
+ "started_at": "2026-11-29T09:55:24+09:00",
+ "finished_at": "2026-11-29T09:55:25+09:00",
+ "inputs": {
+  "reference": {
+   "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs\\r4_c79b009a\\ho_k_selection.json",
+   "sha256": "65617f1ca0e2dfceab8d990f6782f1c55f8beebbd164ab3883a89653021de895"
+  },
+  "new": {
+   "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r4_b59f5b90\\ho_k_selection.json",
+   "sha256": "0b427a9a03657331b4727faea78d8735573f2000b23dcf8732ef4747b38aff26"
+  }
+ },
+ "excluded_keys": [
+  "spec_sha256",
+  "design_reading",
+  "rule",
+  "judge_code",
+  "command",
+  "inputs",
+  "run_commit"
+ ],
+ "status": "identical",
+ "expect_run_commit_change": [
+  "15d3a4a4f0d3244c242e98856d2228160d090b2d",
+  "a756d5cc0d3656bc3fde6eabe9a33903310dcecb"
+ ],
+ "run_commit_problem": null,
+ "counts": {
+  "differing_paths": 0,
+  "reference_jobs": 1363,
+  "new_jobs": 1363,
+  "jobs_only_reference": 0,
+  "jobs_only_new": 0
+ },
+ "expect_status": "frozen",
+ "status_as_expected": true,
+ "differing_paths": [],
+ "differing_paths_listed": 0
+}

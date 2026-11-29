@@ -1,0 +1,87 @@
+{
+ "rule": "ed9_design/control_d1_rule/report.md 4.1 P9-D1-1 / P9-D1-2 (module docstring)",
+ "started_at": "2026-11-29T09:55:06+09:00",
+ "finished_at": "2026-11-29T09:55:07+09:00",
+ "inputs": {
+  "stored": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs\\r3b_on_15d3a4a4\\ho_v0_a1\\ed9_heldout_v0.jsonl",
+    "sha256": "9c5921ddd4ec7576ad874aa75ae49402dec13bd684488cc2f54af42966b731f1"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs\\r3b_on_15d3a4a4\\ho_aa2_a1\\ed9_heldout_aa2.jsonl",
+    "sha256": "9f5d20be8ff03a6ca05609244f2f9cb7cb6c9ea8ab7876d89595b6805dd0fcee"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs\\r3b_on_15d3a4a4\\ho_aa3_a1\\ed9_heldout_aa3.jsonl",
+    "sha256": "8d0cf766d385fdb8c5103c304c3d554dcbfe941f948872708b88aa3cdcc86d18"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs\\r3b_on_15d3a4a4\\same_shape_a1\\ed9_heldout_same_shape.jsonl",
+    "sha256": "5c533ff7fac2e38fb6362673b4208dd7cc091b4964b8ffcafd0e44b745a14751"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs\\r3b_on_15d3a4a4\\census_v0_a1\\ed9_census_v0.jsonl",
+    "sha256": "fa6f63838b86fe33496625881ad106e4f55b71499c789d6417ab7d3c81866b28"
+   }
+  ],
+  "new": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3b_on_a756d5cc\\ho_v0_a1\\ed9_heldout_v0.jsonl",
+    "sha256": "cfac809edc71e70eb80dadbd01bfafb58c68c5b14155de3ee86de375c1133597"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3b_on_a756d5cc\\ho_aa2_a1\\ed9_heldout_aa2.jsonl",
+    "sha256": "2f33311129e71a4b4e72fa3579374176878d4921ff7fdc79686399025cfbce5f"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3b_on_a756d5cc\\ho_aa3_a1\\ed9_heldout_aa3.jsonl",
+    "sha256": "22d64a8215ec40fda8345459abe5475c3acbf982676d23cd79786afc6a3272aa"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3b_on_a756d5cc\\same_shape_a1\\ed9_heldout_same_shape.jsonl",
+    "sha256": "d1ca2055d0e51fb1299d4258ee5c18705be7e157133d94f1274d79b1ccfba298"
+   },
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3b_on_a756d5cc\\census_v0_a1\\ed9_census_v0.jsonl",
+    "sha256": "d866e44a1b28e933ab7a8e8c462b76e20e1b1f11c4ffdbcf23a1326cff9f59b3"
+   }
+  ],
+  "allowed_from": null,
+  "priors": []
+ },
+ "stored_tag_absent": null,
+ "stored_lines_without_tag": 0,
+ "compared_fields": [
+  "commands_sha256",
+  "final_phase",
+  "warn_fault_names",
+  "d1_info_reasons"
+ ],
+ "status": "identical",
+ "only_common": false,
+ "path_under": {
+  "stored": null,
+  "new": null
+ },
+ "counts": {
+  "stored_jobs": 1463,
+  "new_jobs": 1463,
+  "compared": 1463,
+  "differing": 0,
+  "differing_outside_allowed": 0,
+  "allowed": null,
+  "allowed_unchanged": null,
+  "missing": 0,
+  "extra": 0,
+  "switch_mismatch": 0,
+  "path_marker_problems": 0
+ },
+ "expect_switch": "same",
+ "not_judgeable": [],
+ "differing": [],
+ "switch_mismatch": [],
+ "path_marker": [],
+ "missing": [],
+ "extra": []
+}

@@ -1,0 +1,31 @@
+{
+  "step": "ho_v0",
+  "folder": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3b_on_a756d5cc\\ho_v0_a1",
+  "exit_code": 0,
+  "commit": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+  "started": "2026-11-29 04:43:05 +09:00",
+  "done": "2026-11-29 05:11:57 +09:00",
+  "codes": {
+    "identity_start": {
+      "head": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+      "is_clean": true,
+      "time": "2026-11-29 04:43:05 +09:00"
+    },
+    "identity_end": {
+      "head": "a756d5cc0d3656bc3fde6eabe9a33903310dcecb",
+      "is_clean": true,
+      "time": "2026-11-29 05:11:57 +09:00"
+    },
+    "batch": "ed9_heldout_v0",
+    "invocation": "python.exe -I -B",
+    "python": "C:\\ProgramData\\miniforge3\\envs\\dynamics-dev\\python.exe",
+    "numba_cache_dir": "C:\\Users\\jinbeom\\.claude\\runners\\outrigger-ed9-c9c\\numba_cache\\a756d5cc",
+    "mask": "0xFFFF",
+    "workers": 8,
+    "jobs_file": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed8_design\\keys_seal_41e107e9\\heldout_g_ed8.json",
+    "p3_hash_source": ""
+  },
+  "commands": [
+    "C:\\ProgramData\\miniforge3\\envs\\dynamics-dev\\python.exe -I -B 04_scripts/04_hydraulic/coupled/run_v5.py ed9_heldout_v0 --jobs-file C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed8_design\\keys_seal_41e107e9\\heldout_g_ed8.json --out C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3b_on_a756d5cc\\ho_v0_a1\\ed9_heldout_v0.jsonl --workers 8 --mask 0xFFFF"
+  ]
+}

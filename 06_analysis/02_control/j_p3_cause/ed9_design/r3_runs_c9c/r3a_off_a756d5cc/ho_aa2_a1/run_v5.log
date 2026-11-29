@@ -1,0 +1,226 @@
+ed8_heldout_aa2: 339 runs, 339 to do
+C2 t=24.90 s: leg_reapproach_start:FL
+C2 t=25.20 s: leg_reapproach_start:RR
+C2 t=26.40 s: leg_reapproach_start:RR
+C2 t=24.80 s: leg_reapproach_start:FL
+C2 t=25.10 s: leg_reapproach_start:RR
+C2 t=24.80 s: leg_reapproach_start:FL
+C2 t=25.00 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=26.00 s: leg_reapproach_start:RR
+C2 t=25.70 s: leg_reapproach_start:RR
+C2 t=26.30 s: leg_reapproach_start:RR
+C2 t=44.70 s: leg_reapproach_start:FL
+C2 t=44.70 s: relevel_predicted:FL
+C2 t=44.80 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=45.10 s: leg_reapproach_start:RR
+C2 t=45.50 s: relevel_predicted:RR
+C2 t=44.80 s: relevel_predicted:FL
+C2 t=44.90 s: leg_reapproach_start:RR
+C2 t=45.20 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=45.00 s: relevel_predicted:FL
+C2 t=45.10 s: leg_reapproach_start:FL
+C2 t=45.40 s: leg_reapproach_start:RR
+1/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 0.0, 'event': 'FS24', 'timing': 'level'}, 'setting': 'V0'}: ready d27e3250 19.1s
+2/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 0.0, 'event': 'G4', 'timing': 'level'}, 'setting': 'V0'}: ready 322b6ce6 19.8s
+3/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 2.0, 'event': 'FS24', 'timing': 'level'}, 'setting': 'V0'}: ready d5f24960 20.0s
+4/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 0.0, 'event': 'RE1bF', 'timing': 'level'}, 'setting': 'V0'}: ready 574766bd 20.3s
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:RR
+C2 t=72.20 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=72.20 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=72.20 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=72.20 s: WARN_ROD_PRESSURE_FALLBACK:RR
+C2 t=69.60 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=69.60 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=69.60 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=69.60 s: WARN_ROD_PRESSURE_FALLBACK:RR
+5/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 0.0, 'event': 'RE1bF', 'timing': 'ready'}, 'setting': 'V0'}: ready 089c14c8 21.9s
+C2 t=68.60 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=68.60 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=68.60 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=68.60 s: WARN_ROD_PRESSURE_FALLBACK:RR
+6/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 0.0, 'event': 'G4', 'timing': 'ready'}, 'setting': 'V0'}: ready 1f4d0a8b 22.3s
+7/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 0.0, 'event': 'FS24', 'timing': 'ready'}, 'setting': 'V0'}: ready cc9f7f9c 22.6s
+8/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0875, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 2.0, 'event': 'FS24', 'timing': 'ready'}, 'setting': 'V0'}: ready 9460d292 22.4s
+C2 t=26.00 s: leg_reapproach_start:RR
+C2 t=24.70 s: leg_reapproach_start:FL
+C2 t=24.80 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=25.10 s: leg_reapproach_start:RR
+C2 t=24.80 s: leg_reapproach_start:FL
+C2 t=25.10 s: leg_reapproach_start:RR
+C2 t=45.80 s: relevel_predicted:RR
+C2 t=46.40 s: leg_reapproach_start:RR
+C2 t=44.90 s: leg_reapproach_start:FL
+C2 t=44.90 s: relevel_predicted:FL
+C2 t=45.10 s: WARN_D1_IMU_GYRO_MISSING
+9/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 2.0, 'event': 'G4', 'timing': 'level'}, 'setting': 'V0'}: ready 283fcae4 17.7s
+C2 t=45.80 s: leg_reapproach_start:RR
+C2 t=26.00 s: leg_reapproach_start:RR
+10/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 2.0, 'event': 'RE1bF', 'timing': 'level'}, 'setting': 'V0'}: ready ee8d48d6 18.2s
+C2 t=45.70 s: relevel_predicted:RR
+C2 t=45.00 s: leg_reapproach_start:FL
+C2 t=45.00 s: relevel_predicted:FL
+C2 t=45.30 s: leg_reapproach_start:RR
+C2 t=46.30 s: leg_reapproach_start:RR
+C2 t=67.60 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=67.60 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=67.60 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=67.60 s: WARN_ROD_PRESSURE_FALLBACK:RR
+11/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0875, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 2.0, 'event': 'G4', 'timing': 'ready'}, 'setting': 'V0'}: ready f3a15d88 20.6s
+C2 t=69.40 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=69.40 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=69.40 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=69.40 s: WARN_ROD_PRESSURE_FALLBACK:RR
+12/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 4.0, 'event': 'FS24', 'timing': 'level'}, 'setting': 'V0'}: ready d064aba7 18.2s
+13/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 4.0, 'event': 'G4', 'timing': 'level'}, 'setting': 'V0'}: ready e7f1ff11 18.2s
+14/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 2.0, 'event': 'RE1bF', 'timing': 'ready'}, 'setting': 'V0'}: ready 782116b9 20.6s
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:RR
+C2 t=69.50 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=69.50 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=69.50 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=69.50 s: WARN_ROD_PRESSURE_FALLBACK:RR
+15/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 4.0, 'event': 'G4', 'timing': 'ready'}, 'setting': 'V0'}: ready 767d7b72 20.0s
+16/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 4.0, 'event': 'FS24', 'timing': 'ready'}, 'setting': 'V0'}: ready ac4c953b 20.9s
+C2 t=24.70 s: leg_reapproach_start:FL
+C2 t=24.90 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=25.00 s: leg_reapproach_start:RR
+C2 t=25.00 s: leg_reapproach_start:FL
+C2 t=25.80 s: leg_reapproach_start:RR
+C2 t=44.90 s: relevel_predicted:FL
+C2 t=45.00 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=45.00 s: leg_reapproach_start:FL
+C2 t=45.30 s: leg_reapproach_start:RR
+C2 t=26.20 s: leg_reapproach_start:RR
+17/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 4.0, 'event': 'RE1bF', 'timing': 'level'}, 'setting': 'V0'}: ready e5d0784f 18.7s
+C2 t=24.90 s: leg_reapproach_start:FL
+C2 t=25.10 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=25.20 s: leg_reapproach_start:RR
+C2 t=46.00 s: relevel_predicted:RR
+C2 t=46.50 s: leg_reapproach_start:RR
+18/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 8.0, 'event': 'FS24', 'timing': 'level'}, 'setting': 'V0'}: ready 061e526c 18.5s
+C2 t=68.90 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=68.90 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=68.90 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=68.90 s: WARN_ROD_PRESSURE_FALLBACK:RR
+19/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 8.0, 'event': 'G4', 'timing': 'level'}, 'setting': 'V0'}: ready d2032a38 18.4s
+20/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0875, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 4.0, 'event': 'RE1bF', 'timing': 'ready'}, 'setting': 'V0'}: ready d95970bd 21.1s
+C2 t=68.00 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=68.00 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=68.00 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=68.00 s: WARN_ROD_PRESSURE_FALLBACK:RR
+21/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 8.0, 'event': 'RE1bF', 'timing': 'level'}, 'setting': 'V0'}: ready f011c6f2 18.7s
+22/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 8.0, 'event': 'G4', 'timing': 'ready'}, 'setting': 'V0'}: ready f6a91edf 21.1s
+C2 t=45.30 s: leg_reapproach_start:FL
+C2 t=45.30 s: relevel_predicted:FL
+C2 t=45.40 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=45.70 s: leg_reapproach_start:RR
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:RR
+C2 t=45.30 s: relevel_predicted:FL
+C2 t=45.40 s: leg_reapproach_start:FL
+C2 t=45.70 s: leg_reapproach_start:RR
+C2 t=24.90 s: leg_reapproach_start:FR
+C2 t=25.20 s: leg_reapproach_start:RL
+23/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 8.0, 'event': 'RE1bF', 'timing': 'ready'}, 'setting': 'V0'}: ready 8cb9c1ec 26.5s
+24/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 0.0, 'event': 'FS24', 'timing': 'level'}, 'setting': 'V0'}: ready f19438de 17.6s
+C2 t=44.80 s: relevel_predicted:FR
+C2 t=44.90 s: leg_reapproach_start:RL
+C2 t=68.80 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=68.80 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=68.80 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=68.80 s: WARN_ROD_PRESSURE_FALLBACK:RR
+C2 t=24.80 s: leg_reapproach_start:FR
+C2 t=25.00 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=25.10 s: leg_reapproach_start:RL
+C2 t=45.60 s: relevel_predicted:RL
+25/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FL', 'fs_kN': 8.0, 'event': 'FS24', 'timing': 'ready'}, 'setting': 'V0'}: ready 9c8a095e 36.5s
+C2 t=44.70 s: leg_reapproach_start:FR
+C2 t=44.70 s: relevel_predicted:FR
+C2 t=44.80 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=45.10 s: leg_reapproach_start:RL
+C2 t=69.60 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=69.60 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=69.60 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=69.60 s: WARN_ROD_PRESSURE_FALLBACK:RR
+26/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 0.0, 'event': 'FS24', 'timing': 'ready'}, 'setting': 'V0'}: ready 5b5f0a5b 20.2s
+27/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 0.0, 'event': 'RE1bF', 'timing': 'level'}, 'setting': 'V0'}: ready 2bbe8d2d 17.5s
+C2 t=72.30 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=72.30 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=72.30 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=72.30 s: WARN_ROD_PRESSURE_FALLBACK:RR
+28/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 0.0, 'event': 'G4', 'timing': 'ready'}, 'setting': 'V0'}: ready 40244d0c 20.8s
+C2 t=66.60 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=66.60 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=66.60 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=66.60 s: WARN_ROD_PRESSURE_FALLBACK:RR
+29/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 0.0, 'event': 'RE1bF', 'timing': 'ready'}, 'setting': 'V0'}: ready bc579ab0 19.9s
+C2 t=26.20 s: leg_reapproach_start:RL
+C2 t=24.80 s: leg_reapproach_start:FR
+C2 t=25.10 s: leg_reapproach_start:RL
+30/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 2.0, 'event': 'FS24', 'timing': 'level'}, 'setting': 'V0'}: ready 0e97041a 17.7s
+C2 t=45.00 s: leg_reapproach_start:FR
+C2 t=45.00 s: relevel_predicted:FR
+C2 t=45.30 s: leg_reapproach_start:RL
+C2 t=26.00 s: leg_reapproach_start:RL
+31/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0875, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 0.0, 'event': 'G4', 'timing': 'level'}, 'setting': 'V0'}: ready e315fde6 31.8s
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=69.30 s: WARN_ROD_PRESSURE_FALLBACK:RR
+C2 t=24.70 s: leg_reapproach_start:FR
+C2 t=24.90 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=25.60 s: leg_reapproach_start:RL
+32/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 2.0, 'event': 'FS24', 'timing': 'ready'}, 'setting': 'V0'}: ready 726fccfc 20.4s
+33/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 2.0, 'event': 'G4', 'timing': 'level'}, 'setting': 'V0'}: ready 4e39ab93 17.7s
+C2 t=45.70 s: relevel_predicted:RL
+C2 t=46.40 s: leg_reapproach_start:RL
+C2 t=24.80 s: leg_reapproach_start:FR
+C2 t=25.60 s: leg_reapproach_start:RL
+C2 t=44.90 s: relevel_predicted:FR
+C2 t=45.00 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=45.00 s: FAULT_HEAD_PRESSURE:RR
+34/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 2.0, 'event': 'RE1bF', 'timing': 'level'}, 'setting': 'V0'}: ready 4bc60a16 17.7s
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:RR
+35/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0125, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 2.0, 'event': 'G4', 'timing': 'ready'}, 'setting': 'V0'}: ready 545501de 20.4s
+36/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 4.0, 'event': 'FS24', 'timing': 'level'}, 'setting': 'V0'}: ready 654131b2 17.9s
+C2 t=45.00 s: leg_reapproach_start:FR
+C2 t=45.00 s: relevel_predicted:FR
+C2 t=45.30 s: leg_reapproach_start:RL
+C2 t=26.10 s: leg_reapproach_start:RL
+37/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0875, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 2.0, 'event': 'RE1bF', 'timing': 'ready'}, 'setting': 'V0'}: fault a720898b 25.1s
+C2 t=68.30 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=68.30 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=68.30 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=68.30 s: WARN_ROD_PRESSURE_FALLBACK:RR
+38/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0625, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 4.0, 'event': 'FS24', 'timing': 'ready'}, 'setting': 'V0'}: ready 78b89a77 19.5s
+C2 t=24.70 s: leg_reapproach_start:FR
+C2 t=24.90 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=25.60 s: leg_reapproach_start:RL
+39/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0875, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 4.0, 'event': 'G4', 'timing': 'level'}, 'setting': 'V0'}: ready 86fefaf2 17.0s
+C2 t=44.90 s: leg_reapproach_start:FR
+C2 t=44.90 s: relevel_predicted:FR
+40/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 4.0, 'event': 'RE1bF', 'timing': 'level'}, 'setting': 'V0'}: ready 19331390 15.7s
+C2 t=45.10 s: WARN_D1_IMU_GYRO_MISSING
+C2 t=45.80 s: leg_reapproach_start:RL
+C2 t=45.70 s: relevel_predicted:RL
+C2 t=46.30 s: leg_reapproach_start:RL
+C2 t=67.90 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=67.90 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=67.90 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=67.90 s: WARN_ROD_PRESSURE_FALLBACK:RR
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:FL
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:FR
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:RL
+C2 t=67.50 s: WARN_ROD_PRESSURE_FALLBACK:RR
+41/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 4.0, 'event': 'RE1bF', 'timing': 'ready'}, 'setting': 'V0'}: ready 6a95f36b 16.6s
+42/339 {'case': 'R12', 'eps': 0.0, 'offset_s': 0.0375, 'twin': {'level': 'bottom', 'leg': 'FR', 'fs_kN': 4.0, 'event': 'G4', 'timing': 'ready'}, 'setting': 'V0'}: ready 4a9aa34b 22.0s

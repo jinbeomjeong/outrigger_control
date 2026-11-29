@@ -1,0 +1,1 @@
+{"status": "identical", "counts": {"differing_paths": 0, "reference_jobs": 1363, "new_jobs": 1363, "jobs_only_reference": 0, "jobs_only_new": 0}, "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\x4.json"}

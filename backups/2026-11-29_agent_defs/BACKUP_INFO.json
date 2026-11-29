@@ -1,0 +1,13 @@
+{
+  "tool": "backup_copy",
+  "repo": "C:\\workspace\\outrigger_control",
+  "reason": "agent_defs",
+  "copies": [
+    {
+      "copied_at": "2026-11-29T08:38:46+09:00",
+      "files": [
+        ".claude/agents/paper-reviewer.md"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+[
+ {"label": "VBKN_b1", "setting": "VBKN", "levels": "L2", "mask": "0x000F", "workers": 4,
+  "keys_file": "<Root>\\12b_plan_a1\\x11\\b1_keys.txt", "keys_sha256": "<sha256 of b1_keys.txt>",
+  "expected_keys": "<key count of b1_keys.txt>",
+  "rod_fault_plan": "<Root>\\12b_plan_a1\\x11\\b1_plan.json"},
+ {"label": "VBKN_b2", "setting": "VBKN", "levels": "L2", "mask": "0x00F0", "workers": 4,
+  "keys_file": "<Root>\\12b_plan_a1\\x11\\b2_keys.txt", "keys_sha256": "<sha256 of b2_keys.txt>",
+  "expected_keys": "<key count of b2_keys.txt>",
+  "rod_fault_plan": "<Root>\\12b_plan_a1\\x11\\b2_plan.json"}
+]

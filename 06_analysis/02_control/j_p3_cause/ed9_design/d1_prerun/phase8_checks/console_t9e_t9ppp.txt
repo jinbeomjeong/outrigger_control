@@ -1,0 +1,678 @@
+..............F..........FF.......................FF.FF.FF...FFF.FFFFFFF [ 73%]
+...FFF...F.FFFF....F......                                               [100%]
+================================== FAILURES ===================================
+______________ test_ed9_reading_names_c9_and_a_spec_placeholder _______________
+
+    def test_ed9_reading_names_c9_and_a_spec_placeholder() -> None:
+        import subprocess
+    
+        ed9 = ed8.RULE_SETS["ed9"]
+        assert ed9.run_commit == ed8.ED9_RUN_COMMIT and len(ed9.run_commit) == 40
+        kind = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-t", ed9.run_commit],
+                              capture_output=True, text=True, timeout=60, check=True).stdout
+        assert kind.strip() == "commit"
+>       assert ed9.spec_sha256.startswith("<") and ed9.spec_sha256.endswith(">")
+E       AssertionError: assert (False)
+E        +  where False = <built-in method startswith of str object at 0x0000029C139D68E0>('<')
+E        +    where <built-in method startswith of str object at 0x0000029C139D68E0> = 'b87bcde75a628ae5c9738ce67e2e82f67460f1c4d3f697aec0211f744ffa02bc'.startswith
+E        +      where 'b87bcde75a628ae5c9738ce67e2e82f67460f1c4d3f697aec0211f744ffa02bc' = RuleSet(name='ed9', pairing='base_layer_first', is_same_shape_order=True, is_j7_closed_list=True, is_d1_median=True, r...'ed9_heldout_v0', 'ed9_heldout_aa2', 'ed9_heldout_aa3'), rule_document='jp3_remedy_spec_v9_rules.md', judge_label='T9').spec_sha256
+
+05_tests\unit\test_ed9_judge_tool.py:196: AssertionError
+_ test_stage5_main_ed9_without_design_reading_is_a_setting_defect_and_judges_nothing _
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_stage5_main_ed9_without_d0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C16346420>
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_stage5_main_ed9_without_design_reading_is_a_setting_defect_and_judges_nothing(
+            tmp_path: Path, monkeypatch, ed9_commit) -> None:
+        arguments = [a for a in ed9_stage5_arguments(tmp_path, ed9_commit) if a != "--design-reading"]
+        code, report = t8pp.run_stage5(tmp_path, monkeypatch, arguments)
+>       assert code == 2 and report["status"] == "setting_defect"
+E       assert (0 == 2)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_judge_tool.py:274: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "frozen", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_main_ed9_without_d0\\ho_k_selection.json"}
+_______________ test_stage5_main_ed9_design_reading_is_recorded _______________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_stage5_main_ed9_design_re0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C1861D730>
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_stage5_main_ed9_design_reading_is_recorded(tmp_path: Path, monkeypatch,
+                                                        ed9_commit) -> None:
+        code, report = t8pp.run_stage5(tmp_path, monkeypatch,
+                                       ed9_stage5_arguments(tmp_path, ed9_commit))
+>       assert report["design_reading"] is True and code in (0, 1)
+E       assert (True is True and 2 in (0, 1))
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_judge_tool.py:284: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_main_ed9_design_re0\\ho_k_selection.json"}
+_____ test_stage5_main_ed9_without_the_same_shape_batch_is_not_judgeable ______
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_stage5_main_ed9_without_t0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C185AB9B0>
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_stage5_main_ed9_without_the_same_shape_batch_is_not_judgeable(
+            tmp_path: Path, monkeypatch, ed9_commit) -> None:
+        """An ``ed9`` same-shape first candidate the three batches never ran is never read as "no
+        opportunity"."""
+        listing = ed8.aa_candidate_list(_sealed_keys(), ed8.RULE_SETS["ed9"])
+        code, report = t8pp.run_stage5(tmp_path, monkeypatch, ed9_stage5_arguments(
+            tmp_path, ed9_commit, same_shape=False))
+        assert listing["by_source"]["a_phase"]["not_run"] == 0
+        assert listing["by_source"]["c_fs"]["not_run"] == 0
+>       assert report["status"] == "not_judgeable" and code == 2
+E       AssertionError: assert ('setting_defect' == 'not_judgeable'
+E         
+E         - not_judgeable
+E         + setting_defect)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_judge_tool.py:583: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_main_ed9_without_t0\\ho_k_selection.json"}
+___________________ test_stage5_ed9_refuses_edition_8_lines ___________________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_stage5_ed9_refuses_editio0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C16404860>
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_stage5_ed9_refuses_edition_8_lines(tmp_path: Path, monkeypatch, ed9_commit) -> None:
+        """Stats 3 condition 1: a stored C8 (C-m off) line is never counted by the ed9 reading."""
+        code, report = t8pp.run_stage5(tmp_path, monkeypatch, ed9_stage5_arguments(
+            tmp_path, ed9_commit, line_of=t8pp.producer_v0_event_line))
+        assert code == 2 and report["status"] == "setting_defect"
+>       assert len(report["identity_defects"]) == 1356 + 7
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'identity_defects'
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_judge_tool.py:593: KeyError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_ed9_refuses_editio0\\ho_k_selection.json"}
+__________ test_stage5_ed9_refuses_a_batch_record_of_the_other_batch __________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_stage5_ed9_refuses_a_batc0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C18D076E0>
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_stage5_ed9_refuses_a_batch_record_of_the_other_batch(tmp_path: Path, monkeypatch,
+                                                                  ed9_commit) -> None:
+        code, report = t8pp.run_stage5(tmp_path, monkeypatch, ed9_stage5_arguments(
+            tmp_path, ed9_commit, sidecar_batch="ed8_heldout_v0"))
+        assert code == 2 and report["status"] == "setting_defect"
+>       assert any("identity.json" in text for text in report["status_basis"]["setting_defects"])
+E       assert False
+E        +  where False = any(<generator object test_stage5_ed9_refuses_a_batch_record_of_the_other_batch.<locals>.<genexpr> at 0x0000029C161E3D30>)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_judge_tool.py:613: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_ed9_refuses_a_batc0\\ho_k_selection.json"}
+_______ test_stage5_ed9_layers_and_base_pass_come_from_the_given_lines ________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_stage5_ed9_layers_and_bas0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C162CD8B0>
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_stage5_ed9_layers_and_base_pass_come_from_the_given_lines(tmp_path: Path, monkeypatch,
+                                                                       ed9_commit) -> None:
+        """Stats 3 condition 2: the layer and the base pass of a slot are read from the C-m
+        condition line given (a re-approach start makes an E candidate slot E; a condition V0
+        that ends elsewhere than READY fails the base)."""
+        document = _sealed_keys()
+        import run_v5
+    
+        e_slot = next(line for line in document["lines"]
+                      if line["source"] == "a_phase" and "RE1bF" in line["slot"])
+        n_slot = next(line for line in document["lines"]
+                      if line["source"] == "c_fs" and line is not e_slot)
+        e_key = run_v5.job_key(e_slot["v0_pair"]["job"])
+        n_key = run_v5.job_key(n_slot["v0_pair"]["job"])
+        leg = e_slot["v0_pair"]["job"]["twin"]["leg"]
+        diagonal = {"FL": "RR", "RR": "FL", "FR": "RL", "RL": "FR"}[leg]
+    
+        def edit(batch, rows):
+            for row in rows:
+                key = run_v5.job_key(row["job"])
+                if key == e_key:
+                    row["event_output"]["reapproach_starts"] = [[0.2, diagonal]]
+                if key == n_key:  # J4: the condition V0 ends elsewhere than READY
+                    row["final_phase"] = "level"
+                    row["event_output"]["final_phase"] = "level"
+    
+        plain_code, plain = t8pp.run_stage5(tmp_path / "a", monkeypatch,
+                                            ed9_stage5_arguments(tmp_path / "a", ed9_commit))
+        code, edited = t8pp.run_stage5(tmp_path / "b", monkeypatch,
+                                       ed9_stage5_arguments(tmp_path / "b", ed9_commit, edit=edit))
+        e_id, n_id = ed8.line_slot_id(e_slot), ed8.line_slot_id(n_slot)
+>       assert plain["slot_layers"][e_id] == "N" and edited["slot_layers"][e_id] == "E"
+               ^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'slot_layers'
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_judge_tool.py:647: KeyError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_ed9_layers_and_bas0\\a\\ho_k_selection.json"}
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_ed9_layers_and_bas0\\b\\ho_k_selection.json"}
+_________ test_stage5_main_ed9_with_the_same_shape_batch_is_judgeable _________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_stage5_main_ed9_with_the_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C17C1A2A0>
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_stage5_main_ed9_with_the_same_shape_batch_is_judgeable(tmp_path: Path, monkeypatch,
+                                                                   ed9_commit) -> None:
+        code, report = t8pp.run_stage5(tmp_path, monkeypatch,
+                                       ed9_stage5_arguments(tmp_path, ed9_commit))
+>       assert report["status"] in ("frozen", "stop") and code in (0, 1)
+E       AssertionError: assert ('setting_defect' in ('frozen', 'stop'))
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_judge_tool.py:670: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_main_ed9_with_the_0\\ho_k_selection.json"}
+______ test_stage5_main_same_shape_batch_missing_a_line_is_not_judgeable ______
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_stage5_main_same_shape_ba0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C185ABEC0>
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_stage5_main_same_shape_batch_missing_a_line_is_not_judgeable(
+            tmp_path: Path, monkeypatch, ed9_commit) -> None:
+        import run_v5
+    
+        def drop_one(batch, rows):
+            if batch == run_v5.ED9_HELDOUT_SAME_SHAPE_BATCH:
+                del rows[0]
+    
+        code, report = t8pp.run_stage5(tmp_path, monkeypatch, ed9_stage5_arguments(
+            tmp_path, ed9_commit, edit=drop_one))
+>       assert code == 2 and report["status"] == "not_judgeable"
+E       AssertionError: assert (2 == 2 and 'setting_defect' == 'not_judgeable'
+E         
+E         - not_judgeable
+E         + setting_defect)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_judge_tool.py:695: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_stage5_main_same_shape_ba0\\ho_k_selection.json"}
+_____________________ test_cases_ed9_reads_the_c_m_lines ______________________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_cases_ed9_reads_the_c_m_l0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C18AC2F00>
+ed9_commit = '9999999999999999999999999999999999999999', t4h_reads = None
+
+    def test_cases_ed9_reads_the_c_m_lines(tmp_path: Path, monkeypatch, ed9_commit,
+                                           t4h_reads) -> None:
+        rows, done = write_step(tmp_path / "runs" / "cases_a1", "ed9_cases",
+                                [ed9_line(job) for job in case_jobs()], ed9_commit, "ed9_cases")
+        code, report = run_judge(tmp_path, monkeypatch, [
+            "cases", "--rows", str(rows), "--step-done", str(done), "--rule-set", "ed9",
+            "--design-reading"])
+>       assert report["status"] == "pass" and code == 0, report["status_basis"]
+E       AssertionError: {'failures': [], 'setting_defects': ['--design-reading on a sealed rule document (a judgement, not a design reading)'], 'not_judgeable': []}
+E       assert ('setting_defect' == 'pass'
+E         
+E         - pass
+E         + setting_defect)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:97: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_cases_ed9_reads_the_c_m_l0\\report_0.json"}
+________ test_cases_ed9_refuses_edition_8_lines_and_a_missing_sidecar _________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_cases_ed9_refuses_edition0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C1803FC80>
+ed9_commit = '9999999999999999999999999999999999999999', t4h_reads = None
+
+    def test_cases_ed9_refuses_edition_8_lines_and_a_missing_sidecar(tmp_path: Path, monkeypatch,
+                                                                     ed9_commit, t4h_reads) -> None:
+        rows, done = write_step(tmp_path / "runs" / "cases_a1", "ed9_cases",
+                                [settings_tests.producer_line(job) for job in case_jobs()],
+                                ed9_commit, None)
+        code, report = run_judge(tmp_path, monkeypatch, [
+            "cases", "--rows", str(rows), "--step-done", str(done), "--rule-set", "ed9",
+            "--design-reading"])
+        assert code == 2 and report["status"] == "setting_defect"
+>       assert len(report["identity_defects"]) == 10
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'identity_defects'
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:112: KeyError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_cases_ed9_refuses_edition0\\report_0.json"}
+____________ test_cases_ed9_without_design_reading_judges_nothing _____________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_cases_ed9_without_design_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C1803F860>
+ed9_commit = '9999999999999999999999999999999999999999', t4h_reads = None
+
+    def test_cases_ed9_without_design_reading_judges_nothing(tmp_path: Path, monkeypatch,
+                                                             ed9_commit, t4h_reads) -> None:
+        rows, done = write_step(tmp_path / "runs" / "cases_a1", "ed9_cases",
+                                [ed9_line(job) for job in case_jobs()], ed9_commit, "ed9_cases")
+        code, report = run_judge(tmp_path, monkeypatch, [
+            "cases", "--rows", str(rows), "--step-done", str(done), "--rule-set", "ed9"])
+>       assert code == 2 and report["status"] == "setting_defect"
+E       assert (0 == 2)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:123: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "pass", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_cases_ed9_without_design_0\\report_0.json"}
+____________________ test_l1ref_ed9_reads_the_c_m_r79_runs ____________________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_reads_the_c_m_r0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C18AC1730>
+ed9_commit = '9999999999999999999999999999999999999999'
+l1_key_files = {'l1_keys_12b': WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_reads_th.../Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_reads_the_c_m_r0/keys/l1_keys_12a.txt')}
+
+    def test_l1ref_ed9_reads_the_c_m_r79_runs(tmp_path: Path, monkeypatch, ed9_commit,
+                                              l1_key_files) -> None:
+        folder = tmp_path / "runs" / "l1ref_a1"
+        paths = l1_files(folder, "ed9", d1_settings=D1_ON, keys_sha256=_pins())
+        code, report = run_judge(tmp_path, monkeypatch, _l1_arguments(
+            paths, _l1_done(folder, ed9_commit), l1_key_files))
+>       assert (code, report["status"]) == (0, "pass"), report["status_basis"]
+E       AssertionError: {'failures': [], 'setting_defects': ['--design-reading on a sealed rule document (a judgement, not a design reading)'], 'not_judgeable': []}
+E       assert (2, 'setting_defect') == (0, 'pass')
+E         
+E         At index 0 diff: 2 != 0
+E         Use -v to get more diff
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:237: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_l1ref_ed9_reads_the_c_m_r0\\report_0.json"}
+_ test_l1ref_ed9_refuses_a_missing_record_or_another_batch[None-ed9_l1ref-identity: 8 line problems] _
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_a_missi0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C162CD370>
+ed9_commit = '9999999999999999999999999999999999999999'
+l1_key_files = {'l1_keys_12b': WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_.../Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_a_missi0/keys/l1_keys_12a.txt')}
+d1_settings = None, sidecar_batch = 'ed9_l1ref'
+expected = 'identity: 8 line problems'
+
+    @pytest.mark.parametrize(("d1_settings", "sidecar_batch", "expected"), [
+        (None, "ed9_l1ref", "identity: 8 line problems"),
+        (D1_ON, "ed9_12b", "d1_switch.json: batch 'ed9_12b'"),
+        (D1_ON, None, "d1_switch.json missing")])
+    def test_l1ref_ed9_refuses_a_missing_record_or_another_batch(tmp_path: Path, monkeypatch,
+                                                                 ed9_commit, l1_key_files,
+                                                                 d1_settings, sidecar_batch,
+                                                                 expected) -> None:
+        folder = tmp_path / "runs" / "l1ref_a1"
+        paths = l1_files(folder, "ed9", sidecar_batch=sidecar_batch, d1_settings=d1_settings,
+                         keys_sha256=_pins())
+        code, report = run_judge(tmp_path, monkeypatch, _l1_arguments(
+            paths, _l1_done(folder, ed9_commit), l1_key_files))
+        assert (code, report["status"]) == (2, "setting_defect")
+>       assert any(expected in text for text in report["status_basis"]["setting_defects"])
+E       assert False
+E        +  where False = any(<generator object test_l1ref_ed9_refuses_a_missing_record_or_another_batch.<locals>.<genexpr> at 0x0000029C167E98A0>)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:258: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_l1ref_ed9_refuses_a_missi0\\report_0.json"}
+_ test_l1ref_ed9_refuses_a_missing_record_or_another_batch[d1_settings1-ed9_12b-d1_switch.json: batch 'ed9_12b'] _
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_a_missi1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C162B33B0>
+ed9_commit = '9999999999999999999999999999999999999999'
+l1_key_files = {'l1_keys_12b': WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_.../Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_a_missi1/keys/l1_keys_12a.txt')}
+d1_settings = {'imu_residual_median_check': True}, sidecar_batch = 'ed9_12b'
+expected = "d1_switch.json: batch 'ed9_12b'"
+
+    @pytest.mark.parametrize(("d1_settings", "sidecar_batch", "expected"), [
+        (None, "ed9_l1ref", "identity: 8 line problems"),
+        (D1_ON, "ed9_12b", "d1_switch.json: batch 'ed9_12b'"),
+        (D1_ON, None, "d1_switch.json missing")])
+    def test_l1ref_ed9_refuses_a_missing_record_or_another_batch(tmp_path: Path, monkeypatch,
+                                                                 ed9_commit, l1_key_files,
+                                                                 d1_settings, sidecar_batch,
+                                                                 expected) -> None:
+        folder = tmp_path / "runs" / "l1ref_a1"
+        paths = l1_files(folder, "ed9", sidecar_batch=sidecar_batch, d1_settings=d1_settings,
+                         keys_sha256=_pins())
+        code, report = run_judge(tmp_path, monkeypatch, _l1_arguments(
+            paths, _l1_done(folder, ed9_commit), l1_key_files))
+        assert (code, report["status"]) == (2, "setting_defect")
+>       assert any(expected in text for text in report["status_basis"]["setting_defects"])
+E       assert False
+E        +  where False = any(<generator object test_l1ref_ed9_refuses_a_missing_record_or_another_batch.<locals>.<genexpr> at 0x0000029C17BA0EE0>)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:258: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_l1ref_ed9_refuses_a_missi1\\report_0.json"}
+_ test_l1ref_ed9_refuses_a_missing_record_or_another_batch[d1_settings2-None-d1_switch.json missing] _
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_a_missi2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C163D99A0>
+ed9_commit = '9999999999999999999999999999999999999999'
+l1_key_files = {'l1_keys_12b': WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_.../Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_refuses_a_missi2/keys/l1_keys_12a.txt')}
+d1_settings = {'imu_residual_median_check': True}, sidecar_batch = None
+expected = 'd1_switch.json missing'
+
+    @pytest.mark.parametrize(("d1_settings", "sidecar_batch", "expected"), [
+        (None, "ed9_l1ref", "identity: 8 line problems"),
+        (D1_ON, "ed9_12b", "d1_switch.json: batch 'ed9_12b'"),
+        (D1_ON, None, "d1_switch.json missing")])
+    def test_l1ref_ed9_refuses_a_missing_record_or_another_batch(tmp_path: Path, monkeypatch,
+                                                                 ed9_commit, l1_key_files,
+                                                                 d1_settings, sidecar_batch,
+                                                                 expected) -> None:
+        folder = tmp_path / "runs" / "l1ref_a1"
+        paths = l1_files(folder, "ed9", sidecar_batch=sidecar_batch, d1_settings=d1_settings,
+                         keys_sha256=_pins())
+        code, report = run_judge(tmp_path, monkeypatch, _l1_arguments(
+            paths, _l1_done(folder, ed9_commit), l1_key_files))
+        assert (code, report["status"]) == (2, "setting_defect")
+>       assert any(expected in text for text in report["status_basis"]["setting_defects"])
+E       assert False
+E        +  where False = any(<generator object test_l1ref_ed9_refuses_a_missing_record_or_another_batch.<locals>.<genexpr> at 0x0000029C1698DF20>)
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:258: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_l1ref_ed9_refuses_a_missi2\\report_0.json"}
+__________ test_l1ref_ed9_run_of_another_key_set_is_a_setting_defect __________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_run_of_another_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C162B3EC0>
+ed9_commit = '9999999999999999999999999999999999999999'
+l1_key_files = {'l1_keys_12b': WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_run_of_a.../Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_run_of_another_0/keys/l1_keys_12a.txt')}
+
+    def test_l1ref_ed9_run_of_another_key_set_is_a_setting_defect(tmp_path: Path, monkeypatch,
+                                                                  ed9_commit, l1_key_files) -> None:
+        """Audit M-6 (user decision 2026-11-29): a run without every key of its key file (here
+        one line less) is an input defect, never a pass and never a counted failure."""
+        folder = tmp_path / "runs" / "l1ref_a1"
+        paths = l1_files(folder, "ed9", d1_settings=D1_ON, keys_sha256=_pins())
+        document = json.loads(paths[0].read_text(encoding="utf-8"))
+        document["results"] = document["results"][:1]
+        paths[0].write_text(json.dumps(document), encoding="utf-8")
+        code, report = run_judge(tmp_path, monkeypatch, _l1_arguments(
+            paths, _l1_done(folder, ed9_commit), l1_key_files))
+        assert (code, report["status"]) == (2, "setting_defect")
+        assert report["status_basis"]["failures"] == []
+>       problems = report["l1_key_check"]["problems"]
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'l1_key_check'
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:274: KeyError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_l1ref_ed9_run_of_another_0\\report_0.json"}
+_________ test_l1ref_ed9_meta_of_another_key_file_is_a_setting_defect _________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_meta_of_another0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C1803E960>
+ed9_commit = '9999999999999999999999999999999999999999'
+l1_key_files = {'l1_keys_12b': WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_meta_of_.../Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_meta_of_another0/keys/l1_keys_12a.txt')}
+
+    def test_l1ref_ed9_meta_of_another_key_file_is_a_setting_defect(tmp_path: Path, monkeypatch,
+                                                                    ed9_commit,
+                                                                    l1_key_files) -> None:
+        folder = tmp_path / "runs" / "l1ref_a1"
+        paths = l1_files(folder, "ed9", d1_settings=D1_ON,
+                         keys_sha256={"l1_keys_12b": "0" * 64, "l1_keys_12a": _pins()["l1_keys_12a"]})
+        code, report = run_judge(tmp_path, monkeypatch, _l1_arguments(
+            paths, _l1_done(folder, ed9_commit), l1_key_files))
+        assert (code, report["status"]) == (2, "setting_defect")
+>       assert sum("meta.keys_file sha256" in p for p in report["l1_key_check"]["problems"]) == 2
+                                                         ^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'l1_key_check'
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:287: KeyError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_l1ref_ed9_meta_of_another0\\report_0.json"}
+____________ test_l1ref_ed9_without_the_key_files_is_not_judgeable ____________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_without_the_key0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C16781820>
+ed9_commit = '9999999999999999999999999999999999999999'
+l1_key_files = {'l1_keys_12b': WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_without_.../Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_l1ref_ed9_without_the_key0/keys/l1_keys_12a.txt')}
+
+    def test_l1ref_ed9_without_the_key_files_is_not_judgeable(tmp_path: Path, monkeypatch,
+                                                              ed9_commit, l1_key_files) -> None:
+        folder = tmp_path / "runs" / "l1ref_a1"
+        paths = l1_files(folder, "ed9", d1_settings=D1_ON, keys_sha256=_pins())
+        code, report = run_judge(tmp_path, monkeypatch, _l1_arguments(
+            paths, _l1_done(folder, ed9_commit), None))
+>       assert (code, report["status"]) == (2, "not_judgeable")
+E       AssertionError: assert (2, 'setting_defect') == (2, 'not_judgeable')
+E         
+E         At index 1 diff: 'setting_defect' != 'not_judgeable'
+E         Use -v to get more diff
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:296: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_l1ref_ed9_without_the_key0\\report_0.json"}
+____________________ test_gate_t8_ed9_reads_the_c_m_lines _____________________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_gate_t8_ed9_reads_the_c_m0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C1803CD10>
+ed9_commit = '9999999999999999999999999999999999999999'
+main_jsonl = WindowsPath('C:/workspace/outrigger_control/06_analysis/03_hydraulic/coupled/v5/main.jsonl')
+
+    def test_gate_t8_ed9_reads_the_c_m_lines(tmp_path: Path, monkeypatch, ed9_commit,
+                                             main_jsonl) -> None:
+        rows, done = write_step(tmp_path / "runs" / "t8_a1", "ed9_t8", t8_lines(ed9_line),
+                                ed9_commit, "ed9_t8")
+        code, report = run_judge(tmp_path, monkeypatch, [
+            "t8", "--rows", str(rows), "--step-done", str(done), "--main-jsonl", str(main_jsonl),
+            "--rule-set", "ed9", "--design-reading"], tool=gate)
+>       assert (code, report["status"]) == (0, "pass"), report["status_basis"]
+E       AssertionError: {'failures': [], 'setting_defects': ['--design-reading on a sealed rule document (a judgement, not a design reading)'], 'not_judgeable': []}
+E       assert (2, 'setting_defect') == (0, 'pass')
+E         
+E         At index 0 diff: 2 != 0
+E         Use -v to get more diff
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:366: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_gate_t8_ed9_reads_the_c_m0\\report_0.json"}
+__________________ test_gate_t8_ed9_refuses_edition_8_lines ___________________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_gate_t8_ed9_refuses_editi0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C162B2AB0>
+ed9_commit = '9999999999999999999999999999999999999999'
+main_jsonl = WindowsPath('C:/workspace/outrigger_control/06_analysis/03_hydraulic/coupled/v5/main.jsonl')
+
+    def test_gate_t8_ed9_refuses_edition_8_lines(tmp_path: Path, monkeypatch, ed9_commit,
+                                                 main_jsonl) -> None:
+        rows, done = write_step(tmp_path / "runs" / "t8_a1", "ed9_t8",
+                                t8_lines(settings_tests.producer_line), ed9_commit, "ed8_t8",
+                                d1_median=False)
+        code, report = run_judge(tmp_path, monkeypatch, [
+            "t8", "--rows", str(rows), "--step-done", str(done), "--main-jsonl", str(main_jsonl),
+            "--rule-set", "ed9", "--design-reading"], tool=gate)
+        assert (code, report["status"]) == (2, "setting_defect")
+        defects = report["status_basis"]["setting_defects"]
+>       assert "identity: 44 lines" in defects and any("identity.json" in text for text in defects)
+E       AssertionError: assert ('identity: 44 lines' in ['--design-reading on a sealed rule document (a judgement, not a design reading)'])
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:381: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_gate_t8_ed9_refuses_editi0\\report_0.json"}
+___________ test_gate_t8_ed9_without_design_reading_judges_nothing ____________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_gate_t8_ed9_without_desig0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000029C16306B70>
+ed9_commit = '9999999999999999999999999999999999999999'
+main_jsonl = WindowsPath('C:/workspace/outrigger_control/06_analysis/03_hydraulic/coupled/v5/main.jsonl')
+
+    def test_gate_t8_ed9_without_design_reading_judges_nothing(tmp_path: Path, monkeypatch,
+                                                               ed9_commit, main_jsonl) -> None:
+        rows, done = write_step(tmp_path / "runs" / "t8_a1", "ed9_t8", t8_lines(ed9_line),
+                                ed9_commit, "ed9_t8")
+        code, report = run_judge(tmp_path, monkeypatch, [
+            "t8", "--rows", str(rows), "--step-done", str(done), "--main-jsonl", str(main_jsonl),
+            "--rule-set", "ed9"], tool=gate)
+>       assert (code, report["status"]) == (2, "setting_defect")
+E       AssertionError: assert (0, 'pass') == (2, 'setting_defect')
+E         
+E         At index 0 diff: 0 != 2
+E         Use -v to get more diff
+
+C:\workspace\outrigger_control\.claude\worktrees\ed9-t9e\05_tests\unit\test_ed9_stage4_judges.py:391: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "pass", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_gate_t8_ed9_without_desig0\\report_0.json"}
+___________ test_reading_problems_check_the_spec_and_every_sidecar ____________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_reading_problems_check_th0')
+
+    def test_reading_problems_check_the_spec_and_every_sidecar(tmp_path: Path) -> None:
+        ed9 = ed8.RULE_SETS["ed9"]
+        good = _run_file(tmp_path, "dg3_VBN", "ed9_12a")
+        other = _run_file(tmp_path, "dg3_VBN0", "ed9_12b")
+        none = _run_file(tmp_path, "L1a_VBN", None)
+        argv = ["t12", "--new", str(good), "--base", str(other), "--l1-reference", str(none)]
+        problems = ed8.r79_reading_problems(argv, ed9, True, tjr8.BATCH_OF_OPTION)
+>       assert len(problems) == 2
+E       assert 3 == 2
+E        +  where 3 = len(['--design-reading on a sealed rule document (a judgement, not a design reading)', "dg3_VBN0.d1_switch.json: batch 'ed9_12b', d1_median True", 'L1a_VBN.d1_switch.json missing (the batch and C-m record of the r79 run)'])
+
+05_tests\unit\test_ed9_12ab_judges.py:75: AssertionError
+_ test_ed9_without_design_reading_judges_nothing[jp3_tjr_judge_ed8-command0] __
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_ed9_without_design_readin0')
+tool = <module 'jp3_tjr_judge_ed8' from 'C:\\workspace\\outrigger_control\\.claude\\worktrees\\ed9-t9e\\04_scripts\\04_hydraulic\\coupled\\jp3_tjr_judge_ed8.py'>
+command = ['t12', '--bundle', 'VBN']
+
+    @pytest.mark.parametrize(("tool", "command"), [
+        (tjr8, ["t12", "--bundle", "VBN"]),
+        (judge12b, ["decide", "--selection", "s.json", "--selection-sha256", "x"])])
+    def test_ed9_without_design_reading_judges_nothing(tmp_path: Path, tool, command) -> None:
+        argv, out = _write_report_args(tmp_path, [*command, "--rule-set", "ed9"])
+        code = tool.main(argv)
+        report = json.loads(out.read_text(encoding="utf-8"))
+        assert code == 2 and report["status"] == "setting_defect"
+>       assert any("spec_sha256" in p for p in report["setting_defects"])
+E       assert False
+E        +  where False = any(<generator object test_ed9_without_design_reading_judges_nothing.<locals>.<genexpr> at 0x0000029C16751220>)
+
+05_tests\unit\test_ed9_12ab_judges.py:114: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_ed9_without_design_readin0\\report.json"}
+_ test_ed9_without_design_reading_judges_nothing[jp3_12b_judge_ed8-command1] __
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_ed9_without_design_readin1')
+tool = <module 'jp3_12b_judge_ed8' from 'C:\\workspace\\outrigger_control\\.claude\\worktrees\\ed9-t9e\\04_scripts\\04_hydraulic\\coupled\\jp3_12b_judge_ed8.py'>
+command = ['decide', '--selection', 's.json', '--selection-sha256', 'x']
+
+    @pytest.mark.parametrize(("tool", "command"), [
+        (tjr8, ["t12", "--bundle", "VBN"]),
+        (judge12b, ["decide", "--selection", "s.json", "--selection-sha256", "x"])])
+    def test_ed9_without_design_reading_judges_nothing(tmp_path: Path, tool, command) -> None:
+        argv, out = _write_report_args(tmp_path, [*command, "--rule-set", "ed9"])
+        code = tool.main(argv)
+        report = json.loads(out.read_text(encoding="utf-8"))
+        assert code == 2 and report["status"] == "setting_defect"
+>       assert any("spec_sha256" in p for p in report["setting_defects"])
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'setting_defects'
+
+05_tests\unit\test_ed9_12ab_judges.py:114: KeyError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_ed9_without_design_readin1\\report.json"}
+_______________ test_tjr_ed9_refuses_runs_without_their_sidecar _______________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_tjr_ed9_refuses_runs_with0')
+
+    def test_tjr_ed9_refuses_runs_without_their_sidecar(tmp_path: Path) -> None:
+        new = _run_file(tmp_path, "dg3_VBN", None)
+        base = _run_file(tmp_path, "dg3_VBN0", "ed9_12a")
+        argv, out = _write_report_args(tmp_path, [
+            "t12", "--bundle", "VBN", "--new", str(new), "--base", str(base), "--rule-set", "ed9",
+            "--design-reading"])
+        code = tjr8.main(argv)
+        report = json.loads(out.read_text(encoding="utf-8"))
+>       assert code == 2 and report["setting_defects"] == [
+            "dg3_VBN.d1_switch.json missing (the batch and C-m record of the r79 run)"]
+E       AssertionError: assert (2 == 2 and ['--design-re...the r79 run)'] == ['dg3_VBN.d1_...the r79 run)']
+E         
+E         At index 0 diff: '--design-reading on a sealed rule document (a judgement, not a design reading)' != 'dg3_VBN.d1_switch.json missing (the batch and C-m record of the r79 run)'
+E         Left contains one more item: 'dg3_VBN.d1_switch.json missing (the batch and C-m record of the r79 run)'
+E         Use -v to get more diff)
+
+05_tests\unit\test_ed9_12ab_judges.py:125: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_tjr_ed9_refuses_runs_with0\\report.json"}
+___________ test_tjr_ed9_step_records_need_the_edition_9_run_commit ___________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_tjr_ed9_step_records_need0')
+ed9_commit = '9999999999999999999999999999999999999999'
+
+    def test_tjr_ed9_step_records_need_the_edition_9_run_commit(tmp_path: Path, ed9_commit) -> None:
+        folder = tmp_path / "dg3_a1"
+        folder.mkdir()
+        new = _run_file(folder, "dg3_VBN", "ed9_12a")
+        done = tmp_path / "dg3.done"
+        done.write_text(json.dumps({"exit_code": 0, "commit": gate.RUN_COMMIT, "folder": str(folder),
+                                    "codes": {"identity_end": {"head": gate.RUN_COMMIT,
+                                                               "is_clean": True}}}),
+                        encoding="utf-8")
+        argv, out = _write_report_args(tmp_path, [
+            "t12", "--bundle", "VBN", "--new", str(new), "--step-done", str(done),
+            "--rule-set", "ed9", "--design-reading"])
+        code = tjr8.main(argv)
+        report = json.loads(out.read_text(encoding="utf-8"))
+        assert code != 0 and report["status"] == "setting_defect"
+>       assert any("commit" in p for p in report["setting_defects"])  # C8 is not the ed9 commit
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert False
+E        +  where False = any(<generator object test_tjr_ed9_step_records_need_the_edition_9_run_commit.<locals>.<genexpr> at 0x0000029C167EA4D0>)
+
+05_tests\unit\test_ed9_12ab_judges.py:144: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_tjr_ed9_step_records_need0\\report.json"}
+______________ test_12b_ed9_refuses_blocks_without_their_sidecar ______________
+
+tmp_path = WindowsPath('C:/Users/jinbeom/AppData/Local/Temp/pytest-of-jinbeom/pytest-3857/test_12b_ed9_refuses_blocks_wi0')
+
+    def test_12b_ed9_refuses_blocks_without_their_sidecar(tmp_path: Path) -> None:
+        block = _run_file(tmp_path, "VBKN0_b1", "ed9_l1ref")
+        argv, out = _write_report_args(tmp_path, [
+            "decide", "--selection", "s.json", "--selection-sha256", "x", "--vbk0", f"b1={block}",
+            "--rule-set", "ed9", "--design-reading"])
+        code = judge12b.main(argv)
+        report = json.loads(out.read_text(encoding="utf-8"))
+        assert code == 2 and report["status"] == "setting_defect"
+>       assert report["setting_defects"] == [
+            "VBKN0_b1.d1_switch.json: batch 'ed9_l1ref', d1_median True"]
+E       assert ['--design-re..._median True'] == ['VBKN0_b1.d1..._median True']
+E         
+E         At index 0 diff: '--design-reading on a sealed rule document (a judgement, not a design reading)' != "VBKN0_b1.d1_switch.json: batch 'ed9_l1ref', d1_median True"
+E         Left contains one more item: "VBKN0_b1.d1_switch.json: batch 'ed9_l1ref', d1_median True"
+E         Use -v to get more diff
+
+05_tests\unit\test_ed9_12ab_judges.py:221: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{"status": "setting_defect", "out": "C:\\Users\\jinbeom\\AppData\\Local\\Temp\\pytest-of-jinbeom\\pytest-3857\\test_12b_ed9_refuses_blocks_wi0\\report.json"}
+=========================== short test summary info ===========================
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_ed9_reading_names_c9_and_a_spec_placeholder
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_stage5_main_ed9_without_design_reading_is_a_setting_defect_and_judges_nothing
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_stage5_main_ed9_design_reading_is_recorded
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_stage5_main_ed9_without_the_same_shape_batch_is_not_judgeable
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_stage5_ed9_refuses_edition_8_lines
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_stage5_ed9_refuses_a_batch_record_of_the_other_batch
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_stage5_ed9_layers_and_base_pass_come_from_the_given_lines
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_stage5_main_ed9_with_the_same_shape_batch_is_judgeable
+FAILED 05_tests/unit/test_ed9_judge_tool.py::test_stage5_main_same_shape_batch_missing_a_line_is_not_judgeable
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_cases_ed9_reads_the_c_m_lines
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_cases_ed9_refuses_edition_8_lines_and_a_missing_sidecar
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_cases_ed9_without_design_reading_judges_nothing
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_l1ref_ed9_reads_the_c_m_r79_runs
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_l1ref_ed9_refuses_a_missing_record_or_another_batch[None-ed9_l1ref-identity: 8 line problems]
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_l1ref_ed9_refuses_a_missing_record_or_another_batch[d1_settings1-ed9_12b-d1_switch.json: batch 'ed9_12b']
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_l1ref_ed9_refuses_a_missing_record_or_another_batch[d1_settings2-None-d1_switch.json missing]
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_l1ref_ed9_run_of_another_key_set_is_a_setting_defect
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_l1ref_ed9_meta_of_another_key_file_is_a_setting_defect
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_l1ref_ed9_without_the_key_files_is_not_judgeable
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_gate_t8_ed9_reads_the_c_m_lines
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_gate_t8_ed9_refuses_edition_8_lines
+FAILED 05_tests/unit/test_ed9_stage4_judges.py::test_gate_t8_ed9_without_design_reading_judges_nothing
+FAILED 05_tests/unit/test_ed9_12ab_judges.py::test_reading_problems_check_the_spec_and_every_sidecar
+FAILED 05_tests/unit/test_ed9_12ab_judges.py::test_ed9_without_design_reading_judges_nothing[jp3_tjr_judge_ed8-command0]
+FAILED 05_tests/unit/test_ed9_12ab_judges.py::test_ed9_without_design_reading_judges_nothing[jp3_12b_judge_ed8-command1]
+FAILED 05_tests/unit/test_ed9_12ab_judges.py::test_tjr_ed9_refuses_runs_without_their_sidecar
+FAILED 05_tests/unit/test_ed9_12ab_judges.py::test_tjr_ed9_step_records_need_the_edition_9_run_commit
+FAILED 05_tests/unit/test_ed9_12ab_judges.py::test_12b_ed9_refuses_blocks_without_their_sidecar
+28 failed, 70 passed in 20.11s

@@ -1,0 +1,49 @@
+[run] root=C:\workspace\outrigger_control\06_analysis\02_control\j_p3_cause\ed9_design\r3_runs_c9c_r2 from=step_check through=x3 logs=C:\workspace\outrigger_control\06_analysis\02_control\j_p3_cause\ed9_design\r3_runs_c9c_r2\cmp\_logs_20261129_095503
+[stage] step_check 2026-11-29T09:55:03
+[end] step_check_r3a_off_a756d5cc exit=0
+[end] step_check_r3b_on_a756d5cc exit=0
+[status_check] through=step_check_r3b_on_a756d5cc exit=0 {"status": "match", "counts": {"rows": 2, "cells": 10, "matched": 10, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_step_check.json"}
+[stage] scan 2026-11-29T09:55:03
+[end] scan exit=0
+[status_check] through=scan_same_shape_off exit=0 {"status": "match", "counts": {"rows": 3, "cells": 13, "matched": 13, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_scan.json"}
+[stage] c1 2026-11-29T09:55:03
+[end] c1 exit=0
+[status_check] through=c1 exit=0 {"status": "match", "counts": {"rows": 4, "cells": 16, "matched": 16, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c1.json"}
+[stage] c2 2026-11-29T09:55:04
+[end] c2 exit=0
+[status_check] through=c2 exit=0 {"status": "match", "counts": {"rows": 5, "cells": 22, "matched": 22, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c2.json"}
+[stage] c3 2026-11-29T09:55:04
+[end] c3 exit=0
+[status_check] through=c3 exit=0 {"status": "match", "counts": {"rows": 6, "cells": 26, "matched": 26, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c3.json"}
+[stage] c4 2026-11-29T09:55:04
+[end] c4 exit=0
+[status_check] through=c4 exit=0 {"status": "match", "counts": {"rows": 7, "cells": 29, "matched": 29, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c4.json"}
+[stage] c5 2026-11-29T09:55:05
+[end] c5 exit=0
+[status_check] through=c5 exit=0 {"status": "match", "counts": {"rows": 8, "cells": 33, "matched": 33, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c5.json"}
+[stage] c6 2026-11-29T09:55:05
+[end] c6a exit=0
+[end] c6b exit=0
+[end] c6c exit=0
+[status_check] through=c6c exit=0 {"status": "match", "counts": {"rows": 11, "cells": 42, "matched": 42, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c6.json"}
+[stage] c7 2026-11-29T09:55:05
+[end] c7 exit=0
+[status_check] through=c7 exit=0 {"status": "match", "counts": {"rows": 12, "cells": 47, "matched": 47, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c7.json"}
+[stage] c8 2026-11-29T09:55:05
+[end] c8 exit=0
+[status_check] through=c8 exit=0 {"status": "match", "counts": {"rows": 13, "cells": 50, "matched": 50, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c8.json"}
+[stage] c9 2026-11-29T09:55:06
+[end] c9 exit=0
+[status_check] through=c9 exit=0 {"status": "match", "counts": {"rows": 14, "cells": 53, "matched": 53, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_c9.json"}
+[stage] x1 2026-11-29T09:55:06
+[end] x1 exit=0
+[status_check] through=x1 exit=0 {"status": "match", "counts": {"rows": 15, "cells": 56, "matched": 56, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_x1.json"}
+[stage] x2 2026-11-29T09:55:06
+[end] x2 exit=0
+[status_check] through=x2 exit=0 {"status": "match", "counts": {"rows": 16, "cells": 59, "matched": 59, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_x2.json"}
+[stage] x3 2026-11-29T09:55:07
+[end] x3_off_plain exit=0
+[end] x3_on_plain exit=0
+[end] x3_on_trace exit=0
+[status_check] through=x3_on_trace exit=0 {"status": "match", "counts": {"rows": 19, "cells": 68, "matched": 68, "mismatched": 0, "unresolved": 0, "missing_reports": 0}, "mismatched_cells": [], "unresolved_cells": [], "out": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\status_check_x3.json"}
+[done] step_check..x3 passed

@@ -1,0 +1,336 @@
+{
+ "tool": "status_check",
+ "rule": "spec v9 draft 2 7.5.2 '명령표 판독' 1, re-audit 4 M4-2 (module docstring); values are never written",
+ "started_at": "2026-11-29T09:55:05+09:00",
+ "finished_at": "2026-11-29T09:55:05+09:00",
+ "inputs": {
+  "expected": {
+   "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\d1_prerun\\scripts\\expected_status_r2.json",
+   "sha256": "84018b0bd7acddb651094e62a4e451a2680521d94ddf3b2617b24b905dd9aaac"
+  },
+  "reports_root": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp",
+  "through": "c7",
+  "tool_sha256": "6b163135330315187918ddaf46fc86982e44f51c81cc527e648051814928e728"
+ },
+ "status": "match",
+ "counts": {
+  "rows": 12,
+  "cells": 47,
+  "matched": 47,
+  "mismatched": 0,
+  "unresolved": 0,
+  "missing_reports": 0
+ },
+ "mismatched_cells": [],
+ "unresolved_cells": [],
+ "rows": [
+  {
+   "name": "step_check_r3a_off_a756d5cc",
+   "report": "step_check_r3a_off_a756d5cc.json",
+   "basis": "7.5.1 조건 2 (325) 'C9″ R3a 다섯 jsonl'; 11.1 (447) step_check 종료 0, 아니면 멈춤; 4절 (218) 앞 단계 .done을 step_check --form step_ed9로 확인; re-audit 5 M5-1 (--require-steps ho_v0,ho_aa2,ho_aa3,same_shape_off,census_v0_off = r2 러너 $Steps의 -Step 이름)",
+   "sha256": "a67dc1aba158e30e07c77636c328f635d087b5dfb5453471abac638866337697",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "summary.steps",
+     "match": true
+    },
+    {
+     "cell": "summary.steps_ok",
+     "match": true
+    },
+    {
+     "cell": "summary.error",
+     "match": true
+    },
+    {
+     "cell": "summary.warning",
+     "match": true
+    },
+    {
+     "cell": "form",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "step_check_r3b_on_a756d5cc",
+   "report": "step_check_r3b_on_a756d5cc.json",
+   "basis": "7.5.1 조건 3 (326) C9″ R3b(다섯 jsonl, 조건 2와 같은 꼴); 11.1 (447); 4절 (218); re-audit 5 M5-1 (--require-steps ho_v0,ho_aa2,ho_aa3,same_shape,census_v0 = r2 러너 $Steps의 -Step 이름)",
+   "sha256": "1ad8b908d8bbea3ba371121d1435f1fbaf009201a649bec79593369fc3c95ca9",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "summary.steps",
+     "match": true
+    },
+    {
+     "cell": "summary.steps_ok",
+     "match": true
+    },
+    {
+     "cell": "summary.error",
+     "match": true
+    },
+    {
+     "cell": "summary.warning",
+     "match": true
+    },
+    {
+     "cell": "form",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "scan_same_shape_off",
+   "report": "scan_same_shape_off.json",
+   "basis": "12 P9-D1-2 (485): c3 '끔 쌍둥이 스캔 7줄·오류 0·D1_step 0 → 허용 집합 빈 집합'; 부록 B P9-D1-2·3 (683) 'c3 0(스캔 7줄·오류 0)'; re-audit 4 M4-1 (2행 스캔 기대 D1_step 0)",
+   "sha256": "e26a68a82795e93d9f2b9b3da3aeb53cfcb15c328026f356f542829befb5a8f7",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "groups.same_shape_off.lines",
+     "match": true
+    },
+    {
+     "cell": "groups.same_shape_off.error_lines",
+     "match": true
+    },
+    {
+     "cell": "groups.same_shape_off.d1_step_lines",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c1",
+   "report": "c1.json",
+   "basis": "7.5.1 조건 1 (324) c1 identical; F9-14 (113); 12 P9-D1-1 (484) 'c1 1356/0'; 부록 B P9-D1-1 (682)",
+   "sha256": "f5a4ae51360d867123929efebfa3b420c53535b819f2ad63d5ef6230bfd0aef8",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c2",
+   "report": "c2.json",
+   "basis": "7.5.1 조건 1 (324) c2 as_expected, 허용 8, 허용 불변 0; F9-14 (113) 8/8; 12 P9-D1-2 (485) 'c2 1356줄 differing 8 = 허용 8(S 밖 0)'; P9-D1-3 (486) 'c2 0'; 부록 B (683) 'c2 8/8·0'",
+   "sha256": "361dbed9054ce68ce05845cd48378de46812560f8bbb3c1268acfcf45b643478",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    },
+    {
+     "cell": "counts.allowed",
+     "match": true
+    },
+    {
+     "cell": "counts.allowed_unchanged",
+     "match": true
+    },
+    {
+     "cell": "counts.differing_outside_allowed",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c3",
+   "report": "c3.json",
+   "basis": "7.5.1 조건 1 (324) c3 identical; 7.5.2 판독 1 (357); F9-14 (113); 12 P9-D1-2 (485) 'c3 7/0(... 허용 집합 빈 집합)'; 부록 B (683) 'c3 0'",
+   "sha256": "c73f48ac1e0a64beefbda1ec6d02e8a9c2b50184edc991ced731d64a82984caa",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    },
+    {
+     "cell": "counts.allowed",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c4",
+   "report": "c4.json",
+   "basis": "7.5.1 조건 1 (324) c4 identical; F9-14 (113); 12 P9-D1-1 (484) 'c4 100/0'; 부록 B (682)",
+   "sha256": "3cda439db12ddaeebb4ac9951edb1fe5cc80b96d2bd398f2395e86bb19fb837d",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c5",
+   "report": "c5.json",
+   "basis": "7.5.1 조건 1 (324) c5 identical; F9-14 (113); 12 P9-D1-2 (485) 'c5 100/0(S 0)'; 부록 B (683) 'c5 0'",
+   "sha256": "ce04b96f46fa3d51587335b5d0eec3ee24402fb1d96e946bba750f5ac874e664",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    },
+    {
+     "cell": "counts.allowed",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c6a",
+   "report": "c6a.json",
+   "basis": "7.5.1 조건 1 (324) c6a identical; F9-14 (113); 12 P9-D1-1 (484) 'c6a 7/0'; 부록 B (682) 'c6 7·34·20/0'",
+   "sha256": "71c33d109038e05a99438fdd223fc3ac10ea561e6f5c96f72be359306de47bb5",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c6b",
+   "report": "c6b.json",
+   "basis": "7.5.1 조건 1 (324) c6b identical; F9-14 (113); 12 P9-D1-1 (484) 'c6b 34/0'; 부록 B (682)",
+   "sha256": "41381e6267b5819baeb872987d8c87cf599933ca1c01b62484285173623f11ad",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c6c",
+   "report": "c6c.json",
+   "basis": "7.5.1 조건 1 (324) c6c identical; F9-14 (113); 12 P9-D1-1 (484) 'c6c 20/0'; 부록 B (682)",
+   "sha256": "fe77e950ffbcfe95eae39979515573fa56a063c6635c2eacbc6f450101c41ff7",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    }
+   ],
+   "row_match": true
+  },
+  {
+   "name": "c7",
+   "report": "c7.json",
+   "basis": "7.5.1 조건 1 (324) c7 as_expected, 허용 9, 허용 불변 0; F9-14 (113) 9/59; 12 P9-D1-2 (485) 'c7 59줄 differing 9 = 허용 9'; P9-D1-3 (486) 'c7 0'; 부록 B (683) 'c7 9/9·0'",
+   "sha256": "4311a75cb011aba5d9a852e18da3dae5203f572e1018c4919fd7f9938a1159e2",
+   "problem": null,
+   "cells": [
+    {
+     "cell": "status",
+     "match": true
+    },
+    {
+     "cell": "counts.compared",
+     "match": true
+    },
+    {
+     "cell": "counts.differing",
+     "match": true
+    },
+    {
+     "cell": "counts.allowed",
+     "match": true
+    },
+    {
+     "cell": "counts.allowed_unchanged",
+     "match": true
+    }
+   ],
+   "row_match": true
+  }
+ ]
+}

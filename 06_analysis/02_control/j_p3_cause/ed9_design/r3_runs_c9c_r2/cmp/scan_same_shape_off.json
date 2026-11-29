@@ -1,0 +1,25 @@
+{
+ "rule": "scan_d1_step.py rules on given rows (module docstring); event names only",
+ "started_at": "2026-11-29T09:55:03+09:00",
+ "finished_at": "2026-11-29T09:55:03+09:00",
+ "inputs": {
+  "rows": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3a_off_a756d5cc\\same_shape_off_a1\\ed9_heldout_same_shape_off.jsonl",
+    "sha256": "c1d921027b63e22f87fc5a6316a6a95fad94cd454477347307e2f1e12ad7aa17"
+   }
+  ],
+  "scan_script_sha256": "7c3a636fff7b3c75fa296a6ca94217fead6f3c108a0375983bc074eb05a6af6d"
+ },
+ "groups": {
+  "same_shape_off": {
+   "lines": 7,
+   "lines_by_reason": {},
+   "fault_head_lines": 0,
+   "fault_head_without_reason_lines": 0,
+   "d1_step_keys": [],
+   "error_lines": 0,
+   "d1_step_lines": 0
+  }
+ }
+}

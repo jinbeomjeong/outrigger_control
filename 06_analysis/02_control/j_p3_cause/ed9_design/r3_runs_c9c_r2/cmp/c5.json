@@ -1,0 +1,64 @@
+{
+ "rule": "ed9_design/control_d1_rule/report.md 4.1 P9-D1-1 / P9-D1-2 (module docstring)",
+ "started_at": "2026-11-29T09:55:05+09:00",
+ "finished_at": "2026-11-29T09:55:05+09:00",
+ "inputs": {
+  "stored": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3a_off_a756d5cc\\census_v0_off_a1\\ed9_census_v0_off.jsonl",
+    "sha256": "ffc74aba22554656840d9e29d9adfaf97c28e3efc7932873782d15d2b58b69f1"
+   }
+  ],
+  "new": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\r3b_on_a756d5cc\\census_v0_a1\\ed9_census_v0.jsonl",
+    "sha256": "d866e44a1b28e933ab7a8e8c462b76e20e1b1f11c4ffdbcf23a1326cff9f59b3"
+   }
+  ],
+  "allowed_from": {
+   "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\d1_prerun\\scan_d1_step.json",
+   "group": "census_v0_main",
+   "sha256": "b990c14a8c5215052e9643a7d6715846c43ec0d07350c11dbcd719e1952bdd9e"
+  },
+  "priors": [
+   {
+    "path": "C:\\workspace\\outrigger_control\\06_analysis\\02_control\\j_p3_cause\\ed9_design\\r3_runs_c9c_r2\\cmp\\c4.json",
+    "sha256": "3cda439db12ddaeebb4ac9951edb1fe5cc80b96d2bd398f2395e86bb19fb837d",
+    "status": "identical"
+   }
+  ]
+ },
+ "stored_tag_absent": null,
+ "stored_lines_without_tag": 0,
+ "compared_fields": [
+  "commands_sha256",
+  "final_phase",
+  "warn_fault_names"
+ ],
+ "status": "identical",
+ "only_common": false,
+ "path_under": {
+  "stored": null,
+  "new": null
+ },
+ "counts": {
+  "stored_jobs": 100,
+  "new_jobs": 100,
+  "compared": 100,
+  "differing": 0,
+  "differing_outside_allowed": 0,
+  "allowed": 0,
+  "allowed_unchanged": 0,
+  "missing": 0,
+  "extra": 0,
+  "switch_mismatch": 0,
+  "path_marker_problems": 0
+ },
+ "expect_switch": "on",
+ "not_judgeable": [],
+ "differing": [],
+ "switch_mismatch": [],
+ "path_marker": [],
+ "missing": [],
+ "extra": []
+}
