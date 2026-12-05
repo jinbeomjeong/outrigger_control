@@ -33,7 +33,7 @@
 | `Chrono-dev` (Py 3.12) | `C:\ProgramData\miniforge3\envs\Chrono-dev\python.exe` | PyChrono 10 시뮬레이션, CAD 추출(pythonocc-core, trimesh), MuJoCo, control, PyVista 0.49.1(pip), ffmpeg, psutil. 정의 [environment.yml](environment.yml) |
 | `pytorch_214_cuda_python_313` (Py 3.13) | `...\envs\pytorch_214_cuda_python_313\python.exe` | ML/DL 학습(PyTorch 2.14.1+cu130, scikit-learn, LightGBM, ONNX, optuna, shap, imbalanced-learn). 정의 [environment-ml.yml](environment-ml.yml). GPU RTX 4070 SUPER 12 GB |
 | `dynamics-dev` | `conda run -n dynamics-dev python -I` | 동역학·제어 해석(dynamics-expert, control-expert). 정의 [environment-dynamics.yml](environment-dynamics.yml) |
-| `hydraulics-dev` (Py 3.13) | `conda run -n hydraulics-dev python -I` | 유압 해석(hydraulics-expert), Hopsan 2.24.4, OpenModelica |
+| `hydraulics-dev` (Py 3.13) | `C:\ProgramData\miniforge3\envs\hydraulics-dev\python.exe -I -B` 직접 호출이 기본(hydraulics-expert 정의 호출 규약), CasADi 플러그인·DLL 경로가 필요한 스크립트만 `conda run -n hydraulics-dev python -I` | 유압 해석(hydraulics-expert), Hopsan 2.24.4, OpenModelica |
 | `reliability-dev` | `conda run -n reliability-dev python -I` | 신뢰도 해석(openturns). dynamics-dev와 한 프로세스로 섞지 않는다 |
 | `python-dev` (Py 3.13) | `C:\ProgramData\miniforge3\envs\python-dev\python.exe -I -B` | 에이전트 보조 도구(`~/.claude/tools/`의 cpu-scheduler·monitor·integrity·paper·pdf·docx·pyinspect), 논문 빌드(pandoc, latexmk용 Strawberry Perl). `MKL_THREADING_LAYER=TBB` 영구 설정. 프로젝트 시뮬레이션에는 쓰지 않는다 |
 

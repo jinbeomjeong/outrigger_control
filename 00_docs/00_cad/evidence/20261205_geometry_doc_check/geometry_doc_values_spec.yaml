@@ -1,0 +1,1584 @@
+# doc_value_check spec: machine_geometry_summary_20261202.md vs 02_params/rexome33.yaml (integrity-checker, 2026-12-05)
+# A check with in_text: false verifies an implied/derived value that is not printed as such in the document.
+version: 1
+base: C:/workspace/outrigger_control
+defaults:
+  minus: −
+sources:
+  y: 02_params/rexome33.yaml
+  sup: 00_docs/00_cad/evidence/20261205_support/rexome33_support.json
+  cr:
+    path: 00_docs/00_cad/cad_review.md
+    type: text
+  cadlev:
+    path: 00_docs/00_cad/cad_auger_levels.md
+    type: text
+  imu:
+    path: 00_docs/00_cad/cad_origin_mass_imu.md
+    type: text
+  claude:
+    path: CLAUDE.md
+    type: text
+  dwgF:
+    path: 08_test_data/datasheets/cylinder_front_extract.md
+    type: text
+values:
+  fl_x:
+    source: y
+    key: legs.FL.cylinder_axis_xy_m.0
+  fl_y:
+    source: y
+    key: legs.FL.cylinder_axis_xy_m.1
+  fr_x:
+    source: y
+    key: legs.FR.cylinder_axis_xy_m.0
+  fr_y:
+    source: y
+    key: legs.FR.cylinder_axis_xy_m.1
+  rl_x:
+    source: y
+    key: legs.RL.cylinder_axis_xy_m.0
+  rl_y:
+    source: y
+    key: legs.RL.cylinder_axis_xy_m.1
+  rr_x:
+    source: y
+    key: legs.RR.cylinder_axis_xy_m.0
+  rr_y:
+    source: y
+    key: legs.RR.cylinder_axis_xy_m.1
+  pad_fl:
+    source: y
+    key: legs.FL.pad_bottom_center_retracted_m.2
+  pad_fr:
+    source: y
+    key: legs.FR.pad_bottom_center_retracted_m.2
+  pad_rl:
+    source: y
+    key: legs.RL.pad_bottom_center_retracted_m.2
+  pad_rr:
+    source: y
+    key: legs.RR.pad_bottom_center_retracted_m.2
+  off_rl:
+    source: y
+    key: legs.RL.retracted_offset_from_cad_m
+  off_rr:
+    source: y
+    key: legs.RR.retracted_offset_from_cad_m
+  ground:
+    source: y
+    key: ground.crawler_bottom_z_m
+  com_top_z:
+    source: y
+    key: superstructure.auger_levels.top.com_m.2
+  top_fl:
+    source: y
+    key: superstructure.auger_levels.top.static_leg_loads_N.FL
+  top_fr:
+    source: y
+    key: superstructure.auger_levels.top.static_leg_loads_N.FR
+  top_rl:
+    source: y
+    key: superstructure.auger_levels.top.static_leg_loads_N.RL
+  top_rr:
+    source: y
+    key: superstructure.auger_levels.top.static_leg_loads_N.RR
+checks:
+- id: hdr_generated
+  shown: (2026-10-25 생성)
+  expect: ({g} 생성)
+  values:
+    g:
+      source: y
+      key: meta.generated
+- id: hdr_step
+  shown: '`REXOME33_Assy_r3(미니어쳐).stp`'
+  expect: '`{s}`'
+  values:
+    s:
+      source: y
+      key: meta.sources.step
+- id: s1_axes
+  shown: x = +Z_cad, y = +X_cad, z = +Y_cad
+  expect: x = {a}, y = {b}, z = {c}
+  values:
+    a:
+      source: y
+      key: meta.frame.cad_axes.x
+    b:
+      source: y
+      key: meta.frame.cad_axes.y
+    c:
+      source: y
+      key: meta.frame.cad_axes.z
+- id: s1_legorder
+  shown: FL(0), FR(1), RL(2), RR(3)
+  expect: '{a}(0), {b}(1), {c}(2), {d}(3)'
+  values:
+    a:
+      source: y
+      key: meta.leg_order.0
+    b:
+      source: y
+      key: meta.leg_order.1
+    c:
+      source: y
+      key: meta.leg_order.2
+    d:
+      source: y
+      key: meta.leg_order.3
+- id: s1_rotation
+  shown: '`[[0,0,1],[1,0,0],[0,1,0]]`'
+  expect: '`[[{a},{b},{c}],[{d},{e},{f}],[{g},{h},{i}]]`'
+  values:
+    a:
+      source: y
+      key: meta.frame.rotation_body_from_cad.0.0
+      format:
+        integer: true
+    b:
+      source: y
+      key: meta.frame.rotation_body_from_cad.0.1
+      format:
+        integer: true
+    c:
+      source: y
+      key: meta.frame.rotation_body_from_cad.0.2
+      format:
+        integer: true
+    d:
+      source: y
+      key: meta.frame.rotation_body_from_cad.1.0
+      format:
+        integer: true
+    e:
+      source: y
+      key: meta.frame.rotation_body_from_cad.1.1
+      format:
+        integer: true
+    f:
+      source: y
+      key: meta.frame.rotation_body_from_cad.1.2
+      format:
+        integer: true
+    g:
+      source: y
+      key: meta.frame.rotation_body_from_cad.2.0
+      format:
+        integer: true
+    h:
+      source: y
+      key: meta.frame.rotation_body_from_cad.2.1
+      format:
+        integer: true
+    i:
+      source: y
+      key: meta.frame.rotation_body_from_cad.2.2
+      format:
+        integer: true
+- id: s1_ground_z
+  shown: z = −1.0509 m
+  expect: z = {v} m
+  values:
+    v:
+      source: y
+      key: ground.crawler_bottom_z_m
+      format:
+        decimals: 4
+- id: s1_pcd
+  shown: PCD 1,120 mm
+  expect: PCD {p} mm
+  values:
+    p:
+      source: y
+      key: meta.frame.origin
+      extract: PCD (\d+) mm
+      format:
+        integer: true
+        thousands: ','
+- id: s2_w
+  shown: 3,073.1
+  in_source:
+    source: cr
+- id: s2_h
+  shown: 11,488.5
+  in_source:
+    source: cr
+- id: s2_l
+  shown: 7,034.2
+  in_source:
+    source: cr
+- id: s2_z_lo
+  shown: −1,050.9
+  expect: '{v}'
+  values:
+    v:
+      expr: ground * 1000
+      format:
+        decimals: 1
+        thousands: ','
+- id: s2_z_hi
+  shown: +10,437.5 mm
+  expect: '{v} mm'
+  values:
+    v:
+      source: cr
+      regex: \| Y \| [\u2212-]1050\.9 \u2026 \+(\d+\.\d) \|
+      format:
+        decimals: 1
+        thousands: ','
+        plus: true
+- id: s2_x_lo
+  shown: −3,001.0
+  expect: −{v}
+  values:
+    v:
+      source: cr
+      regex: \| Z \| [\u2212-](\d+\.\d) \u2026 \+4033\.2 \|
+      format:
+        decimals: 1
+        thousands: ','
+- id: s2_x_hi
+  shown: +4,033.2 mm
+  expect: '{v} mm'
+  values:
+    v:
+      source: cr
+      regex: \| Z \| [\u2212-]3001\.0 \u2026 \+(\d+\.\d) \|
+      format:
+        decimals: 1
+        thousands: ','
+        plus: true
+- id: s2_hdr_y
+  shown: 11,556
+  in_source:
+    source: cr
+- id: s2_hdr_z
+  shown: 7,036
+  in_source:
+    source: cr
+- id: s2_hdr_x
+  shown: 3,114
+  in_source:
+    source: cr
+- id: s2_diff
+  shown: 전고는 67.5 mm, 폭은 40.9 mm
+  expect: 전고는 {a} mm, 폭은 {b} mm
+  values:
+    a:
+      expr: 11556 - 11488.5
+      format:
+        decimals: 1
+    b:
+      expr: 3114 - 3073.1
+      format:
+        decimals: 1
+- id: s3_row_FL
+  shown: '| FL | FRONT JACK CYL:1 | +2.2938 | +1.3238 | −0.6998 | 0.047 |'
+  expect: '| {leg} | {inst} | {x} | {y} | {z} | {att} |'
+  values:
+    leg:
+      literal: FL
+    inst:
+      source: y
+      key: legs.FL.cad_instance
+    x:
+      source: y
+      key: legs.FL.cylinder_axis_xy_m.0
+      format:
+        decimals: 4
+        plus: true
+    y:
+      source: y
+      key: legs.FL.cylinder_axis_xy_m.1
+      format:
+        decimals: 4
+        plus: true
+    z:
+      expr: pad_fl
+      format:
+        decimals: 4
+    att:
+      source: y
+      key: legs.FL.attachment_point_m.2
+      format:
+        general: true
+- id: s3_row_FR
+  shown: '| FR | FRONT JACK CYL:2 | +2.2938 | −1.3238 | −0.6998 | 0.047 |'
+  expect: '| {leg} | {inst} | {x} | {y} | {z} | {att} |'
+  values:
+    leg:
+      literal: FR
+    inst:
+      source: y
+      key: legs.FR.cad_instance
+    x:
+      source: y
+      key: legs.FR.cylinder_axis_xy_m.0
+      format:
+        decimals: 4
+        plus: true
+    y:
+      source: y
+      key: legs.FR.cylinder_axis_xy_m.1
+      format:
+        decimals: 4
+        plus: true
+    z:
+      expr: pad_fr
+      format:
+        decimals: 4
+    att:
+      source: y
+      key: legs.FR.attachment_point_m.2
+      format:
+        general: true
+- id: s3_row_RL
+  shown: '| RL | REAR JACK CYL:1 | −2.5560 | +1.1679 | −0.7120 | 0.0593 |'
+  expect: '| {leg} | {inst} | {x} | {y} | {z} | {att} |'
+  values:
+    leg:
+      literal: RL
+    inst:
+      source: y
+      key: legs.RL.cad_instance
+    x:
+      source: y
+      key: legs.RL.cylinder_axis_xy_m.0
+      format:
+        decimals: 4
+        plus: true
+    y:
+      source: y
+      key: legs.RL.cylinder_axis_xy_m.1
+      format:
+        decimals: 4
+        plus: true
+    z:
+      expr: pad_rl - off_rl
+      format:
+        decimals: 4
+    att:
+      source: y
+      key: legs.RL.attachment_point_m.2
+      format:
+        general: true
+- id: s3_row_RR
+  shown: '| RR | REAR JACK CYL:2 | −2.5560 | −1.2429 | −0.7120 | 0.0593 |'
+  expect: '| {leg} | {inst} | {x} | {y} | {z} | {att} |'
+  values:
+    leg:
+      literal: RR
+    inst:
+      source: y
+      key: legs.RR.cad_instance
+    x:
+      source: y
+      key: legs.RR.cylinder_axis_xy_m.0
+      format:
+        decimals: 4
+        plus: true
+    y:
+      source: y
+      key: legs.RR.cylinder_axis_xy_m.1
+      format:
+        decimals: 4
+        plus: true
+    z:
+      expr: pad_rr - off_rr
+      format:
+        decimals: 4
+    att:
+      source: y
+      key: legs.RR.attachment_point_m.2
+      format:
+        general: true
+- id: s3_rear_pad_cad_text
+  shown: −0.7120
+  in_source:
+    source: cr
+- id: s3_rl_pad_z_vs_yaml_sim
+  shown: −0.7120
+  expect: '{z}'
+  values:
+    z:
+      source: y
+      key: legs.RL.pad_bottom_center_retracted_m.2
+      format:
+        decimals: 4
+- id: s3_rear_gap_vs_yaml_sim
+  shown: 후방 339 mm
+  expect: 후방 {r} mm
+  values:
+    r:
+      expr: (pad_rl - ground) * 1000
+      format:
+        integer: true
+- id: s3_offset
+  shown: CAD보다 2 mm 올린
+  expect: CAD보다 {o} mm 올린
+  values:
+    o:
+      expr: off_rl * 1000
+      format:
+        integer: true
+- id: s3_offset_rr
+  shown: '0'
+  expect: '{d}'
+  values:
+    d:
+      expr: off_rl - off_rr
+      format:
+        integer: true
+  in_text: false
+- id: s31_wheelbase
+  shown: '**4,849.8 mm**'
+  expect: '**{v} mm**'
+  values:
+    v:
+      expr: (fl_x - rl_x) * 1000
+      format:
+        decimals: 1
+        thousands: ','
+- id: s31_wheelbase_lr_same
+  shown: '0.0000'
+  expect: '{v}'
+  values:
+    v:
+      expr: (fr_x - rr_x) - (fl_x - rl_x)
+      format:
+        decimals: 4
+  in_text: false
+- id: s31_front_track
+  shown: '**2,647.6 mm**'
+  expect: '**{v} mm**'
+  values:
+    v:
+      expr: (fl_y - fr_y) * 1000
+      format:
+        decimals: 1
+        thousands: ','
+- id: s31_front_half
+  shown: ±1,323.8 mm
+  expect: ±{v} mm
+  values:
+    v:
+      expr: fl_y * 1000
+      format:
+        decimals: 1
+        thousands: ','
+- id: s31_front_sym
+  shown: '0.0000'
+  expect: '{v}'
+  values:
+    v:
+      expr: fl_y + fr_y
+      format:
+        decimals: 4
+  in_text: false
+- id: s31_rear_track
+  shown: '**2,410.8 mm**'
+  expect: '**{v} mm**'
+  values:
+    v:
+      expr: (rl_y - rr_y) * 1000
+      format:
+        decimals: 1
+        thousands: ','
+- id: s31_rear_lr
+  shown: (좌 1,167.9 / 우 1,242.9 mm)
+  expect: (좌 {l} / 우 {r} mm)
+  values:
+    l:
+      expr: rl_y * 1000
+      format:
+        decimals: 1
+        thousands: ','
+    r:
+      expr: -rr_y * 1000
+      format:
+        decimals: 1
+        thousands: ','
+- id: s31_diag_flrr
+  shown: 약 5,487 mm
+  expect: 약 {v} mm
+  values:
+    v:
+      expr: sqrt((fl_x - rr_x) ** 2 + (fl_y - rr_y) ** 2) * 1000
+      format:
+        integer: true
+        thousands: ','
+- id: s31_diag_frrl
+  shown: 약 5,452 mm
+  expect: 약 {v} mm
+  values:
+    v:
+      expr: sqrt((fr_x - rl_x) ** 2 + (fr_y - rl_y) ** 2) * 1000
+      format:
+        integer: true
+        thousands: ','
+- id: s31_diag_flrr_sup
+  shown: 약 5,487 mm
+  expect: 약 {v} mm
+  values:
+    v:
+      source: sup
+      key: support.polygon.diagonals.0.length_m
+      scale: 1000
+      format:
+        integer: true
+        thousands: ','
+- id: s31_diag_frrl_sup
+  shown: 약 5,452 mm
+  expect: 약 {v} mm
+  values:
+    v:
+      source: sup
+      key: support.polygon.diagonals.1.length_m
+      scale: 1000
+      format:
+        integer: true
+        thousands: ','
+- id: s31_origin_axes
+  shown: 2,293.8 mm / 2,556.0 mm
+  expect: '{a} mm / {b} mm'
+  values:
+    a:
+      expr: fl_x * 1000
+      format:
+        decimals: 1
+        thousands: ','
+    b:
+      expr: -rl_x * 1000
+      format:
+        decimals: 1
+        thousands: ','
+- id: s31_center
+  shown: (x −0.131, y −0.019) m
+  expect: (x {a}, y {b}) m
+  values:
+    a:
+      expr: (fl_x + fr_x + rl_x + rr_x) / 4
+      format:
+        decimals: 3
+    b:
+      expr: (fl_y + fr_y + rl_y + rr_y) / 4
+      format:
+        decimals: 3
+- id: s31_rear_shift
+  shown: 우측으로 37.5 mm 치우침
+  expect: 우측으로 {v} mm 치우침
+  values:
+    v:
+      expr: abs(rl_y + rr_y) / 2 * 1000
+      format:
+        decimals: 1
+- id: s31_pad_step
+  shown: 후방이 전방보다 12.2 mm 낮음
+  expect: 후방이 전방보다 {v} mm 낮음
+  values:
+    v:
+      expr: (pad_fl - (pad_rl - off_rl)) * 1000
+      format:
+        decimals: 1
+- id: s31_gap
+  shown: 전방 351 mm, 후방 339 mm
+  expect: 전방 {f} mm, 후방 {r} mm
+  values:
+    f:
+      expr: (pad_fl - ground) * 1000
+      format:
+        integer: true
+    r:
+      expr: (pad_rl - off_rl - ground) * 1000
+      format:
+        integer: true
+- id: s32_bore_rod
+  shown: ø130 / ø110 mm | ø110 / ø90 mm
+  expect: ø{a} / ø{b} mm | ø{c} / ø{d} mm
+  values:
+    a:
+      source: y
+      key: legs.FL.cylinder.bore_diameter_m
+      scale: 1000
+      format:
+        integer: true
+    b:
+      source: y
+      key: legs.FL.cylinder.rod_diameter_m
+      scale: 1000
+      format:
+        integer: true
+    c:
+      source: y
+      key: legs.RL.cylinder.bore_diameter_m
+      scale: 1000
+      format:
+        integer: true
+    d:
+      source: y
+      key: legs.RL.cylinder.rod_diameter_m
+      scale: 1000
+      format:
+        integer: true
+- id: s32_barrel
+  shown: ø160 mm | ø137 mm
+  expect: ø{a} mm | ø{b} mm
+  values:
+    a:
+      source: y
+      key: legs.FL.cylinder.barrel_outer_diameter_m
+      scale: 1000
+      format:
+        integer: true
+    b:
+      source: y
+      key: legs.RL.cylinder.barrel_outer_diameter_m
+      scale: 1000
+      format:
+        integer: true
+- id: s32_head
+  shown: 0.013273 m² | 0.009503 m²
+  expect: '{a} m² | {b} m²'
+  values:
+    a:
+      source: y
+      key: legs.FL.cylinder.head_area_m2
+      format:
+        decimals: 6
+    b:
+      source: y
+      key: legs.RL.cylinder.head_area_m2
+      format:
+        decimals: 6
+- id: s32_ann
+  shown: 0.003770 m² | 0.003142 m²
+  expect: '{a} m² | {b} m²'
+  values:
+    a:
+      source: y
+      key: legs.FL.cylinder.annulus_area_m2
+      format:
+        decimals: 6
+    b:
+      source: y
+      key: legs.RL.cylinder.annulus_area_m2
+      format:
+        decimals: 6
+- id: s32_stroke
+  shown: 700 mm (센서 끝 694.8 mm) | 700 mm
+  expect: '{a} mm (센서 끝 {b} mm) | {c} mm'
+  values:
+    a:
+      source: y
+      key: actuator.stroke_m
+      scale: 1000
+      format:
+        integer: true
+    b:
+      source: y
+      key: sensors.stroke.measurable_max_m
+      scale: 1000
+      format:
+        decimals: 1
+    c:
+      source: y
+      key: legs.RL.extension_range_m.1
+      scale: 1000
+      format:
+        integer: true
+- id: s32_barrel_z
+  shown: −0.4755 … +0.4845 m | −0.4857 … +0.4743 m
+  expect: '{a} … {b} m | {c} … {d} m'
+  values:
+    a:
+      source: y
+      key: legs.FL.barrel_z_range_m.0
+      format:
+        decimals: 4
+    b:
+      source: y
+      key: legs.FL.barrel_z_range_m.1
+      format:
+        decimals: 4
+        plus: true
+    c:
+      source: y
+      key: legs.RL.barrel_z_range_m.0
+      format:
+        decimals: 4
+    d:
+      source: y
+      key: legs.RL.barrel_z_range_m.1
+      format:
+        decimals: 4
+        plus: true
+- id: s32_bore_z
+  shown: −0.3505 … +0.3495 m | −0.3607 … +0.3393 m
+  expect: '{a} … {b} m | {c} … {d} m'
+  values:
+    a:
+      source: y
+      key: legs.FL.bore_z_range_m.0
+      format:
+        decimals: 4
+    b:
+      source: y
+      key: legs.FL.bore_z_range_m.1
+      format:
+        decimals: 4
+        plus: true
+    c:
+      source: y
+      key: legs.RL.bore_z_range_m.0
+      format:
+        decimals: 4
+    d:
+      source: y
+      key: legs.RL.bore_z_range_m.1
+      format:
+        decimals: 4
+        plus: true
+- id: s32_dwg
+  shown: REXOME35-9206 Rev.0
+  in_source:
+    source: dwgF
+- id: s33_B
+  shown: 330 × 330 mm, 0.1071 m² | 250 × 250 mm, 0.0607 m² (모따기 30 mm 가정)
+  expect: 330 × 330 mm, {a} m² | 250 × 250 mm, {b} m² (모따기 30 mm 가정)
+  values:
+    a:
+      source: y
+      key: pad_shapes.types.dwg_rear250.legs.FL.bottom_area_m2
+      format:
+        decimals: 4
+    b:
+      source: y
+      key: pad_shapes.types.dwg_rear250.legs.RL.bottom_area_m2
+      format:
+        decimals: 4
+- id: s33_B_calc_front
+  shown: '0.1071'
+  expect: '{a}'
+  values:
+    a:
+      expr: 0.33 ** 2 - 2 * 0.03 ** 2
+      format:
+        decimals: 4
+  in_text: true
+- id: s33_B_calc_rear
+  shown: '0.0607'
+  expect: '{a}'
+  values:
+    a:
+      expr: 0.25 ** 2 - 2 * 0.03 ** 2
+      format:
+        decimals: 4
+  in_text: true
+- id: s33_A
+  shown: 330 × 330 mm, 0.1071 m² | 330 × 330 mm, 0.1071 m²
+  expect: 330 × 330 mm, {a} m² | 330 × 330 mm, {b} m²
+  values:
+    a:
+      source: y
+      key: pad_shapes.types.cad330.legs.FL.bottom_area_m2
+      format:
+        decimals: 4
+    b:
+      source: y
+      key: pad_shapes.types.cad330.legs.RL.bottom_area_m2
+      format:
+        decimals: 4
+- id: s33_thick
+  shown: 25 / 20 mm | 25 / 20 mm (가정)
+  expect: '{a} / {b} mm | {c} / {d} mm (가정)'
+  values:
+    a:
+      source: y
+      key: legs.FL.pad.thickness_m
+      scale: 1000
+      format:
+        integer: true
+    b:
+      source: y
+      key: legs.FL.pad.side_height_m
+      scale: 1000
+      format:
+        integer: true
+    c:
+      source: y
+      key: legs.RL.pad.thickness_m
+      scale: 1000
+      format:
+        integer: true
+    d:
+      source: y
+      key: legs.RL.pad.side_height_m
+      scale: 1000
+      format:
+        integer: true
+- id: s33_swivel
+  shown: 패드 바닥 위 0.06 m (가정)
+  expect: 패드 바닥 위 {a} m (가정)
+  values:
+    a:
+      source: y
+      key: legs.FL.pad.swivel_center_above_pad_bottom_m
+      format:
+        general: true
+- id: s33_tilt
+  shown: ±10° (가정)
+  expect: ±{a}° (가정)
+  values:
+    a:
+      source: y
+      key: legs.FL.pad.swivel_tilt_range_deg
+      format:
+        integer: true
+- id: s33_rot
+  shown: 3.4°
+  in_source:
+    source: cadlev
+- id: s33_default
+  shown: 기본 타입 B `dwg_rear250`
+  expect: 기본 타입 B `{t}`
+  values:
+    t:
+      source: y
+      key: pad_shapes.default_type
+- id: s34_mass
+  shown: 106.8 kg | 73.2 kg (도면 합성 추정)
+  expect: '{a} kg | {b} kg (도면 합성 추정)'
+  values:
+    a:
+      source: y
+      key: legs.FL.moving_part.mass_kg
+      format:
+        decimals: 1
+    b:
+      source: y
+      key: legs.RL.moving_part.mass_kg
+      format:
+        decimals: 1
+- id: s34_com
+  shown: −0.3068 m (패드 바닥 위 0.393 m) | −0.3431 m (패드 바닥 위 0.367 m)
+  expect: '{a} m (패드 바닥 위 {b} m) | {c} m (패드 바닥 위 {d} m)'
+  values:
+    a:
+      source: y
+      key: legs.FL.moving_part.com_retracted_m.2
+      format:
+        decimals: 4
+    b:
+      source: y
+      key: legs.FL.moving_part.com_above_pad_bottom_m
+      format:
+        decimals: 3
+    c:
+      source: y
+      key: legs.RL.moving_part.com_retracted_m.2
+      format:
+        decimals: 4
+    d:
+      source: y
+      key: legs.RL.moving_part.com_above_pad_bottom_m
+      format:
+        decimals: 3
+- id: s4_mass
+  shown: 38,400.8 kg(경우 C)
+  expect: '{m} kg(경우 {c})'
+  values:
+    m:
+      source: y
+      key: superstructure.auger_levels.top.mass_kg
+      format:
+        decimals: 1
+        thousands: ','
+    c:
+      source: y
+      key: meta.mass_basis.case
+- id: s4_top
+  shown: +2.996 m | (0.4602, −0.0014, 2.1835) | 533,505 / 688,692 / 192,271
+  expect: '{t} m | ({x}, {y}, {z}) | {i1} / {i2} / {i3}'
+  values:
+    t:
+      source: y
+      key: superstructure.auger_levels.top.auger_travel_m
+      format:
+        decimals: 3
+        plus: true
+    x:
+      source: y
+      key: superstructure.auger_levels.top.com_m.0
+      format:
+        decimals: 4
+    y:
+      source: y
+      key: superstructure.auger_levels.top.com_m.1
+      format:
+        decimals: 4
+    z:
+      source: y
+      key: superstructure.auger_levels.top.com_m.2
+      format:
+        decimals: 4
+    i1:
+      source: y
+      key: superstructure.auger_levels.top.inertia_kg_m2.0.0
+      format:
+        integer: true
+        thousands: ','
+    i2:
+      source: y
+      key: superstructure.auger_levels.top.inertia_kg_m2.1.1
+      format:
+        integer: true
+        thousands: ','
+    i3:
+      source: y
+      key: superstructure.auger_levels.top.inertia_kg_m2.2.2
+      format:
+        integer: true
+        thousands: ','
+- id: s4_middle
+  shown: −1.303 m | (0.4602, −0.0014, 1.4830) | 258,106 / 413,293 / 192,271
+  expect: '{t} m | ({x}, {y}, {z}) | {i1} / {i2} / {i3}'
+  values:
+    t:
+      source: y
+      key: superstructure.auger_levels.middle.auger_travel_m
+      format:
+        decimals: 3
+        plus: true
+    x:
+      source: y
+      key: superstructure.auger_levels.middle.com_m.0
+      format:
+        decimals: 4
+    y:
+      source: y
+      key: superstructure.auger_levels.middle.com_m.1
+      format:
+        decimals: 4
+    z:
+      source: y
+      key: superstructure.auger_levels.middle.com_m.2
+      format:
+        decimals: 4
+    i1:
+      source: y
+      key: superstructure.auger_levels.middle.inertia_kg_m2.0.0
+      format:
+        integer: true
+        thousands: ','
+    i2:
+      source: y
+      key: superstructure.auger_levels.middle.inertia_kg_m2.1.1
+      format:
+        integer: true
+        thousands: ','
+    i3:
+      source: y
+      key: superstructure.auger_levels.middle.inertia_kg_m2.2.2
+      format:
+        integer: true
+        thousands: ','
+- id: s4_bottom
+  shown: −5.602 m | (0.4602, −0.0014, 0.7826) | 176,282 / 331,470 / 192,271
+  expect: '{t} m | ({x}, {y}, {z}) | {i1} / {i2} / {i3}'
+  values:
+    t:
+      source: y
+      key: superstructure.auger_levels.bottom.auger_travel_m
+      format:
+        decimals: 3
+        plus: true
+    x:
+      source: y
+      key: superstructure.auger_levels.bottom.com_m.0
+      format:
+        decimals: 4
+    y:
+      source: y
+      key: superstructure.auger_levels.bottom.com_m.1
+      format:
+        decimals: 4
+    z:
+      source: y
+      key: superstructure.auger_levels.bottom.com_m.2
+      format:
+        decimals: 4
+    i1:
+      source: y
+      key: superstructure.auger_levels.bottom.inertia_kg_m2.0.0
+      format:
+        integer: true
+        thousands: ','
+    i2:
+      source: y
+      key: superstructure.auger_levels.bottom.inertia_kg_m2.1.1
+      format:
+        integer: true
+        thousands: ','
+    i3:
+      source: y
+      key: superstructure.auger_levels.bottom.inertia_kg_m2.2.2
+      format:
+        integer: true
+        thousands: ','
+- id: s4_ixz
+  shown: Ixz 상단 −193,883 kg·m²
+  expect: Ixz 상단 {v} kg·m²
+  values:
+    v:
+      source: y
+      key: superstructure.auger_levels.top.inertia_kg_m2.0.2
+      format:
+        integer: true
+        thousands: ','
+- id: s4_auger
+  shown: 6,257 kg, CAD 자세 무게중심 (3.203, 0.003, 6.106) m
+  expect: '{m} kg, CAD 자세 무게중심 ({x}, {y}, {z}) m'
+  values:
+    m:
+      source: y
+      key: superstructure.auger_moving_set_at_cad_pose.mass_kg
+      format:
+        integer: true
+        thousands: ','
+    x:
+      source: y
+      key: superstructure.auger_moving_set_at_cad_pose.com_m.0
+      format:
+        decimals: 3
+    y:
+      source: y
+      key: superstructure.auger_moving_set_at_cad_pose.com_m.1
+      format:
+        decimals: 3
+    z:
+      source: y
+      key: superstructure.auger_moving_set_at_cad_pose.com_m.2
+      format:
+        decimals: 3
+- id: s41_offset
+  shown: 전방 0.591 m, 좌측 0.017 m
+  expect: 전방 {a} m, 좌측 {b} m
+  values:
+    a:
+      source: sup
+      key: support.cases.0.com_offset_from_vertex_mean_m.0
+      format:
+        decimals: 3
+    b:
+      source: sup
+      key: support.cases.0.com_offset_from_vertex_mean_m.1
+      format:
+        decimals: 3
+- id: s41_front_line
+  shown: 전방 다리 줄까지 | 1.834 m
+  expect: 전방 다리 줄까지 | {d} m
+  values:
+    d:
+      source: sup
+      key: support.cases.0.edges.3.d_m
+      format:
+        decimals: 3
+- id: s41_rear_line
+  shown: 후방 다리 줄까지 | 3.016 m
+  expect: 후방 다리 줄까지 | {d} m
+  values:
+    d:
+      source: sup
+      key: support.cases.0.edges.1.d_m
+      format:
+        decimals: 3
+- id: s41_left
+  shown: 약 1.27 m
+  expect: 약 {d} m
+  values:
+    d:
+      source: sup
+      key: support.cases.0.edges.0.d_m
+      format:
+        decimals: 2
+- id: s41_right
+  shown: 약 1.29 m
+  expect: 약 {d} m
+  values:
+    d:
+      source: sup
+      key: support.cases.0.edges.2.d_m
+      format:
+        decimals: 2
+- id: s41_height
+  shown: 약 2.88 m
+  expect: 약 {d} m
+  values:
+    d:
+      expr: com_top_z - pad_fl
+      format:
+        decimals: 2
+- id: s42_loads
+  shown: 118.1 kN | 116.1 kN | 72.1 kN | 70.3 kN | 234.2 kN | 142.4 kN
+  expect: '{a} kN | {b} kN | {c} kN | {d} kN | {e} kN | {f} kN'
+  values:
+    a:
+      source: y
+      key: superstructure.auger_levels.top.static_leg_loads_N.FL
+      scale: 0.001
+      format:
+        decimals: 1
+    b:
+      source: y
+      key: superstructure.auger_levels.top.static_leg_loads_N.FR
+      scale: 0.001
+      format:
+        decimals: 1
+    c:
+      source: y
+      key: superstructure.auger_levels.top.static_leg_loads_N.RL
+      scale: 0.001
+      format:
+        decimals: 1
+    d:
+      source: y
+      key: superstructure.auger_levels.top.static_leg_loads_N.RR
+      scale: 0.001
+      format:
+        decimals: 1
+    e:
+      expr: (top_fl + top_fr) / 1000
+      format:
+        decimals: 1
+    f:
+      expr: (top_rl + top_rr) / 1000
+      format:
+        decimals: 1
+- id: s42_share
+  shown: 약 62 %
+  expect: 약 {p} %
+  values:
+    p:
+      expr: (top_fl + top_fr) / (top_fl + top_fr + top_rl + top_rr) * 100
+      format:
+        integer: true
+- id: s42_loads_sup
+  shown: 118.1 kN | 116.1 kN | 72.1 kN | 70.3 kN
+  expect: '{a} kN | {b} kN | {c} kN | {d} kN'
+  values:
+    a:
+      source: sup
+      key: support.cases.0.loads.forces_N.0
+      scale: 0.001
+      format:
+        decimals: 1
+    b:
+      source: sup
+      key: support.cases.0.loads.forces_N.1
+      scale: 0.001
+      format:
+        decimals: 1
+    c:
+      source: sup
+      key: support.cases.0.loads.forces_N.2
+      scale: 0.001
+      format:
+        decimals: 1
+    d:
+      source: sup
+      key: support.cases.0.loads.forces_N.3
+      scale: 0.001
+      format:
+        decimals: 1
+- id: s43_zsup
+  shown: z −1.1009 m
+  expect: z {v} m
+  values:
+    v:
+      source: sup
+      key: support.z_support_m
+      format:
+        decimals: 4
+- id: s43_lift
+  shown: 크롤러 50 mm 들림
+  expect: 크롤러 {l} mm 들림
+  values:
+    l:
+      source: y
+      key: simulation.crawler_clearance_m
+      scale: 1000
+      format:
+        integer: true
+- id: s43_hdr_d
+  shown: 앞 (d 1.834 m) | 뒤 (d 3.016 m) | 좌 (d 1.266 m) | 우 (d 1.292 m)
+  expect: 앞 (d {f} m) | 뒤 (d {r} m) | 좌 (d {l} m) | 우 (d {rt} m)
+  values:
+    f:
+      source: sup
+      key: support.cases.0.edges.3.d_m
+      format:
+        decimals: 3
+    r:
+      source: sup
+      key: support.cases.0.edges.1.d_m
+      format:
+        decimals: 3
+    l:
+      source: sup
+      key: support.cases.0.edges.0.d_m
+      format:
+        decimals: 3
+    rt:
+      source: sup
+      key: support.cases.0.edges.2.d_m
+      format:
+        decimals: 3
+- id: s43_top
+  shown: '| 상단 | 3.284 | 29.2° | 42.6° | **21.1°** | 21.5° |'
+  expect: '| 상단 | {h} | {f}° | {r}° | **{l}°** | {rt}° |'
+  values:
+    h:
+      source: sup
+      key: support.cases.0.h_m
+      format:
+        decimals: 3
+    f:
+      source: sup
+      key: support.cases.0.edges.3.tip_angle_deg
+      format:
+        decimals: 1
+    r:
+      source: sup
+      key: support.cases.0.edges.1.tip_angle_deg
+      format:
+        decimals: 1
+    l:
+      source: sup
+      key: support.cases.0.edges.0.tip_angle_deg
+      format:
+        decimals: 1
+    rt:
+      source: sup
+      key: support.cases.0.edges.2.tip_angle_deg
+      format:
+        decimals: 1
+- id: s43_middle
+  shown: '| 중단 | 2.584 | 35.4° | 49.4° | 26.1° | 26.6° |'
+  expect: '| 중단 | {h} | {f}° | {r}° | {l}° | {rt}° |'
+  values:
+    h:
+      source: sup
+      key: support.cases.1.h_m
+      format:
+        decimals: 3
+    f:
+      source: sup
+      key: support.cases.1.edges.3.tip_angle_deg
+      format:
+        decimals: 1
+    r:
+      source: sup
+      key: support.cases.1.edges.1.tip_angle_deg
+      format:
+        decimals: 1
+    l:
+      source: sup
+      key: support.cases.1.edges.0.tip_angle_deg
+      format:
+        decimals: 1
+    rt:
+      source: sup
+      key: support.cases.1.edges.2.tip_angle_deg
+      format:
+        decimals: 1
+- id: s43_bottom
+  shown: '| 하단 | 1.883 | 44.2° | 58.0° | 33.9° | 34.4° |'
+  expect: '| 하단 | {h} | {f}° | {r}° | {l}° | {rt}° |'
+  values:
+    h:
+      source: sup
+      key: support.cases.2.h_m
+      format:
+        decimals: 3
+    f:
+      source: sup
+      key: support.cases.2.edges.3.tip_angle_deg
+      format:
+        decimals: 1
+    r:
+      source: sup
+      key: support.cases.2.edges.1.tip_angle_deg
+      format:
+        decimals: 1
+    l:
+      source: sup
+      key: support.cases.2.edges.0.tip_angle_deg
+      format:
+        decimals: 1
+    rt:
+      source: sup
+      key: support.cases.2.edges.2.tip_angle_deg
+      format:
+        decimals: 1
+- id: s43_h_yaml
+  shown: '3.284'
+  expect: '{h}'
+  values:
+    h:
+      expr: com_top_z - (ground - 0.05)
+      format:
+        decimals: 3
+- id: s43_min
+  shown: 최소 전복각 21.1°
+  expect: 최소 전복각 {m}°
+  values:
+    m:
+      source: sup
+      key: support.cases.0.min_tip_angle_deg
+      format:
+        decimals: 1
+- id: s43_ratio
+  shown: '0.2'
+  expect: '{r}'
+  values:
+    r:
+      expr: 4.4 / 21.0732
+      format:
+        decimals: 1
+  in_text: false
+- id: s43_pressure
+  shown: 345~350 bar
+  expect: 345~{p} bar
+  values:
+    p:
+      source: y
+      key: actuator.locked_pressure_limit_Pa
+      scale: 1.0e-05
+      format:
+        integer: true
+- id: s43_pressure345
+  shown: '345'
+  in_source:
+    source: claude
+  in_text: true
+- id: s43_levelstart
+  shown: 4.4°
+  in_source:
+    source: claude
+- id: s43_levelstart2
+  shown: 3.2°
+  in_source:
+    source: claude
+- id: s43_target_roll
+  shown: ±4°
+  in_source:
+    source: claude
+  in_text: true
+- id: s43_target_pitch
+  shown: ±3°
+  in_source:
+    source: claude
+  in_text: true
+- id: s43_marker
+  shown: 메인 즉석 계산, 도구 근거 없음
+- id: s5_track
+  shown: ±1.045 m (트랙 간 2.090 m)
+  expect: ±{a} m (트랙 간 {b} m)
+  values:
+    a:
+      source: y
+      key: contact.crawler.sphere_layout.track_centre_y_m
+      format:
+        general: true
+    b:
+      source: y
+      key: contact.crawler.sphere_layout.track_centre_y_m
+      scale: 2
+      format:
+        decimals: 3
+- id: s5_rollers
+  shown: −0.884, −0.527, −0.170, +0.187, +0.544, +0.901 m
+  expect: '{a}, {b}, {c}, {d}, {e}, {f} m'
+  values:
+    a:
+      source: y
+      key: contact.crawler.sphere_layout.roller_x_m.0
+      format:
+        decimals: 3
+        plus: true
+    b:
+      source: y
+      key: contact.crawler.sphere_layout.roller_x_m.1
+      format:
+        decimals: 3
+        plus: true
+    c:
+      source: y
+      key: contact.crawler.sphere_layout.roller_x_m.2
+      format:
+        decimals: 3
+        plus: true
+    d:
+      source: y
+      key: contact.crawler.sphere_layout.roller_x_m.3
+      format:
+        decimals: 3
+        plus: true
+    e:
+      source: y
+      key: contact.crawler.sphere_layout.roller_x_m.4
+      format:
+        decimals: 3
+        plus: true
+    f:
+      source: y
+      key: contact.crawler.sphere_layout.roller_x_m.5
+      format:
+        decimals: 3
+        plus: true
+- id: s5_shoes
+  shown: −1.3122, −1.1392, −0.9663 / +0.9505, +1.1236, +1.2968 m
+  expect: '{a}, {b}, {c} / {d}, {e}, {f} m'
+  values:
+    a:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_x_m.0
+      format:
+        decimals: 4
+        plus: true
+    b:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_x_m.1
+      format:
+        decimals: 4
+        plus: true
+    c:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_x_m.2
+      format:
+        decimals: 4
+        plus: true
+    d:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_x_m.3
+      format:
+        decimals: 4
+        plus: true
+    e:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_x_m.4
+      format:
+        decimals: 4
+        plus: true
+    f:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_x_m.5
+      format:
+        decimals: 4
+        plus: true
+- id: s5_gaps
+  shown: 21.49, 11.86, 2.23 / 2.36, 8.81, 15.26 mm
+  expect: '{a}, {b}, {c} / {d}, {e}, {f} mm'
+  values:
+    a:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_gap_m.0
+      scale: 1000
+      format:
+        decimals: 2
+    b:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_gap_m.1
+      scale: 1000
+      format:
+        decimals: 2
+    c:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_gap_m.2
+      scale: 1000
+      format:
+        decimals: 2
+    d:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_gap_m.3
+      scale: 1000
+      format:
+        decimals: 2
+    e:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_gap_m.4
+      scale: 1000
+      format:
+        decimals: 2
+    f:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_gap_m.5
+      scale: 1000
+      format:
+        decimals: 2
+- id: s5_spheres
+  shown: 트랙당 12개, 모두 24개, 반지름 0.05 m
+  expect: 트랙당 {a}개, 모두 {b}개, 반지름 {r} m
+  values:
+    n1:
+      source: y
+      key: contact.crawler.sphere_layout.roller_x_m.*
+      aggregate: count
+    n2:
+      source: y
+      key: contact.crawler.sphere_layout.end_shoe_x_m.*
+      aggregate: count
+    a:
+      expr: n1 + n2
+      format:
+        integer: true
+    b:
+      expr: 2 * (n1 + n2)
+      format:
+        integer: true
+    r:
+      source: y
+      key: contact.crawler.sphere_layout.sphere_radius_m
+      format:
+        general: true
+- id: s6_imu
+  shown: (0.31, 0.88, 0.040) m
+  in_source:
+    source: imu
+- id: s6_lift50
+  shown: 50 mm (가정)
+  expect: '{l} mm (가정)'
+  values:
+    l:
+      source: y
+      key: simulation.crawler_clearance_m
+      scale: 1000
+      format:
+        integer: true
+- id: s6_lift700
+  shown: 351.8 mm, pitch +0.12°
+  expect: '{l} mm, pitch +{p}°'
+  values:
+    l:
+      source: cr
+      regex: \ud06c\ub864\ub7ec \ucd5c\uc800\uc810 \ub4e4\ub9bc (\d+\.\d) mm
+      format:
+        decimals: 1
+    p:
+      source: cr
+      regex: pitch \+(\d\.\d+)\u00b0\(\uc55e \ub0b4\ub9bc\)\ub2e4
+      format:
+        decimals: 2
+- id: s7_q7
+  shown: 우측으로 37.5 mm 치우치고 후방 패드가 12.2 mm 낮다
+  expect: 우측으로 {a} mm 치우치고 후방 패드가 {b} mm 낮다
+  values:
+    a:
+      expr: abs(rl_y + rr_y) / 2 * 1000
+      format:
+        decimals: 1
+    b:
+      expr: (pad_fl - (pad_rl - off_rl)) * 1000
+      format:
+        decimals: 1

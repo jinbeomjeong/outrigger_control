@@ -1,0 +1,73 @@
+# 전역 에이전트 정의·보조 도구 점검 (2026-12-05, 읽기 전용, 근거: 이번 세션 2026-11-29~12-05)
+
+범위: 서브에이전트 전사본 4개(control-expert 2개, hydraulics-expert 1개, web-research-expert 1개)와 메인 관찰 a~e를 근거로 썼다. 대조한 문서는 아래와 같다.
+- 정의: `agents\control-expert.md`, `hydraulics-expert.md`. 정의 전체는 Grep으로 확인했다.
+- 도구: `tools\{monitor,dynamics,control,cad,cpu-scheduler}`, `agent-migration-guide.md` §2.1
+- 메인·기존 점검: 전역 `CLAUDE.md`, 기존 점검 `00_docs\handoff\agent_tool_review_20261129.txt`(16항목), `verif_integrity_tools_20261129.txt`
+
+전사본은 Grep과 읽기 전용 요약 스크립트로만 훑었다. 블라인드 경로(`j_p3_cause\` 아래)는 출력에서 가렸고, 그 수치는 옮기지 않았다. 파일은 고치지 않았다.
+
+## 1. 요약
+- 항목 9개: 높음 3, 중간 4, 낮음 2. 메인 관찰 e는 범위 밖이라 뺐다(표 아래 참고).
+- 제일 큰 문제는 "검토 전용" 지시와 정의의 근거 보관 규칙이 서로 맞지 않는 것이다. 메인 템플릿은 "파일 쓰기 금지 + scratchpad 쓰고 지운다"이고, 정의는 "근거 스크립트는 프로젝트에 둔다"이다. 이 충돌 때문에 11-29 두 검토의 손계산 스크립트가 에이전트 손으로 지워졌다.
+- 두 스크립트는 전사본의 Write 기록에 원문이 남아 있어 되살릴 수 있다. 둘 다 Write 한 번뿐이고 뒤이은 Edit가 없다. 되살리는 도구를 새로 만들 것을 제안한다(항목 2).
+- 12-01 시분할 검토(control-expert)는 다음 두 가지를 어겼다.
+  - 다중 프로세스 실행 전에 `status.py` 예약 확인을 하지 않았다. 지시문에는 있었으나 정의에는 없다.
+  - 약 54분 동안 PowerShell 백그라운드 실행을 띄우고 에이전트 안에서 대기 루프를 돌렸다(정의 규칙 공백).
+- web-research-expert(절약)는 결함이 없다. Firecrawl 긁기 1회 실패를 다른 엔진으로 넘겼다.
+
+## 2. 항목 표
+
+| 번호 | 대상 | 문제(근거) | 제안 | 우선순위 | 소유 | 기존 점검과의 관계 |
+|---|---|---|---|---|---|---|
+| 1 | 전역 `CLAUDE.md` §2 지시문 템플릿, 정의 공통 블록(control·hydraulics·dynamics·cad·python 등 계산하는 에이전트), 메인 관찰 a | 근거: 11-29 13:56 지시문 "파일을 쓰거나 고치지 않는다. 계산이 필요하면 scratchpad 자기 하위 폴더만 쓰고 지운다".<br>· control-expert(`agent-a6ff…`): 13:59 `seqop_calc.py` Write → 14:01 `Remove-Item -Recurse` 폴더 삭제. hand-back에 "스크립트와 폴더는 실행 규칙대로 지웠다"고 적었다.<br>· hydraulics-expert(`agent-afdea…`): 14:01 Write → 14:03 삭제.<br>정의에는 이미 "보고서·판정 근거 스크립트는 scratchpad에만 두지 않는다, 지우는 것은 보고에 경로를 적지 않은 중간 파일뿐"(control-expert.md:307, hydraulics-expert 출력 위치 규칙)이 있다. 그런데 지시문이 정의보다 앞서 이 규칙을 덮었다. → **규칙은 있으나 지시문이 그 규칙과 충돌함.**<br>참고로 12-01 지시문(`agent-a76f…`)은 산출 폴더를 worktree 안으로 주어 근거가 남았다(대조 사례). | (메인) §2 첫 두 항목의 "scratchpad는 … 쓰고 지운다"를 이렇게 바꾼다: "scratchpad는 자기 하위 폴더만 쓴다. hand-back 수치를 낸 스크립트·출력은 지우지 않고 전체 경로를 보고에 적는다(지우는 것은 보고에 없는 중간 파일만)."<br>검토 전용 지시에는 근거 폴더(예: `<repo>\00_docs\<영역>\evidence\<날짜>_<이름>\`)를 주고 "이 폴더에만 쓰기 허용"을 적는다. 문서가 될 검토는 `저장 필요:` 경로도 함께 준다(11-29 두 hand-back은 표지 없이 와서 메인이 뒤에 저장함, §1 규칙은 있음).<br>(정의 공통 블록) 한 줄 추가: "지시가 파일 쓰기를 금지해도 hand-back 수치를 낸 스크립트는 지우지 않는다. 경로를 적거나 스크립트 원문을 hand-back 부록에 그대로 넣는다." | 높음 | 메인(CLAUDE.md·정의 공통 블록) → 반영 뒤 integrity-checker | 새 항목. §1의 "scratchpad에만 → 메인이 복사" 규칙은 있으나, 에이전트가 먼저 지우면 복사할 것이 없다. 메모리 evidence-out-of-scratchpad와 같은 계열의 재발. |
+| 2 | 새 도구 `tools\monitor\transcript_files.py`(또는 `handback_save` 하위 기능), 메인 관찰 a | 근거: 지워진 두 스크립트의 원문이 전사본 `agent-a6ff…` 줄 110과 `agent-afdea…` 줄 114의 Write `content`에 그대로 있다. 뒤이은 Edit는 없다.<br>지금은 전사본에서 에이전트가 쓴 파일을 되살리는 도구가 없다. monitor·verif에 Write 내용을 다시 만드는 기능이 없음을 Grep으로 확인했다(`_hooks.py`만 걸림, 무관). | python-expert 구현 제안, 형식은 다른 도구와 같게(python-dev `-I -B`, 종료 0/1/2/3, 끝줄 JSON).<br>· `transcript_files.py list --agent-id <id> [--projects-root …] [--glob "*.py"]`: 에이전트가 Write·Edit한 파일 목록, 마지막 시각, 삭제 명령 흔적(`Remove-Item`·`rm`에 걸린 경로).<br>· `extract … --glob … --out-dir <근거 폴더> [--sums --top-only]`: Write 원문에 뒤이은 Edit(old→new)를 순서대로 다시 적용해 마지막 판을 만든다. Edit가 맞지 않으면 `edit_unresolved` error로 표시하고, 기존 파일은 덮어쓰지 않는다(종료 2).<br>· 블라인드 목록(`<repo>\.claude\blind_paths.json`)에 걸린 경로는 자동으로 뺀다. `handback_save`와 같은 저장 기록(`handback_saved.jsonl`)에 한 줄을 남긴다.<br>(메인 바로 할 일) 이 도구나 같은 방식으로 11-29 두 스크립트를 되살려, 두 검토 문서 옆 근거 폴더에 두고 SHA256SUMS를 만든다(아래 4절 결정). | 높음 | python-expert(monitor) | 새 항목 |
+| 3 | 계산을 돌리는 정의(control·dynamics·cad·hydraulics·python·stats·circuit·terramechanics)의 공통 블록, `tools\cpu-scheduler\status.py` | 근거: `agent-a76f…` 12-01 17:40과 17:54. `ts_run.py main --workers 12`, 그 뒤 `main/robust/extra --workers 14`를 PowerShell 백그라운드로 띄웠다.<br>전사본에서 `status.py`는 지시문(줄 1)에만 나오고 실행 기록은 0건이다. 지시문에는 "병렬 실행(다중 프로세스)을 하면 시작 전 `status.py`로 예약을 보고 겹치는 코어는 쓰지 않는다"가 있었다.<br>정의 쪽은 Grep 결과 compute-scheduler-expert.md에만 이 규칙이 있다(control-expert.md는 0건). → **지시문에는 있었으나 지켜지지 않았고, 정의에는 규칙이 없다.**<br>판 9가 진행 중이던 기간이다. 실제로 예약과 겹쳤는지는 확인하지 못했다. | (메인) 위 정의들의 공통 블록에 §2 문장을 그대로 넣는다: "다중 프로세스(`--workers N`·`Pool`·`pytest -n`)는 시작 직전 `status.py`로 유효 예약을 보고, 겹치면 빈 코어로 한정하거나 `wait_until.py --no-reservation-overlap`로 기다린다. 결과 보고에 확인 출력 한 줄을 붙인다."<br>(compute-scheduler-expert) `status.py`는 지금 `--interval`·`--json`뿐이다. `--free-mask --want N [--pool P\|E\|any]`를 더해 유효 예약을 뺀 affinity 마스크(hex)와 코어 수를 끝줄 JSON으로 내게 한다. 에이전트가 그 값을 `--workers`와 `Start-Process -ProcessorAffinity`에 바로 쓸 수 있다. | 높음 | 메인(정의) + compute-scheduler-expert(status.py) | 새 항목. §2 규칙(2026-11-26 사용자 결정)이 정의로 내려가지 않은 문제다. |
+| 4 | 정의 공통 블록(예: control-expert.md:317·:330 옆) | 근거: `agent-a76f…` 17:40~18:34 동안 PowerShell 도구 `run_in_background`로 행렬 실행을 띄운 뒤, `while … Start-Sleep 30~40; (Get-Content runs_main.jsonl \| Measure-Object -Line)` 대기 루프를 약 17회(호출당 약 160~560 s) 돌렸다.<br>정의는 "몇 분 넘으면 메인 세션 권고"(control-expert.md:309)라고 하고, 금지 대상은 Bash `run_in_background`(:317)와 `Start-Job`(:330)뿐이다. PowerShell 도구의 `run_in_background`는 규칙에 없다. → **규칙 공백 + 메인 세션 권고 규칙 미준수.**<br>진행을 셀 때도 `progress_peek.py`가 아니라 `Get-Content \| Measure-Object`를 썼다(CLAUDE.md §3의 같은 금지는 메인·monitor 대상). | (메인) 공통 블록에 넣는다: "PowerShell 도구의 `run_in_background`도 쓰지 않는다. 한 호출(timeout ≤ 600000 ms) 안에 끝나지 않을 실행은 `메인 세션 권고`로 명령·예상 시간·출력 경로를 낸다. 대기 루프로 기다리지 않는다. 진행 줄 수는 `tools\monitor\progress_peek.py`(디코드 없음)로 센다."<br>예외가 필요하면(검토 안의 수 분짜리 행렬 등) "포그라운드 한 호출로 끝나게 `--workers`·행렬을 쪼갠다"로 적는다. | 중간 | 메인(정의 공통 블록) | 11-29 12번(`Start-Job`)은 반영됨. PowerShell `run_in_background`는 빠져 있어 그 확장이다. |
+| 5 | hydraulics-expert.md(및 control·dynamics·cad 공통 블록), `tools\integrity\doc_value_check.py`(이미 있음), 메인 관찰 d | 근거: `agent-afdea…` 11-29 14:01 `seqop_calc.py` docstring "All values from 02_params/rexome33.yaml (copied by hand below)". hydraulics-dev에 pyyaml이 있는데도(정의 :95) 값을 손으로 옮겼다. 같은 날 control-expert는 프로젝트 `load_params()`로 읽었다(대조).<br>메인 관찰 d: `machine_geometry_summary_20261202.md`도 YAML을 손으로 옮겨 만들었다.<br>11-29에 만든 `doc_value_check`(문서 값 ↔ YAML 키 대조)는 있으나, 이 문서에 쓴 기록은 없다(추정, 근거 폴더 미확인). → **규칙 없음 + 도구는 있으나 쓰지 않음.** | (메인) 공통 블록에 넣는다: "프로젝트 파라미터 파일(YAML·JSON)이 있으면 값을 스크립트에 손으로 옮기지 않는다. 파일이나 프로젝트 로더에서 읽고, 쓴 키 경로를 스크립트에 남긴다. 손으로 옮길 수밖에 없으면 보고 전에 `doc_value_check.py --doc … --spec … --out <새 파일>`로 대조한다."<br>(메인 바로 할 일) `machine_geometry_summary_20261202.md`를 `doc_value_check`로 YAML과 대조한다. 명세 yaml은 integrity-checker나 python-expert에 맡긴다. | 중간 | 메인(정의) / 도구 실행은 integrity-checker | 새 항목. `doc_value_check`는 11-29 보고 T4~T6에서 만든 도구다. |
+| 6 | `tools\dynamics\dyn_checks.py`(새 하위 명령), 메인 관찰 c·d | 근거: 정적 전복각(지지 다각형 각 변까지 수평 거리 d, 무게중심 높이 h, atan(d/h))과 대각 거리·무게중심 여유를 메인이 즉석으로 계산했다.<br>dynamics 도구의 하위 명령은 `mass-matrix`·`energy`·`convergence`·`modes`·`compare`뿐이고, control·cad에도 지지 다각형·전복 계산이 없다(Grep 확인). → **도구 공백.** | dynamics-expert 구현: `dyn_checks.py support --geom <json> [--from-yaml <yaml> --keymap <json>] [--tilt-deg R,P] [--out <새 파일>]`.<br>· 입력: 다리 접지점 xy(이름 순서), 무게중심 xyz, 질량, 선택으로 다리 강성.<br>· 출력: 변별 d·h·전복각, 최소 변·여유각, 대각 거리, 주어진 경사에서 무게중심 투영 여유. 강성을 주면 4점 정적 하중 분배(최소노름 또는 강성 가중)도 낸다.<br>· `--from-yaml`은 키 맵으로 프로젝트 YAML을 직접 읽어 손 기록을 없앤다(항목 5와 짝). 끝줄 JSON과 md 표를 함께 내 문서가 출력 파일을 근거로 인용할 수 있게 한다. | 중간 | dynamics-expert(tools\dynamics) | 새 항목 |
+| 7 | 새 도구 `tools\monitor\session_open.py`, 전역 `CLAUDE.md` §7, 메인 관찰 b | 근거: 새 세션 열기의 모든 단계를 즉석 명령으로 했다. 단계는 `^CLAUDE` 환경 변수 지우기 → `wt.exe` 실행 → `sessions\<pid>.json` 대기 → UIA로 화면의 원격 주소 읽기다.<br>막힌 곳은 두 가지다.<br>· 처음 여는 폴더에서 "trust this folder" 창이 떠 멈췄다. 화면 잠금 상태라 SendKeys·SetForegroundWindow가 통하지 않았고, `~/.claude.json`의 `hasTrustDialogAccepted`를 백업 뒤 써서 풀었다.<br>· §7의 "1분쯤 기다려"는 하네스가 `Start-Sleep` 뒤 명령을 막아서 백그라운드 Bash until-루프로 우회했다.<br>`tools`에는 `hasTrustDialogAccepted`·`CLAUDE_CODE_CHILD_SESSION`을 다루는 코드가 없다(Grep 0건). → **규칙(§7)은 있으나 절차·도구 없음.** | python-expert 구현(monitor 폴더, python-dev `-I -B`).<br>· `session_open.py open --dir <폴더> [--remote-control]`: `^CLAUDE` 환경 변수를 뺀 자식 env로 `wt.exe … claude.exe`를 띄우고, PID와 명령을 끝줄 JSON에 남긴다.<br>· `wait --pid <PID> --timeout-s 120`: 도구 안에서 폴링해 하네스 sleep 제한을 피한다. `sessions\<pid>.json`의 cwd·status·`bridgeSessionId`를 확인하고, 시간을 넘기면 종료 1 `session_not_ready`.<br>· `screen --pid`: UIA로 터미널 텍스트를 읽어 원격 주소(`/remote-control is active`)를 뽑고, 신뢰 확인 창 문구가 보이면 `trust_dialog_pending`을 낸다. 화면 잠금이면 `screen_locked` info.<br>· `trust --dir <폴더>`: 기본은 건식(현재 값만 출력)이다. `--apply`면 `~/.claude.json`을 `~\.claude\backups\<날짜>\`에 백업한 뒤 `projects["<폴더>"].hasTrustDialogAccepted=true`만 바꾸고 JSON 유효성을 다시 확인한다.<br>(메인) §7을 "열기 전 `trust` 건식 확인 → 필요하면 사용자 승인 뒤 `--apply` → `open` → `wait` → `screen`"으로 바꾸고, "1분쯤 기다려"는 `wait`로 대체한다. 멈춘 claude.exe를 끝내는 것은 자기가 띄운 PID만, 사용자 승인 뒤로 적는다. | 중간 | python-expert(monitor) + 메인(§7) | 새 항목 |
+| 8 | 프로젝트 `CLAUDE.md` 실행 환경 표, 전역 `CLAUDE.md` §2·§6 | 근거: hydraulics-expert hand-back(11-29 14:05) "지시는 `conda run`이었지만 정의의 기본 호출(직접 `python.exe -I -B`)을 썼다".<br>프로젝트 표는 hydraulics-dev를 `conda run -n hydraulics-dev python -I`로 적고, 정의와 §6(tools\hydraulics)은 직접 호출이다. 결과는 같았다고 보고됐다. | (메인) 프로젝트 CLAUDE.md 표의 hydraulics-dev 실행 칸을 정의와 맞춘다. 직접 `python.exe -I -B`가 기본이고 `conda run`이 필요한 경우만 적는다. 지시문 템플릿도 "정의의 기본 호출을 따른다"로 둔다. | 낮음 | 메인 | 새 항목 |
+| 9 | 정의 공통 블록 | 근거: `agent-a76f…` 17:53·17:54·18:13에 `(Get-Content <파일> -Raw).Replace(...)`로 `ts_report.py`·`ts_tables.py` 소스를 고쳤다(Edit 도구 대신 셸 치환 3회). 치환 대상 문자열이 없어도 조용히 지나가고, 변경 이력이 Edit만큼 분명하게 남지 않는다. | (메인) 공통 블록에 넣는다: "소스·문서 수정은 Edit·Write 도구로 한다. 셸 문자열 치환(`.Replace`·`-replace`·`sed -i`)으로 파일을 고치지 않는다." | 낮음 | 메인(정의) | 새 항목. 메인 쪽 비슷한 규칙(§1 Windows 경로 덧붙임은 Edit)은 메인 전용이다. |
+
+뺀 항목: 메인 관찰 e(Monitor를 스키마 로드 없이 불러 InputValidationError). 지연 도구는 ToolSearch로 스키마를 먼저 받는다는 하네스 안내의 문제라 정의·전역 도구와 무관하다. 정의에 Monitor를 쓰는 곳도 없다.
+
+문제없음 확인:
+- 네 에이전트 모두 heredoc·`python -`를 쓰지 않았다. Python은 PowerShell 도구로 실행했다.
+- scratchpad는 자기 하위 폴더만 썼고 루트 삭제는 없다.
+- 프로세스 일괄 종료가 없다.
+- 12-01 control-expert는 `저장 필요:` 첫 줄을 지켰고, 끝에 `baseline_check write-sums --top-only`로 산출 폴더 SUMS를 만들었다(도구 우선 준수).
+- web-research-expert는 자기 agent-memory만 Edit했다.
+
+## 3. 소유 에이전트별 묶음
+
+| 소유 | 항목 | 우선 | 사용자 결정 |
+|---|---|---|---|
+| 메인(전역 CLAUDE.md §2·§7, 정의 공통 블록, 프로젝트 CLAUDE.md) | 1 지시문 템플릿·"지우지 않음" 문장 / 3 정의에 status.py 규칙 / 4 PowerShell run_in_background·대기 루프 금지 / 5 YAML 손 기록 금지 문장 / 7 §7 절차 교체 / 8 hydraulics 실행 칸 / 9 셸 치환 금지 → 반영 뒤 integrity-checker | 높음(1·3)·중간·낮음 | 1, 4 |
+| python-expert(monitor) | 2 `transcript_files.py` / 7 `session_open.py` | 높음(2)·중간(7) | 7(trust 기록 자동화 범위) |
+| compute-scheduler-expert(cpu-scheduler) | 3 `status.py --free-mask --want N --pool` | 높음 | 없음 |
+| dynamics-expert(tools\dynamics) | 6 `dyn_checks.py support` | 중간 | 없음 |
+| integrity-checker(실행) / python-expert(명세 yaml) | 5 `machine_geometry_summary_20261202.md` ↔ YAML `doc_value_check` 대조 | 중간 | 없음 |
+
+## 4. 사용자 결정이 필요한 점
+1. 11-29 두 검토의 근거 스크립트 복원:
+   - 원문은 전사본에서 되살릴 수 있다. 위치는 control `agent-a6ff8158d9a53d128.jsonl` 줄 110, hydraulics `agent-afdea508e02d35148.jsonl` 줄 114이다.
+   - 되살려서 두 검토 문서 옆 근거 폴더에 둘지 정해야 한다. 둘 경우 항목 2 도구가 나온 뒤에 할지, 지금 메인이 수동으로 할지도 정한다.
+   - 주의: control 스크립트는 프로젝트 로더를 읽으므로 그 시점 커밋에서 다시 돌려야 같은 값이 나온다. hydraulics 스크립트는 값을 손으로 옮긴 판이다.
+2. 검토 전용 지시의 쓰기 허용 범위(항목 1). 고를 안은 다음과 같다.
+   - (가) 근거 폴더 한 곳만 쓰기 허용
+   - (나) 계속 쓰기 금지, 대신 스크립트 원문을 hand-back 부록으로
+   - (다) 둘 다
+3. 서브에이전트 안 수 분~수십 분 실행(항목 4): 전부 `메인 세션 권고`로 돌릴지, "한 포그라운드 호출(≤ 10분) 안이면 허용"으로 둘지.
+4. `session_open.py trust --apply`(항목 7): `~/.claude.json` 쓰기를 매번 사용자 승인으로 둘지, 메인이 자기 프로젝트 폴더에 한해 백업 뒤 바로 쓰도록 허용할지.
+
+---
+(이하 메인 세션 덧붙임, 위는 hand-back 원문)
+
+## 사용자 결정 (2026-12-05)
+1. 스크립트 복원: transcript_files.py(항목 2)를 python-expert가 만든 뒤 그 도구로 복원하고 SHA256SUMS를 만든다.
+2. 검토 전용 지시의 쓰기: (다) 둘 다 — 근거 폴더 한 곳만 쓰기 허용 + 스크립트 원문을 hand-back 부록에도 넣는다.
+3. 서브에이전트 안 실행: 포그라운드 한 호출(≤ 10분)이면 허용, 넘으면 메인 세션 권고. 백그라운드 실행 뒤 대기 루프는 금지.
+4. 폴더 신뢰 기록: session_open.py trust는 건식 기본, --apply는 매번 사용자 승인 뒤.
+
+반영 착수는 사용자 승인 뒤(작업 순서는 메인이 제안).

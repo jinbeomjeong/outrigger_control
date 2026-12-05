@@ -1,0 +1,2672 @@
+{
+  "summary": {
+    "checks": 102,
+    "mismatch": 2,
+    "bad": [
+      "s3_rl_pad_z_vs_yaml_sim",
+      "s3_rear_gap_vs_yaml_sim"
+    ],
+    "tool": "doc_value_check",
+    "spec": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\evidence\\20261205_geometry_doc_check\\geometry_doc_values_spec.yaml",
+    "docs": [
+      "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+    ],
+    "unused_values": [],
+    "error": 2,
+    "warning": 0,
+    "info": 0,
+    "categories": {
+      "value_mismatch": 2
+    }
+  },
+  "inputs": {
+    "spec": {
+      "path": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\evidence\\20261205_geometry_doc_check\\geometry_doc_values_spec.yaml",
+      "sha256": "db116e7a76db0e70a663b348e3d83ea8e7785834ec5092856925aecbf5978e04"
+    },
+    "docs": [
+      {
+        "path": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md",
+        "sha256": "021f76f5fe5c7bf3759d4281b4542dad58f1a13cf0b8c1e16267585c4d522f99"
+      }
+    ],
+    "sources": {
+      "y": {
+        "path": "C:\\workspace\\outrigger_control\\02_params\\rexome33.yaml",
+        "kind": "yaml",
+        "sha256": "ef2880f98aa6a20df18edd515fd227e886aa5c384f4ef235bc85d4cec38987ce"
+      },
+      "sup": {
+        "path": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\evidence\\20261205_support\\rexome33_support.json",
+        "kind": "json",
+        "sha256": "eba52a11676959d3e6b2b4bce58c5c77a9ebb39ce4a0b5c4478d72ccf2e2fc81"
+      },
+      "cr": {
+        "path": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\cad_review.md",
+        "kind": "text",
+        "sha256": "54a3f321f0287e88287741dfe34ab8a9429857ae95df8c91f6d93fa7f3de75ef"
+      },
+      "cadlev": {
+        "path": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\cad_auger_levels.md",
+        "kind": "text",
+        "sha256": "22d8a031c1de9190a8bbdc6de2dfd0d92d9159aa3609a3933109ed21b514d9cf"
+      },
+      "imu": {
+        "path": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\cad_origin_mass_imu.md",
+        "kind": "text",
+        "sha256": "18b3bcccc3633d48525fc90fcb0b9cbfc6a67e47bfd36c6810972b995521e7fd"
+      },
+      "claude": {
+        "path": "C:\\workspace\\outrigger_control\\CLAUDE.md",
+        "kind": "text",
+        "sha256": "01df99f58005b00b7faba8371be9f625ccf4363f81ec660e7373347e334a4b2d"
+      },
+      "dwgF": {
+        "path": "C:\\workspace\\outrigger_control\\08_test_data\\datasheets\\cylinder_front_extract.md",
+        "kind": "text",
+        "sha256": "c571dfa0c6193d83031f45c2ae868374a62d78c98e4f27adaafb7e2494a8be51"
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "hdr_generated",
+      "shown": "(2026-10-25 생성)",
+      "computed": "(2026-10-25 생성)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "g",
+          "match": "exact",
+          "rendered": "2026-10-25"
+        }
+      ]
+    },
+    {
+      "id": "hdr_step",
+      "shown": "`REXOME33_Assy_r3(미니어쳐).stp`",
+      "computed": "`REXOME33_Assy_r3(미니어쳐).stp`",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "s",
+          "match": "exact",
+          "rendered": "REXOME33_Assy_r3(미니어쳐).stp"
+        }
+      ]
+    },
+    {
+      "id": "s1_axes",
+      "shown": "x = +Z_cad, y = +X_cad, z = +Y_cad",
+      "computed": "x = +Z_cad, y = +X_cad, z = +Y_cad",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "+Z_cad"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "+X_cad"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "+Y_cad"
+        }
+      ]
+    },
+    {
+      "id": "s1_legorder",
+      "shown": "FL(0), FR(1), RL(2), RR(3)",
+      "computed": "FL(0), FR(1), RL(2), RR(3)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "FL"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "FR"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "RL"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "RR"
+        }
+      ]
+    },
+    {
+      "id": "s1_rotation",
+      "shown": "`[[0,0,1],[1,0,0],[0,1,0]]`",
+      "computed": "`[[0,0,1],[1,0,0],[0,1,0]]`",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "0"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "1"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "1"
+        },
+        {
+          "name": "e",
+          "match": "exact",
+          "rendered": "0"
+        },
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "0"
+        },
+        {
+          "name": "g",
+          "match": "exact",
+          "rendered": "0"
+        },
+        {
+          "name": "h",
+          "match": "exact",
+          "rendered": "1"
+        },
+        {
+          "name": "i",
+          "match": "exact",
+          "rendered": "0"
+        }
+      ]
+    },
+    {
+      "id": "s1_ground_z",
+      "shown": "z = −1.0509 m",
+      "computed": "z = −1.0509 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "−1.0509"
+        }
+      ]
+    },
+    {
+      "id": "s1_pcd",
+      "shown": "PCD 1,120 mm",
+      "computed": "PCD 1,120 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "p",
+          "match": "exact",
+          "rendered": "1,120"
+        }
+      ]
+    },
+    {
+      "id": "s2_w",
+      "shown": "3,073.1",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s2_h",
+      "shown": "11,488.5",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s2_l",
+      "shown": "7,034.2",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s2_z_lo",
+      "shown": "−1,050.9",
+      "computed": "−1,050.9",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "−1,050.9"
+        }
+      ]
+    },
+    {
+      "id": "s2_z_hi",
+      "shown": "+10,437.5 mm",
+      "computed": "+10,437.5 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "+10,437.5"
+        }
+      ]
+    },
+    {
+      "id": "s2_x_lo",
+      "shown": "−3,001.0",
+      "computed": "−3,001.0",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "3,001.0"
+        }
+      ]
+    },
+    {
+      "id": "s2_x_hi",
+      "shown": "+4,033.2 mm",
+      "computed": "+4,033.2 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "+4,033.2"
+        }
+      ]
+    },
+    {
+      "id": "s2_hdr_y",
+      "shown": "11,556",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s2_hdr_z",
+      "shown": "7,036",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s2_hdr_x",
+      "shown": "3,114",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s2_diff",
+      "shown": "전고는 67.5 mm, 폭은 40.9 mm",
+      "computed": "전고는 67.5 mm, 폭은 40.9 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "67.5"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "40.9"
+        }
+      ]
+    },
+    {
+      "id": "s3_row_FL",
+      "shown": "| FL | FRONT JACK CYL:1 | +2.2938 | +1.3238 | −0.6998 | 0.047 |",
+      "computed": "| FL | FRONT JACK CYL:1 | +2.2938 | +1.3238 | −0.6998 | 0.047 |",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "leg",
+          "match": "exact",
+          "rendered": "FL"
+        },
+        {
+          "name": "inst",
+          "match": "exact",
+          "rendered": "FRONT JACK CYL:1"
+        },
+        {
+          "name": "x",
+          "match": "exact",
+          "rendered": "+2.2938"
+        },
+        {
+          "name": "y",
+          "match": "exact",
+          "rendered": "+1.3238"
+        },
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "−0.6998"
+        },
+        {
+          "name": "att",
+          "match": "exact",
+          "rendered": "0.047"
+        }
+      ]
+    },
+    {
+      "id": "s3_row_FR",
+      "shown": "| FR | FRONT JACK CYL:2 | +2.2938 | −1.3238 | −0.6998 | 0.047 |",
+      "computed": "| FR | FRONT JACK CYL:2 | +2.2938 | −1.3238 | −0.6998 | 0.047 |",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "leg",
+          "match": "exact",
+          "rendered": "FR"
+        },
+        {
+          "name": "inst",
+          "match": "exact",
+          "rendered": "FRONT JACK CYL:2"
+        },
+        {
+          "name": "x",
+          "match": "exact",
+          "rendered": "+2.2938"
+        },
+        {
+          "name": "y",
+          "match": "exact",
+          "rendered": "−1.3238"
+        },
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "−0.6998"
+        },
+        {
+          "name": "att",
+          "match": "exact",
+          "rendered": "0.047"
+        }
+      ]
+    },
+    {
+      "id": "s3_row_RL",
+      "shown": "| RL | REAR JACK CYL:1 | −2.5560 | +1.1679 | −0.7120 | 0.0593 |",
+      "computed": "| RL | REAR JACK CYL:1 | −2.5560 | +1.1679 | −0.7120 | 0.0593 |",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "leg",
+          "match": "exact",
+          "rendered": "RL"
+        },
+        {
+          "name": "inst",
+          "match": "exact",
+          "rendered": "REAR JACK CYL:1"
+        },
+        {
+          "name": "x",
+          "match": "exact",
+          "rendered": "−2.5560"
+        },
+        {
+          "name": "y",
+          "match": "exact",
+          "rendered": "+1.1679"
+        },
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "−0.7120"
+        },
+        {
+          "name": "att",
+          "match": "exact",
+          "rendered": "0.0593"
+        }
+      ]
+    },
+    {
+      "id": "s3_row_RR",
+      "shown": "| RR | REAR JACK CYL:2 | −2.5560 | −1.2429 | −0.7120 | 0.0593 |",
+      "computed": "| RR | REAR JACK CYL:2 | −2.5560 | −1.2429 | −0.7120 | 0.0593 |",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "leg",
+          "match": "exact",
+          "rendered": "RR"
+        },
+        {
+          "name": "inst",
+          "match": "exact",
+          "rendered": "REAR JACK CYL:2"
+        },
+        {
+          "name": "x",
+          "match": "exact",
+          "rendered": "−2.5560"
+        },
+        {
+          "name": "y",
+          "match": "exact",
+          "rendered": "−1.2429"
+        },
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "−0.7120"
+        },
+        {
+          "name": "att",
+          "match": "exact",
+          "rendered": "0.0593"
+        }
+      ]
+    },
+    {
+      "id": "s3_rear_pad_cad_text",
+      "shown": "−0.7120",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s3_rl_pad_z_vs_yaml_sim",
+      "shown": "−0.7120",
+      "computed": "−0.7100",
+      "value_match": false,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": false,
+      "problems": [
+        {
+          "category": "value_mismatch",
+          "message": "문서 −0.7120 ≠ 근거 −0.7100"
+        }
+      ],
+      "slots": [
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "−0.7100"
+        }
+      ]
+    },
+    {
+      "id": "s3_rear_gap_vs_yaml_sim",
+      "shown": "후방 339 mm",
+      "computed": "후방 341 mm",
+      "value_match": false,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": false,
+      "problems": [
+        {
+          "category": "value_mismatch",
+          "message": "문서 후방 339 mm ≠ 근거 후방 341 mm"
+        }
+      ],
+      "slots": [
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "341"
+        }
+      ]
+    },
+    {
+      "id": "s3_offset",
+      "shown": "CAD보다 2 mm 올린",
+      "computed": "CAD보다 2 mm 올린",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "o",
+          "match": "exact",
+          "rendered": "2"
+        }
+      ]
+    },
+    {
+      "id": "s3_offset_rr",
+      "shown": "0",
+      "computed": "0",
+      "value_match": true,
+      "in_text": null,
+      "docs_found": [],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "0"
+        }
+      ]
+    },
+    {
+      "id": "s31_wheelbase",
+      "shown": "**4,849.8 mm**",
+      "computed": "**4,849.8 mm**",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "4,849.8"
+        }
+      ]
+    },
+    {
+      "id": "s31_wheelbase_lr_same",
+      "shown": "0.0000",
+      "computed": "0.0000",
+      "value_match": true,
+      "in_text": null,
+      "docs_found": [],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "0.0000"
+        }
+      ]
+    },
+    {
+      "id": "s31_front_track",
+      "shown": "**2,647.6 mm**",
+      "computed": "**2,647.6 mm**",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "2,647.6"
+        }
+      ]
+    },
+    {
+      "id": "s31_front_half",
+      "shown": "±1,323.8 mm",
+      "computed": "±1,323.8 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "1,323.8"
+        }
+      ]
+    },
+    {
+      "id": "s31_front_sym",
+      "shown": "0.0000",
+      "computed": "0.0000",
+      "value_match": true,
+      "in_text": null,
+      "docs_found": [],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "0.0000"
+        }
+      ]
+    },
+    {
+      "id": "s31_rear_track",
+      "shown": "**2,410.8 mm**",
+      "computed": "**2,410.8 mm**",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "2,410.8"
+        }
+      ]
+    },
+    {
+      "id": "s31_rear_lr",
+      "shown": "(좌 1,167.9 / 우 1,242.9 mm)",
+      "computed": "(좌 1,167.9 / 우 1,242.9 mm)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "l",
+          "match": "exact",
+          "rendered": "1,167.9"
+        },
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "1,242.9"
+        }
+      ]
+    },
+    {
+      "id": "s31_diag_flrr",
+      "shown": "약 5,487 mm",
+      "computed": "약 5,487 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "5,487"
+        }
+      ]
+    },
+    {
+      "id": "s31_diag_frrl",
+      "shown": "약 5,452 mm",
+      "computed": "약 5,452 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "5,452"
+        }
+      ]
+    },
+    {
+      "id": "s31_diag_flrr_sup",
+      "shown": "약 5,487 mm",
+      "computed": "약 5,487 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "5,487"
+        }
+      ]
+    },
+    {
+      "id": "s31_diag_frrl_sup",
+      "shown": "약 5,452 mm",
+      "computed": "약 5,452 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "5,452"
+        }
+      ]
+    },
+    {
+      "id": "s31_origin_axes",
+      "shown": "2,293.8 mm / 2,556.0 mm",
+      "computed": "2,293.8 mm / 2,556.0 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "2,293.8"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "2,556.0"
+        }
+      ]
+    },
+    {
+      "id": "s31_center",
+      "shown": "(x −0.131, y −0.019) m",
+      "computed": "(x −0.131, y −0.019) m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "−0.131"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "−0.019"
+        }
+      ]
+    },
+    {
+      "id": "s31_rear_shift",
+      "shown": "우측으로 37.5 mm 치우침",
+      "computed": "우측으로 37.5 mm 치우침",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "37.5"
+        }
+      ]
+    },
+    {
+      "id": "s31_pad_step",
+      "shown": "후방이 전방보다 12.2 mm 낮음",
+      "computed": "후방이 전방보다 12.2 mm 낮음",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "12.2"
+        }
+      ]
+    },
+    {
+      "id": "s31_gap",
+      "shown": "전방 351 mm, 후방 339 mm",
+      "computed": "전방 351 mm, 후방 339 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "351"
+        },
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "339"
+        }
+      ]
+    },
+    {
+      "id": "s32_bore_rod",
+      "shown": "ø130 / ø110 mm | ø110 / ø90 mm",
+      "computed": "ø130 / ø110 mm | ø110 / ø90 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "130"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "110"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "110"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "90"
+        }
+      ]
+    },
+    {
+      "id": "s32_barrel",
+      "shown": "ø160 mm | ø137 mm",
+      "computed": "ø160 mm | ø137 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "160"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "137"
+        }
+      ]
+    },
+    {
+      "id": "s32_head",
+      "shown": "0.013273 m² | 0.009503 m²",
+      "computed": "0.013273 m² | 0.009503 m²",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0.013273"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "0.009503"
+        }
+      ]
+    },
+    {
+      "id": "s32_ann",
+      "shown": "0.003770 m² | 0.003142 m²",
+      "computed": "0.003770 m² | 0.003142 m²",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0.003770"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "0.003142"
+        }
+      ]
+    },
+    {
+      "id": "s32_stroke",
+      "shown": "700 mm (센서 끝 694.8 mm) | 700 mm",
+      "computed": "700 mm (센서 끝 694.8 mm) | 700 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "700"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "694.8"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "700"
+        }
+      ]
+    },
+    {
+      "id": "s32_barrel_z",
+      "shown": "−0.4755 … +0.4845 m | −0.4857 … +0.4743 m",
+      "computed": "−0.4755 … +0.4845 m | −0.4857 … +0.4743 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "−0.4755"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "+0.4845"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "−0.4857"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "+0.4743"
+        }
+      ]
+    },
+    {
+      "id": "s32_bore_z",
+      "shown": "−0.3505 … +0.3495 m | −0.3607 … +0.3393 m",
+      "computed": "−0.3505 … +0.3495 m | −0.3607 … +0.3393 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "−0.3505"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "+0.3495"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "−0.3607"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "+0.3393"
+        }
+      ]
+    },
+    {
+      "id": "s32_dwg",
+      "shown": "REXOME35-9206 Rev.0",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s33_B",
+      "shown": "330 × 330 mm, 0.1071 m² | 250 × 250 mm, 0.0607 m² (모따기 30 mm 가정)",
+      "computed": "330 × 330 mm, 0.1071 m² | 250 × 250 mm, 0.0607 m² (모따기 30 mm 가정)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0.1071"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "0.0607"
+        }
+      ]
+    },
+    {
+      "id": "s33_B_calc_front",
+      "shown": "0.1071",
+      "computed": "0.1071",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0.1071"
+        }
+      ]
+    },
+    {
+      "id": "s33_B_calc_rear",
+      "shown": "0.0607",
+      "computed": "0.0607",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0.0607"
+        }
+      ]
+    },
+    {
+      "id": "s33_A",
+      "shown": "330 × 330 mm, 0.1071 m² | 330 × 330 mm, 0.1071 m²",
+      "computed": "330 × 330 mm, 0.1071 m² | 330 × 330 mm, 0.1071 m²",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0.1071"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "0.1071"
+        }
+      ]
+    },
+    {
+      "id": "s33_thick",
+      "shown": "25 / 20 mm | 25 / 20 mm (가정)",
+      "computed": "25 / 20 mm | 25 / 20 mm (가정)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "25"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "20"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "25"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "20"
+        }
+      ]
+    },
+    {
+      "id": "s33_swivel",
+      "shown": "패드 바닥 위 0.06 m (가정)",
+      "computed": "패드 바닥 위 0.06 m (가정)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0.06"
+        }
+      ]
+    },
+    {
+      "id": "s33_tilt",
+      "shown": "±10° (가정)",
+      "computed": "±10° (가정)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "10"
+        }
+      ]
+    },
+    {
+      "id": "s33_rot",
+      "shown": "3.4°",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s33_default",
+      "shown": "기본 타입 B `dwg_rear250`",
+      "computed": "기본 타입 B `dwg_rear250`",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "t",
+          "match": "exact",
+          "rendered": "dwg_rear250"
+        }
+      ]
+    },
+    {
+      "id": "s34_mass",
+      "shown": "106.8 kg | 73.2 kg (도면 합성 추정)",
+      "computed": "106.8 kg | 73.2 kg (도면 합성 추정)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "106.8"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "73.2"
+        }
+      ]
+    },
+    {
+      "id": "s34_com",
+      "shown": "−0.3068 m (패드 바닥 위 0.393 m) | −0.3431 m (패드 바닥 위 0.367 m)",
+      "computed": "−0.3068 m (패드 바닥 위 0.393 m) | −0.3431 m (패드 바닥 위 0.367 m)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "−0.3068"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "0.393"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "−0.3431"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "0.367"
+        }
+      ]
+    },
+    {
+      "id": "s4_mass",
+      "shown": "38,400.8 kg(경우 C)",
+      "computed": "38,400.8 kg(경우 C)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "m",
+          "match": "exact",
+          "rendered": "38,400.8"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "C"
+        }
+      ]
+    },
+    {
+      "id": "s4_top",
+      "shown": "+2.996 m | (0.4602, −0.0014, 2.1835) | 533,505 / 688,692 / 192,271",
+      "computed": "+2.996 m | (0.4602, −0.0014, 2.1835) | 533,505 / 688,692 / 192,271",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "t",
+          "match": "exact",
+          "rendered": "+2.996"
+        },
+        {
+          "name": "x",
+          "match": "exact",
+          "rendered": "0.4602"
+        },
+        {
+          "name": "y",
+          "match": "exact",
+          "rendered": "−0.0014"
+        },
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "2.1835"
+        },
+        {
+          "name": "i1",
+          "match": "exact",
+          "rendered": "533,505"
+        },
+        {
+          "name": "i2",
+          "match": "exact",
+          "rendered": "688,692"
+        },
+        {
+          "name": "i3",
+          "match": "exact",
+          "rendered": "192,271"
+        }
+      ]
+    },
+    {
+      "id": "s4_middle",
+      "shown": "−1.303 m | (0.4602, −0.0014, 1.4830) | 258,106 / 413,293 / 192,271",
+      "computed": "−1.303 m | (0.4602, −0.0014, 1.4830) | 258,106 / 413,293 / 192,271",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "t",
+          "match": "exact",
+          "rendered": "−1.303"
+        },
+        {
+          "name": "x",
+          "match": "exact",
+          "rendered": "0.4602"
+        },
+        {
+          "name": "y",
+          "match": "exact",
+          "rendered": "−0.0014"
+        },
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "1.4830"
+        },
+        {
+          "name": "i1",
+          "match": "exact",
+          "rendered": "258,106"
+        },
+        {
+          "name": "i2",
+          "match": "exact",
+          "rendered": "413,293"
+        },
+        {
+          "name": "i3",
+          "match": "exact",
+          "rendered": "192,271"
+        }
+      ]
+    },
+    {
+      "id": "s4_bottom",
+      "shown": "−5.602 m | (0.4602, −0.0014, 0.7826) | 176,282 / 331,470 / 192,271",
+      "computed": "−5.602 m | (0.4602, −0.0014, 0.7826) | 176,282 / 331,470 / 192,271",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "t",
+          "match": "exact",
+          "rendered": "−5.602"
+        },
+        {
+          "name": "x",
+          "match": "exact",
+          "rendered": "0.4602"
+        },
+        {
+          "name": "y",
+          "match": "exact",
+          "rendered": "−0.0014"
+        },
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "0.7826"
+        },
+        {
+          "name": "i1",
+          "match": "exact",
+          "rendered": "176,282"
+        },
+        {
+          "name": "i2",
+          "match": "exact",
+          "rendered": "331,470"
+        },
+        {
+          "name": "i3",
+          "match": "exact",
+          "rendered": "192,271"
+        }
+      ]
+    },
+    {
+      "id": "s4_ixz",
+      "shown": "Ixz 상단 −193,883 kg·m²",
+      "computed": "Ixz 상단 −193,883 kg·m²",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "−193,883"
+        }
+      ]
+    },
+    {
+      "id": "s4_auger",
+      "shown": "6,257 kg, CAD 자세 무게중심 (3.203, 0.003, 6.106) m",
+      "computed": "6,257 kg, CAD 자세 무게중심 (3.203, 0.003, 6.106) m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "m",
+          "match": "exact",
+          "rendered": "6,257"
+        },
+        {
+          "name": "x",
+          "match": "exact",
+          "rendered": "3.203"
+        },
+        {
+          "name": "y",
+          "match": "exact",
+          "rendered": "0.003"
+        },
+        {
+          "name": "z",
+          "match": "exact",
+          "rendered": "6.106"
+        }
+      ]
+    },
+    {
+      "id": "s41_offset",
+      "shown": "전방 0.591 m, 좌측 0.017 m",
+      "computed": "전방 0.591 m, 좌측 0.017 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "0.591"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "0.017"
+        }
+      ]
+    },
+    {
+      "id": "s41_front_line",
+      "shown": "전방 다리 줄까지 | 1.834 m",
+      "computed": "전방 다리 줄까지 | 1.834 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "1.834"
+        }
+      ]
+    },
+    {
+      "id": "s41_rear_line",
+      "shown": "후방 다리 줄까지 | 3.016 m",
+      "computed": "후방 다리 줄까지 | 3.016 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "3.016"
+        }
+      ]
+    },
+    {
+      "id": "s41_left",
+      "shown": "약 1.27 m",
+      "computed": "약 1.27 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "1.27"
+        }
+      ]
+    },
+    {
+      "id": "s41_right",
+      "shown": "약 1.29 m",
+      "computed": "약 1.29 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "1.29"
+        }
+      ]
+    },
+    {
+      "id": "s41_height",
+      "shown": "약 2.88 m",
+      "computed": "약 2.88 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "2.88"
+        }
+      ]
+    },
+    {
+      "id": "s42_loads",
+      "shown": "118.1 kN | 116.1 kN | 72.1 kN | 70.3 kN | 234.2 kN | 142.4 kN",
+      "computed": "118.1 kN | 116.1 kN | 72.1 kN | 70.3 kN | 234.2 kN | 142.4 kN",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "118.1"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "116.1"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "72.1"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "70.3"
+        },
+        {
+          "name": "e",
+          "match": "exact",
+          "rendered": "234.2"
+        },
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "142.4"
+        }
+      ]
+    },
+    {
+      "id": "s42_share",
+      "shown": "약 62 %",
+      "computed": "약 62 %",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "p",
+          "match": "exact",
+          "rendered": "62"
+        }
+      ]
+    },
+    {
+      "id": "s42_loads_sup",
+      "shown": "118.1 kN | 116.1 kN | 72.1 kN | 70.3 kN",
+      "computed": "118.1 kN | 116.1 kN | 72.1 kN | 70.3 kN",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "118.1"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "116.1"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "72.1"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "70.3"
+        }
+      ]
+    },
+    {
+      "id": "s43_zsup",
+      "shown": "z −1.1009 m",
+      "computed": "z −1.1009 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "v",
+          "match": "exact",
+          "rendered": "−1.1009"
+        }
+      ]
+    },
+    {
+      "id": "s43_lift",
+      "shown": "크롤러 50 mm 들림",
+      "computed": "크롤러 50 mm 들림",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "l",
+          "match": "exact",
+          "rendered": "50"
+        }
+      ]
+    },
+    {
+      "id": "s43_hdr_d",
+      "shown": "앞 (d 1.834 m) | 뒤 (d 3.016 m) | 좌 (d 1.266 m) | 우 (d 1.292 m)",
+      "computed": "앞 (d 1.834 m) | 뒤 (d 3.016 m) | 좌 (d 1.266 m) | 우 (d 1.292 m)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "1.834"
+        },
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "3.016"
+        },
+        {
+          "name": "l",
+          "match": "exact",
+          "rendered": "1.266"
+        },
+        {
+          "name": "rt",
+          "match": "exact",
+          "rendered": "1.292"
+        }
+      ]
+    },
+    {
+      "id": "s43_top",
+      "shown": "| 상단 | 3.284 | 29.2° | 42.6° | **21.1°** | 21.5° |",
+      "computed": "| 상단 | 3.284 | 29.2° | 42.6° | **21.1°** | 21.5° |",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "h",
+          "match": "exact",
+          "rendered": "3.284"
+        },
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "29.2"
+        },
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "42.6"
+        },
+        {
+          "name": "l",
+          "match": "exact",
+          "rendered": "21.1"
+        },
+        {
+          "name": "rt",
+          "match": "exact",
+          "rendered": "21.5"
+        }
+      ]
+    },
+    {
+      "id": "s43_middle",
+      "shown": "| 중단 | 2.584 | 35.4° | 49.4° | 26.1° | 26.6° |",
+      "computed": "| 중단 | 2.584 | 35.4° | 49.4° | 26.1° | 26.6° |",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "h",
+          "match": "exact",
+          "rendered": "2.584"
+        },
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "35.4"
+        },
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "49.4"
+        },
+        {
+          "name": "l",
+          "match": "exact",
+          "rendered": "26.1"
+        },
+        {
+          "name": "rt",
+          "match": "exact",
+          "rendered": "26.6"
+        }
+      ]
+    },
+    {
+      "id": "s43_bottom",
+      "shown": "| 하단 | 1.883 | 44.2° | 58.0° | 33.9° | 34.4° |",
+      "computed": "| 하단 | 1.883 | 44.2° | 58.0° | 33.9° | 34.4° |",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "h",
+          "match": "exact",
+          "rendered": "1.883"
+        },
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "44.2"
+        },
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "58.0"
+        },
+        {
+          "name": "l",
+          "match": "exact",
+          "rendered": "33.9"
+        },
+        {
+          "name": "rt",
+          "match": "exact",
+          "rendered": "34.4"
+        }
+      ]
+    },
+    {
+      "id": "s43_h_yaml",
+      "shown": "3.284",
+      "computed": "3.284",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "h",
+          "match": "exact",
+          "rendered": "3.284"
+        }
+      ]
+    },
+    {
+      "id": "s43_min",
+      "shown": "최소 전복각 21.1°",
+      "computed": "최소 전복각 21.1°",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "m",
+          "match": "exact",
+          "rendered": "21.1"
+        }
+      ]
+    },
+    {
+      "id": "s43_ratio",
+      "shown": "0.2",
+      "computed": "0.2",
+      "value_match": true,
+      "in_text": null,
+      "docs_found": [],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "0.2"
+        }
+      ]
+    },
+    {
+      "id": "s43_pressure",
+      "shown": "345~350 bar",
+      "computed": "345~350 bar",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "p",
+          "match": "exact",
+          "rendered": "350"
+        }
+      ]
+    },
+    {
+      "id": "s43_pressure345",
+      "shown": "345",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s43_levelstart",
+      "shown": "4.4°",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s43_levelstart2",
+      "shown": "3.2°",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s43_target_roll",
+      "shown": "±4°",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s43_target_pitch",
+      "shown": "±3°",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s43_marker",
+      "shown": "메인 즉석 계산, 도구 근거 없음",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s5_track",
+      "shown": "±1.045 m (트랙 간 2.090 m)",
+      "computed": "±1.045 m (트랙 간 2.090 m)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "1.045"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "2.090"
+        }
+      ]
+    },
+    {
+      "id": "s5_rollers",
+      "shown": "−0.884, −0.527, −0.170, +0.187, +0.544, +0.901 m",
+      "computed": "−0.884, −0.527, −0.170, +0.187, +0.544, +0.901 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "−0.884"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "−0.527"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "−0.170"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "+0.187"
+        },
+        {
+          "name": "e",
+          "match": "exact",
+          "rendered": "+0.544"
+        },
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "+0.901"
+        }
+      ]
+    },
+    {
+      "id": "s5_shoes",
+      "shown": "−1.3122, −1.1392, −0.9663 / +0.9505, +1.1236, +1.2968 m",
+      "computed": "−1.3122, −1.1392, −0.9663 / +0.9505, +1.1236, +1.2968 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "−1.3122"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "−1.1392"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "−0.9663"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "+0.9505"
+        },
+        {
+          "name": "e",
+          "match": "exact",
+          "rendered": "+1.1236"
+        },
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "+1.2968"
+        }
+      ]
+    },
+    {
+      "id": "s5_gaps",
+      "shown": "21.49, 11.86, 2.23 / 2.36, 8.81, 15.26 mm",
+      "computed": "21.49, 11.86, 2.23 / 2.36, 8.81, 15.26 mm",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "21.49"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "11.86"
+        },
+        {
+          "name": "c",
+          "match": "exact",
+          "rendered": "2.23"
+        },
+        {
+          "name": "d",
+          "match": "exact",
+          "rendered": "2.36"
+        },
+        {
+          "name": "e",
+          "match": "exact",
+          "rendered": "8.81"
+        },
+        {
+          "name": "f",
+          "match": "exact",
+          "rendered": "15.26"
+        }
+      ]
+    },
+    {
+      "id": "s5_spheres",
+      "shown": "트랙당 12개, 모두 24개, 반지름 0.05 m",
+      "computed": "트랙당 12개, 모두 24개, 반지름 0.05 m",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "12"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "24"
+        },
+        {
+          "name": "r",
+          "match": "exact",
+          "rendered": "0.05"
+        }
+      ]
+    },
+    {
+      "id": "s6_imu",
+      "shown": "(0.31, 0.88, 0.040) m",
+      "computed": null,
+      "value_match": null,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": true,
+      "ok": true,
+      "problems": [],
+      "slots": []
+    },
+    {
+      "id": "s6_lift50",
+      "shown": "50 mm (가정)",
+      "computed": "50 mm (가정)",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "l",
+          "match": "exact",
+          "rendered": "50"
+        }
+      ]
+    },
+    {
+      "id": "s6_lift700",
+      "shown": "351.8 mm, pitch +0.12°",
+      "computed": "351.8 mm, pitch +0.12°",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "l",
+          "match": "exact",
+          "rendered": "351.8"
+        },
+        {
+          "name": "p",
+          "match": "exact",
+          "rendered": "0.12"
+        }
+      ]
+    },
+    {
+      "id": "s7_q7",
+      "shown": "우측으로 37.5 mm 치우치고 후방 패드가 12.2 mm 낮다",
+      "computed": "우측으로 37.5 mm 치우치고 후방 패드가 12.2 mm 낮다",
+      "value_match": true,
+      "in_text": true,
+      "docs_found": [
+        "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\machine_geometry_summary_20261202.md"
+      ],
+      "in_source": null,
+      "ok": true,
+      "problems": [],
+      "slots": [
+        {
+          "name": "a",
+          "match": "exact",
+          "rendered": "37.5"
+        },
+        {
+          "name": "b",
+          "match": "exact",
+          "rendered": "12.2"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "severity": "error",
+      "category": "value_mismatch",
+      "file": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\evidence\\20261205_geometry_doc_check\\geometry_doc_values_spec.yaml",
+      "line": 0,
+      "message": "문서 −0.7120 ≠ 근거 −0.7100",
+      "target": "s3_rl_pad_z_vs_yaml_sim"
+    },
+    {
+      "severity": "error",
+      "category": "value_mismatch",
+      "file": "C:\\workspace\\outrigger_control\\00_docs\\00_cad\\evidence\\20261205_geometry_doc_check\\geometry_doc_values_spec.yaml",
+      "line": 0,
+      "message": "문서 후방 339 mm ≠ 근거 후방 341 mm",
+      "target": "s3_rear_gap_vs_yaml_sim"
+    }
+  ]
+}

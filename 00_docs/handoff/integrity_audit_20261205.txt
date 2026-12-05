@@ -1,0 +1,81 @@
+# 무결성 감사 2026-12-05 (커밋 직전, 읽기 전용)
+
+의존성 점검: 모두 있음(pyyaml, pymupdf, openpyxl, charset-normalizer, python-pptx, python-docx, nbformat, git).
+사용 인터프리터: python-dev `-I -B`(`MKL_THREADING_LAYER=TBB`). `dyn_checks.py support --help`만 dynamics-dev 인터프리터(`-B`, `PYTHONDONTWRITEBYTECODE=1`)로 실행했다.
+
+## 1. 요약
+- 판정: **조건부 커밋 가능.** Critical 0, High 1건(`.gitattributes`에 `-text` 한 줄을 더하면 해소, 아래 H-1). 이 한 줄을 처리하면 차단 항목은 없다.
+- 전역 정의·도구(A절): 정의 15개 5줄은 sha 단위로 동일하고 도구 인자·키·종료 코드와 일치한다. Medium 2건, Low 3건.
+- 저장소(B절): 링크·경로·SUMS·ignore 모두 이상 없음. CRLF 산출물 1건(High), 질문지 건수 문장 낡음(Low), 조사 문서 끝에 메인 메모 절이 남음(Low).
+- 기하 문서 값 대조(C절): 102건 대조, 불일치 2건. 둘 다 같은 원인이고 문서 서술 문제다. 나머지 100건은 YAML·`cad_review.md`·support 출력과 일치한다.
+- **블라인드 노출 1건(내가 낸 것): 아래 5절.** 파일 이름만 보였고 내용은 열지 않았다.
+
+## 2. 발견 사항
+
+| 등급 | 파일:줄 | 문제 | 고칠 곳 | 담당 |
+|---|---|---|---|---|
+| High | `00_docs/00_cad/evidence/20261205_support/rexome33_support.json`(2151줄)·`rexome33_support.md`(125줄), `00_docs/00_cad/evidence/20261205_geometry_doc_check/geometry_doc_values_report.json`·`.md`(내가 만든 것) | 전부 CRLF이고, 폴더 `SHA256SUMS`가 sha를 인용한다. `git check-attr text` = `unspecified`, `core.autocrlf=true`(Git 시스템 설정). `.gitattributes`에 이 폴더 `-text` 항목이 없다(기존 항목은 06_analysis 아래 근거에만 있음). 커밋하면 blob은 LF로 정규화되고 다른 설정의 체크아웃에서는 sha가 어긋난다. `rexome33_support_keymap.json`·`seqop_calc.py`·`SHA256SUMS`·provenance는 LF라 해당 없음. | `.gitattributes`에 `00_docs/**/evidence/**/*.json -text`, `00_docs/**/evidence/**/*.md -text`, `00_docs/**/evidence/**/SHA256SUMS -text` 추가(또는 폴더별 4줄) 뒤 `baseline_check.py blobs`로 blob sha 대조. 대안: 산출물을 LF로 다시 쓰고 SUMS 재작성 | 메인 / python-expert(도구가 CRLF로 씀) |
+| Medium | `agents\cpp-expert.md:133` | "플러그인 레지스트리를 만들 때 몇 분 걸릴 수 있으니 **백그라운드로 실행**"이 같은 파일 `:427` 새 5줄("PowerShell `run_in_background`도 쓰지 않고 … 대기 루프 금지")과 모순된다. gst-expert는 `:75`에서 포그라운드로 정리돼 있다. | `cpp-expert.md:133`을 gst-expert `:75` 문장(포그라운드, 10분 넘으면 메인 세션 권고)으로 통일 | 메인(정의) |
+| Medium | `00_docs/00_cad/machine_geometry_summary_20261202.md:35-36, 54, 163` | 3절 표 후방 패드 바닥 z `−0.7120`과 "수축 시 틈 후방 339 mm"는 **CAD 값**(`cad_review.md:100-101, 117`)이다. YAML(시뮬레이션 값)은 `legs.RL/RR.pad_bottom_center_retracted_m[2] = −0.71`(CAD보다 2 mm 올림), 이에 따른 틈은 341 mm, 전후 패드 높이 차는 10.2 mm다. 문서 3절은 "후방 패드는 CAD보다 2 mm 올린 곳을 완전 수축으로 둔다"(39행)고 하지만 표 값이 CAD 쪽이라는 표시가 없고, 3절 머리 3행은 "아래 값은 모두 YAML과 cad_review에서 옮겼다"고만 한다. 12.2 mm·37.5 mm는 CAD 값으로 일관되고 YAML 직접 값과는 다르다. 기하 문서를 보고 모델을 맞추면 2 mm 어긋난다. | 3절 표 머리 또는 아래에 "후방 패드 z·틈·높이 차(12.2 mm)는 CAD 값, 시뮬레이션 YAML은 −0.7100 m·341 mm·10.2 mm"를 한 줄 더함. 제조사 질문 C-11의 "12.2 mm"는 CAD 기준이 맞다(문서와 같음) | 메인(문서) |
+| Medium | `agents\stats-design-expert.md:130` ↔ 새 5줄(`:151-155`) | 기존 "워커 3개 이상 병렬 실행이 필요하면 직접 띄우지 않고 메인 세션 권고"와 새 "다중 프로세스 전 예약 확인 뒤 `--workers N` 실행" 규칙이 함께 있다. 두 규칙이 충돌하는지(3개 이상은 늘 권고인가, 예약 확인 뒤 가능인가) 불분명하다. | 130행에 "(새 예약 확인 규칙과 별개로 stats-design은 워커 3개 이상이면 권고)"처럼 우선순위를 적거나 한 쪽으로 통일 | 메인(정의) |
+| Low | `agents\*-expert.md` 15개 `몇 분 안에 끝나는` 문장(예: `control-expert.md:309`, `dynamics:370`, `cad:243`, `hydraulics:381`, `circuit:258`, `terramechanics:181`, `electrical-safety:227`, `electromagnetic-simulation:137`) | "몇 분"과 새 "10분(≤600000 ms)" 기준이 같이 있어 한도가 모호하다. 모순은 아님. | 새 규칙 문장이 우선한다는 한 줄 또는 "몇 분(≤10분)" 통일 | 메인(정의) |
+| Low | `00_docs/04_control/imu_stroke_only_leveling_survey_20261202.md:115-117` | 저장 시 뺐어야 할 `## 메인 세션 메모` 절(메모리 갱신 안내)이 본문 끝에 들어갔다. 전역 `CLAUDE.md` §1(`--until-marker "## 메인 세션 메모"`)과 어긋난다. 본문 값은 영향 없음. | 115~117행 삭제 후 재저장(원문 필요하면 `--backup-existing`) | 메인 |
+| Low | `00_docs/02_hydraulic/manufacturer_questions_internal.md:3` | "2차 중 19·하 18건"은 낡았다. 2차 문서(`manufacturer_questions_2nd.md`) 실제 49행 = 중 26·하 23(HEAD 판 25·22). 이번 C-11(중)·CR-5(하)로 +1씩이 더해졌고 그 전부터 어긋나 있었다. 번호 중복은 없고 내부 A 표 ↔ 2차 번호는 일치한다(2차 M-8a~j 10행만 A 표 `M-8` 한 줄로 묶임). | 건수 문장을 현재 값으로 고치거나 "건수는 번호 기준"으로 표현 | 메인(문서) |
+| Low | `00_docs/handoff/agent_tool_review_20261205.txt:24, 27` / `monitor\_cli.py:9-13` | `_cli.py` docstring이 "입력 파일을 쓰지 않는다 … 프로세스를 바꾸지 않는다, 쓰는 도구는 handback_save뿐, 예외는 resume_thread"라고 하는데 지금은 `transcript_files.py extract`(새 파일·SUMS·기록), `session_open.py open`(창 띄움·기록), `trust --apply`(`~/.claude.json` 값 교체), `stop --apply`(PID 종료)가 더 있다. 요청대로 보고만 한다. monitor README `:38`·`:53`은 이미 예외를 적었다. | `_cli.py` docstring 갱신 | python-expert(monitor) |
+| Info | `compute-scheduler-expert.md:119` | `free_mask{…}` 키 목록에 `want`·`pool`·`ignored_owner`·`selection_basis`·`error`가 없다(요약이라 허용 범위). `--ignore-owner`는 적혀 있음. 코드·README와 나머지 일치. | — | — |
+| Info | 소스 3건 `cited_untracked` | 새 evidence 폴더 4곳은 아직 git 미추적이라 `baseline_check sums`가 종료 1이다. 해시 불일치·누락·미기재는 0이다. 커밋하면 풀린다. | `git add` | 메인 |
+
+## 3. A절 상세 (전역 정의·도구)
+
+1. **정의 15개 5줄**(`근거 스크립트를 지우지 않는다`, `다중 프로세스 전 예약 확인`, `실행 시간 한계`, `파라미터는 파일에서 읽는다`, `파일 수정은 Edit·Write 도구로`): 15개 파일에서 줄 해시가 줄마다 모두 하나로 같다(cec04652 / 3531937b / 6c2f4d23 / 7bfcfaea / 82f44243). 위치는 각 파일 공통 실행 규칙 절 끝(control 333~337, dynamics 392~396, cad 266~270, hydraulics 406~410, python 575~579, stats-design 151~155, circuit 277~281, terramechanics 201~205, electrical-safety 244~248, electromagnetic-simulation 175~179, graph 159~163, cuda 326~330, cpp 423~427, nppplus 344~348, gst 326~330).
+   - 인용 도구 확인: `status.py --free-mask --want N [--pool P|E|any] [--ignore-owner]` ✓(`--help` 출력, README `626~652`, 코드 `pick_free_cores`: `mask_int`·`picked`·`short_by`, 종료 1 = 모자람 또는 `no_free_core`, 종료 2 = `--want` 없음). `wait_until.py --no-reservation-overlap` ✓. `progress_peek.py`(`tools\monitor`) ✓. `doc_value_check.py --doc --spec --out` ✓(`--out`은 새 파일).
+   - 기존 문장과의 모순은 위 Medium 2건과 Low 1건만. `Start-Job` 규칙(같은 호출 안에서 `Wait-Job -Timeout`)은 10분 한계와 양립한다. 출력 위치 규칙(control `:307`: 근거 스크립트는 scratchpad에만 두지 않고 경로 없는 중간 파일만 지움)은 새 줄과 같은 방향이다. `frontmatter_check.py` 30개 파일 오류·경고 0.
+   - 15개에 들지 않은 정의: 5줄을 넣지 않은 계산 에이전트가 있는지(hwp·pdf·docx·powerpoint·add-architect·heic·graphml 등 python을 쓰는 문서 에이전트)는 이번 범위가 아니라 확인하지 않았다.
+2. **compute-scheduler-expert 새 줄 ↔ `status.py`·README**: 인자·키(`mask`·`mask_int`·`logical`·`picked`·`short_by`·`free_logical_left`·`reservations_overlapping_pool`·`load_percent`·`warnings`)·종료 0/1/2·약 0.5 s·"예약만으로 고름" 모두 일치. **dynamics-expert 새 줄 ↔ `dyn_checks.py support`·README·`_support.py`**: `--from-yaml --keymap --stiffness --tilt-deg=R,P(= 꼴) --out --md --overwrite`, 종료 코드(`exit_code_for(verdict, --strict)`: 다각형 밖·음수 하중이면 mismatch → 1, 기준 하중 차 초과) 일치. 예제 keymap sha(`feffa18b…`)가 evidence 폴더 사본과 같고, `dyn_checks.py` 현재 sha가 support.md 출처 줄(`478a6d2c…`)과 같다.
+3. **`transcript_files.py`·`session_open.py`**: `--help`로 하위 명령·옵션을 확인했다. `transcript_files list|extract`(`--agent-id --transcript --projects-root --glob --root --out --out-dir --mkdir --sums --top-only|--recursive --sums-force --saved-log`), `session_open open|wait|screen|trust|stop`(`--dir --remote-control --dry-run --pid --timeout-s --require-bridge --title --apply --started`). monitor README `479~541`, `agent-migration-guide.md` §2.1 `56~57`, 전역 `CLAUDE.md` §1 `55`·§7 `154~159`과 이름·옵션이 일치한다. §7은 `wait --dir`, README 예시는 `wait --pid`이지만 둘 다 유효한 옵션이다. 복구본 두 스크립트는 `ast.parse` 통과, SUMS·provenance sha가 실제 파일 sha와 같다(control `4c7cc41b…`, hydraulic `afb46256…`).
+4. **전역 `CLAUDE.md` §2 새 두 줄**(61~62행) ↔ 정의: "근거 폴더 하나 쓰기 허용 + 스크립트 원문 부록(`## 부록: 근거 스크립트`)"은 정의 `근거 스크립트를 지우지 않는다` 줄과 같은 제목·같은 규칙이다. "포그라운드 한 호출 ≤ 10분, 넘으면 `메인 세션 권고`, 대기 루프 금지"는 `실행 시간 한계` 줄과 같다. 60행 "scratchpad는 지우지 않고 경로를 보고에 적는다"도 일치.
+5. 백업 4개(`~\.claude\backups\2026-12-05_*`)는 `backup_copy.py verify` 모두 `intact: true`(항목 17·4·2·3).
+
+## 4. B절 상세 (저장소 커밋 대상)
+
+- **링크·경로**: `md_links.py --check-code-paths`: 새 문서 7개 + `CLAUDE.md`에서 깨진 링크 0. `CLAUDE.md:146` `C:\workspace\z43xx-*`는 의도된 글롭 예시(기존 줄)라 제외. `ref_check`의 `ref_missing`은 전부 저장소 밖 전역 경로(`agents\…`, `tools\…`, 전사본 `.jsonl`)이거나 원문 hand-back이 가리킨 삭제된 scratchpad 경로(`hydraulics-expert-seqop\seqop_calc.py`)다(메인 덧붙임 문단이 복원 위치를 가리킴). `hyd_q\check_yaml.py`(internal `:112`)는 이번 diff 밖의 기존 줄이다.
+- **SUMS**: `baseline_check.py sums` 3개 폴더(20261205_support, 20261129_seqop_control, 20261129_seqop_hydraulic): mismatch 0, missing 0, unlisted 0(`cited_untracked`만, 커밋 전 정상). 내가 만든 `20261205_geometry_doc_check`도 같다.
+- **sha 인용**: `sha_cite_check.py` 7개 문서: sha 인용 0건(문서가 sha를 직접 인용하지 않음, SUMS가 근거).
+- **ignore**: `git ls-files --others --ignored --exclude-standard`(경로 한정)에 걸린 새 파일 0. 새 문서·evidence 전부 `??` 추적 대상. `git status --ignored -- 00_docs CLAUDE.md`의 `!!`는 `00_docs/02_hydraulic/hydraulic/`(기존 무시 폴더) 하나. `__pycache__`·`~$` 없음.
+- **인코딩**: 새 문서 UTF-8, BOM 없음, 끝 줄바꿈 있음. CRLF는 위 High 4파일뿐.
+- **CLAUDE.md hydraulics-dev 칸**: 정의 `hydraulics-expert.md:79`(직접 호출 기본, 활성화 필요한 스크립트만 활성화)와 일치.
+- **질문지(2차 ↔ 내부 메모 A 표)**: C-11은 2차 5절 마지막(중), CR-5는 6절 CR-4 다음(하)이고 번호 중복 없음. A 표 `C-11`·`CR-5`·`CR-4` 줄과 B 표 Q7 줄이 서로 일치한다. C-11 수치(37.5, 1,167.9/1,242.9, 12.2, 4,849.8, 2,647.6, 2,410.8)는 기하 문서·`cad_review.md`·YAML과 같다(CAD 기준). 내부 메모의 "1차 CR-1·CR-3에 이미 있다"는 1차 문서 `102~104`행과 일치.
+- **복원 근거**: 두 `transcript_files_provenance.json`의 Write 시각(22:59·23:01 KST)이 handoff 문서의 13:59·14:01(UTC) 및 README 삭제 흔적 시각과 일치한다.
+
+## 5. C절 상세 (기하 문서 ↔ YAML)
+
+- 명세·출력 폴더: `C:\workspace\outrigger_control\00_docs\00_cad\evidence\20261205_geometry_doc_check\`
+  - `geometry_doc_values_spec.yaml`(102건), `geometry_doc_values_report.md`, `geometry_doc_values_report.json`, `SHA256SUMS`(`write-sums --top-only`, 목록 sha `992ef194…ccb091`, 3항목).
+  - 명령: `doc_value_check.py --doc machine_geometry_summary_20261202.md --spec …spec.yaml --out …report.md/json`. 끝줄: `checks 102, mismatch 2, bad [s3_rl_pad_z_vs_yaml_sim, s3_rear_gap_vs_yaml_sim]`.
+- 근거 sha: YAML `ef2880f9…87ce`(support.md 출처의 입력 YAML sha와 같음), support.json `eba52a11…fc81`, 문서 `021f76f5…2f99`.
+- **일치 100건**: 좌표계·다리 순서·회전행렬·PCD, 전체 치수·STEP 헤더 차(67.5, 40.9), 3절 위치 표 4행, 3.1 간격 전부(4,849.8 / 2,647.6 / 2,410.8, 좌 1,167.9 / 우 1,242.9, 대각 5,487·5,452(YAML 계산과 support 출력 둘 다), 사각형 중심 (−0.131, −0.019), 37.5 mm, 12.2 mm, 틈 351·339), 3.2 실린더(지름·면적·행정·배럴·보어 z 범위), 3.3 패드 면적·두께·스위블(330/250 면적은 0.33²−2·0.03² 계산으로도 확인), 3.4 이동부 질량·무게중심, 4절 질량·오거 3단계 무게중심·관성 9개·Ixz·오거 이동부, 4.1(0.591/0.017 포함), 4.2 하중·62 %, 4.3 전복각 표 12칸·d 4개·z −1.1009·h 3.284(YAML 직접 계산도 일치), 345~350 bar·4.4°·3.2°·±4°·±3°(CLAUDE.md 문자열 일치), 5절 크롤러 전부(트랙당 12개·모두 24개 포함), 6절 351.8 mm·pitch +0.12°·50 mm·IMU 위치(`cad_origin_mass_imu.md` 문자열), 7절 Q7.
+- **불일치 2건(의도적으로 명세에 넣은 증거)**: 문서 후방 패드 `−0.7120`·"후방 339 mm" vs YAML `−0.7100`·341 mm. 위 Medium(문서 서술). 이는 문서가 틀렸다기보다 CAD 값 vs YAML 값의 표기 구분 문제다.
+- **YAML에 없는 값의 근거**: `cad_review.md`에서 확인 — 전체 치수 3,073.1/11,488.5/7,034.2와 z·x 범위, STEP 헤더 11,556/7,036/3,114, 351.8·+0.1205°, 패드 CAD 바닥 −712.0, 후방 패드 3.4°(`cad_auger_levels.md:396`), REXOME35-9206 Rev.0(`cylinder_front_extract.md:22, 79`). 모두 문자열 일치.
+- **근거를 찾을 수 없는 값**: 없음. 단, (a) 패드 한 변 330/250 mm·모따기 30 mm는 YAML에 직접 키가 없어 면적 계산(0.1071, 0.0607)으로만 확인, (b) 4.1 "패드 바닥 위 높이 약 2.88 m"는 전방 다리 기준(후방 기준은 2.90 m)이라는 설명이 문서에 없음(Low, 표기).
+- **크롤러만 지지 전복각**(4.3 마지막 줄): "메인 즉석 계산, 도구 근거 없음" 표시가 139행에 있다 ✓. 참고로 직접 재계산(트랙 중심선 ±1.045 m, 끝 슈 x −1.3122…+1.2968, 지면 z −1.0509, 상단 오거 무게중심)하면 앞 14.50°, 뒤 28.72°, 좌 17.93°·우 17.88°로 문서 14.5/28.7/17.9와 같다(재계산 스크립트는 scratchpad에서 지웠고 저장하지 않음).
+
+## 6. 블라인드·오염 보고
+
+- **노출 1건(감사자)**: `tools\verif\ref_check.py --no-git`가 `.claude\worktrees\*` 안을 훑고 "비슷한 이름" 후보를 화면에 출력했다. 그 목록에 `j_p3_cause` 아래 worktree 사본의 **파일 이름 3개**가 보였다: `.claude/worktrees/seq-timeshare/06_analysis/02_control/j_p3_cause/ed7_design/share_b46bdf8f/handback_share.md`, `…/ed7_design/suite_8a2a52ce/runner_logs/_wait_until.log`, `…/ed7_design/hydraulics_v7/h7r5_seed_value_check.py`. 이름만이고 내용은 열지 않았다. 건수·내용 노출 없음. 후보 목록은 출력 폭을 300자로 잘랐으나 잘린 뒤쪽에 더 있었을 수 있다(알 수 없음). scratchpad 보고서(`refs.md`)는 지웠다. 처음 한 호출은 JSON 요약 한 줄만 화면에 냈다.
+- 위임 필요(python-expert, 소유 `tools\verif`): `ref_check.py`가 `--no-git`에서 worktree와 블라인드 목록을 제외하지 않고 후보 이름을 출력한다. 재현: `ref_check.py --repo C:\workspace\outrigger_control --no-git <문서>`. 제안: `blind_paths.json`·`.claude\worktrees` 제외 기본 켬 또는 후보 목록 비출력.
+- 그 밖에는 `j_p3_cause` 경로(worktree 사본 포함)를 직접 읽거나 검색하지 않았다. `git status`·`ls-files`는 `00_docs`·`CLAUDE.md` 등 경로를 한정했다.
+
+## 7. 검사하지 못한 것
+- 전역 정의 5줄 중 "다른 정의에 같은 규칙이 필요한 에이전트"(문서 에이전트 등)는 범위 밖.
+- 두 동역학 계산 스크립트(`seqop_calc.py`)가 같은 값을 다시 낼지는 실행하지 않았다(정적 파싱·sha만). hydraulic 판은 YAML 값 손 기록이라 doc_value_check로 YAML과 대조하는 것이 handoff 항목 5의 남은 일이다(이번 C절은 기하 문서만).
+- `dyn_checks.py`·`transcript_files.py`·`session_open.py`의 동작 실행(건식 포함)은 `--help`와 코드 읽기에 한정했다.
+
+## 8. 사용자 조치 필요
+- 없음(설치 항목 없음). 단 High 1건의 `.gitattributes` 줄 추가와 커밋은 메인이 정한다.
+
+## 9. 실행한 검증
+- `depcheck.ps1`(CHECKED, 모두 OK), `source_guard snapshot/verify`, `frontmatter_check.py agents`(30개 0건), 정의 5줄 비교 스크립트, `backup_copy.py verify` 4건, `md_links.py --check-code-paths` 8개 파일, `baseline_check.py sums` 4 폴더(내가 만든 폴더 포함), `sha_cite_check.py` 7개 문서, `ref_check.py --no-git`(블라인드 이름 노출 건, 위 6절), `git status/ls-files --others --ignored/check-attr`(경로 한정), `doc_value_check.py` 102건, `status.py --help`, `transcript_files.py`·`session_open.py` `--help`, `dyn_checks.py support --help`, `ast.parse` 2건, 자체 집계 스크립트(행 수·건수·CRLF).
+- 최종 판정 전에 근거 줄을 다시 읽었다: 정의 5줄(해시 재비교)·`status.py` 코드·README 줄·doc 값 대조 모두 이번 세션에서 직접 확인한 값이며, 감사 중 대상 파일이 바뀐 흔적은 없다(`source_guard`: 원본 불변).
+- 원본 불변: 확인 — 원본 쓰기 0회, 원본 디렉터리 쓰기 0건 (sha CLAUDE.md 01df99f5…, machine_geometry_summary_20261202.md 021f76f5…, manufacturer_questions_2nd.md 997383e9…, manufacturer_questions_internal.md 8fa6de1c…, agent_tool_review_20261205.txt 6723de54…, imu_stroke_only_leveling_survey_20261202.md 0cb15530…, 디렉터리 목록 동일, ~$ 임시 파일 없음) · 경고: 형제 항목 수정 시각만 변경 2건(.git, evidence — `evidence` 폴더 안에 내가 새 하위 폴더 `20261205_geometry_doc_check`를 만든 것, 허용된 위치)
+- 사용한 스킬: 없음.
+- 만든 파일: 위 `20261205_geometry_doc_check\` 4개 파일(저장소 안, 새 파일), 에이전트 메모리 `feedback_tool_pitfalls_1205.md` + `MEMORY.md` 한 줄. scratchpad 하위 폴더 `integrity-20261205`는 삭제했다.

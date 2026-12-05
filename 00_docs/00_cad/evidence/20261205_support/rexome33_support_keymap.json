@@ -1,0 +1,48 @@
+{
+  "description": "outrigger_control 02_params/rexome33.yaml -> dyn_checks.py support. Body frame x forward, y left, z up (YAML meta.frame). Ground points = leg cylinder axis xy (ASSUMPTION: pad contact centre on the axis; YAML legs.<leg>.pad_bottom_center_retracted_m has the same xy). Support plane = crawler bottom lowered by the levelled-state crawler clearance (body raised by lift). Cases = the three auger levels; reference loads = YAML static_leg_loads_N (rigid body on 4 equal vertical springs, level floor).",
+  "com_z_ref": "frame",
+  "points": {
+    "FL": {"xy": "legs.FL.cylinder_axis_xy_m"},
+    "FR": {"xy": "legs.FR.cylinder_axis_xy_m"},
+    "RL": {"xy": "legs.RL.cylinder_axis_xy_m"},
+    "RR": {"xy": "legs.RR.cylinder_axis_xy_m"}
+  },
+  "z_ground": "ground.crawler_bottom_z_m",
+  "lift": "simulation.crawler_clearance_m",
+  "gravity": "meta.gravity_m_s2",
+  "cases": [
+    {
+      "name": "top",
+      "mass": "superstructure.auger_levels.top.mass_kg",
+      "com": "superstructure.auger_levels.top.com_m",
+      "reference_loads": {
+        "FL": "superstructure.auger_levels.top.static_leg_loads_N.FL",
+        "FR": "superstructure.auger_levels.top.static_leg_loads_N.FR",
+        "RL": "superstructure.auger_levels.top.static_leg_loads_N.RL",
+        "RR": "superstructure.auger_levels.top.static_leg_loads_N.RR"
+      }
+    },
+    {
+      "name": "middle",
+      "mass": "superstructure.auger_levels.middle.mass_kg",
+      "com": "superstructure.auger_levels.middle.com_m",
+      "reference_loads": {
+        "FL": "superstructure.auger_levels.middle.static_leg_loads_N.FL",
+        "FR": "superstructure.auger_levels.middle.static_leg_loads_N.FR",
+        "RL": "superstructure.auger_levels.middle.static_leg_loads_N.RL",
+        "RR": "superstructure.auger_levels.middle.static_leg_loads_N.RR"
+      }
+    },
+    {
+      "name": "bottom",
+      "mass": "superstructure.auger_levels.bottom.mass_kg",
+      "com": "superstructure.auger_levels.bottom.com_m",
+      "reference_loads": {
+        "FL": "superstructure.auger_levels.bottom.static_leg_loads_N.FL",
+        "FR": "superstructure.auger_levels.bottom.static_leg_loads_N.FR",
+        "RL": "superstructure.auger_levels.bottom.static_leg_loads_N.RL",
+        "RR": "superstructure.auger_levels.bottom.static_leg_loads_N.RR"
+      }
+    }
+  ]
+}

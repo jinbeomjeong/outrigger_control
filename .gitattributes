@@ -180,3 +180,5 @@
 06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev26_erratum3.md -text
 06_analysis/02_control/verif_matrix/v5_resume_4368_rules_rev26_erratum3.sha256 -text
 06_analysis/02_control/verif_matrix/v5_resume_4368/rev26_post/** -text
+# 문서 근거 폴더(SHA256SUMS가 sha를 인용, 도구가 CRLF로 쓴 산출물 포함, 2026-12-05 감사 H-1)
+00_docs/**/evidence/** -text
